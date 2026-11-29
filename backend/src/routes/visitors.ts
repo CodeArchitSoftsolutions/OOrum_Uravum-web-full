@@ -16,8 +16,12 @@ function todayDate(): Date {
 
 router.post('/ping', async (req: Request, res: Response) => {
   try {
-    // Get or create session ID from body
+    // Get or create session ID from body — only accept UUID-shaped ids so
+    // arbitrary strings can't be used to bloat the sessions table.
     let sessionId = req.body?.sessionId as string | undefined;
+    if (sessionId && !/^[0-9a-fA-F-]{36}$/.test(sessionId)) {
+      sessionId = undefined;
+    }
     const isNew = !sessionId;
     if (!sessionId) {
       sessionId = crypto.randomUUID();

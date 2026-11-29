@@ -1,5 +1,6 @@
-import { Express } from 'express';
+import { Express, Request, Response, NextFunction } from 'express';
 import swaggerUi from 'swagger-ui-express';
+import crypto from 'crypto';
 
 const obituaryDetailProperties = {
   firstName: { type: 'string' },
@@ -517,10 +518,33 @@ export const swaggerSpec = {
   ],
 };
 
+// Swagger UI is NOT public — it requires HTTP Basic auth credentials from
+// SWAGGER_USER / SWAGGER_PASS env vars. When unset, docs return 404.
+function swaggerGate(req: Request, res: Response, next: NextFunction) {
+  const user = process.env.SWAGGER_USER;
+  const pass = process.env.SWAGGER_PASS;
+  if (!user || !pass) {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
+    return;
+  }
+  const header = req.headers.authorization;
+  if (header?.startsWith('Basic ')) {
+    const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+    const idx = decoded.indexOf(':');
+    const u = decoded.slice(0, idx);
+    const p = decoded.slice(idx + 1);
+    const okU = crypto.timingSafeEqual(Buffer.from(u), Buffer.from(user));
+    const okP = crypto.timingSafeEqual(Buffer.from(p), Buffer.from(pass));
+    if (okU && okP) { next(); return; }
+  }
+  res.set('WWW-Authenticate', 'Basic realm="API Docs"');
+  res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Authentication required' } });
+}
+
 export function setupSwagger(app: Express) {
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  app.use('/api/docs', swaggerGate, swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     customCss: '.swagger-ui .topbar { display: none }',
     customSiteTitle: 'OORUM URAVUM API Docs',
   }));
-  app.get('/api/docs.json', (_req, res) => res.json(swaggerSpec));
+  app.get('/api/docs.json', swaggerGate, (_req, res) => res.json(swaggerSpec));
 }

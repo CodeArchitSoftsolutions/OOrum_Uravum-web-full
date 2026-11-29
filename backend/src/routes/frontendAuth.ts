@@ -48,7 +48,7 @@ const registrationFields = z.object({
   phone: z.string().max(20).optional().transform((v) => v ? sanitizeText(v.trim()) : undefined),
   address: z.string().max(500).optional().transform((v) => v ? sanitizeText(v.trim()) : undefined),
   password: z.string()
-    .min(6, 'Password must be at least 6 characters')
+    .min(8, 'Password must be at least 8 characters')
     .max(128, 'Password too long')
     .regex(/[a-zA-Z]/, 'Password must contain at least one letter')
     .regex(/[0-9]/, 'Password must contain at least one number'),

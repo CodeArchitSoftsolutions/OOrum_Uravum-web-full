@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
-import { signAccessToken, signRefreshToken, verifyToken, AuthPayload } from '../lib/auth';
+import { signAccessToken, signRefreshToken, verifyToken, revokeRefreshToken, isRefreshTokenRevoked, AuthPayload } from '../lib/auth';
 
 const router = Router();
 
@@ -147,6 +147,13 @@ router.post('/refresh', async (req: Request, res: Response) => {
 
   const { refreshToken } = parsed.data;
 
+  if (isRefreshTokenRevoked(refreshToken)) {
+    res.status(401).json({
+      error: { code: 'INVALID_TOKEN', message: 'Token has been revoked' },
+    });
+    return;
+  }
+
   const refreshSecret = process.env.JWT_REFRESH_SECRET;
   if (!refreshSecret) {
     res.status(500).json({
@@ -180,6 +187,8 @@ router.post('/refresh', async (req: Request, res: Response) => {
 
   const newAccessToken = signAccessToken(payload);
   const newRefreshToken = signRefreshToken(payload);
+  // Rotate: the presented refresh token is single-use
+  revokeRefreshToken(refreshToken);
 
   res.json({
     accessToken: newAccessToken,
@@ -224,9 +233,10 @@ router.post('/reset-password', async (req: Request, res: Response) => {
 
 // ─── POST /logout — Invalidate session (client-side cleanup) ─────────────────
 
-router.post('/logout', (_req: Request, res: Response) => {
-  // JWT is stateless — client must discard tokens.
-  // In a production system, add token to a blacklist/revocation table.
+router.post('/logout', (req: Request, res: Response) => {
+  // Revoke the presented refresh token so it can't be used after logout.
+  const refreshToken = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.slice(0, 4096) : null;
+  if (refreshToken) revokeRefreshToken(refreshToken);
   res.json({ message: 'Logged out successfully. Please discard your tokens.' });
 });
 

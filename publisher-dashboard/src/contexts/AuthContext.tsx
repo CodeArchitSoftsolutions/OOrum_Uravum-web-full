@@ -101,9 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Notify backend (fire-and-forget)
     const t = localStorage.getItem('admin_token');
     if (t) {
+      const rt = localStorage.getItem('admin_refresh_token');
       fetch(`${API_URL}/auth/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: rt || undefined }),
       }).catch(() => {});
     }
     setToken(null);

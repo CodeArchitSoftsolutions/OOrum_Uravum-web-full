@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -55,6 +56,30 @@ export function verifyToken(token: string, secret?: string): AuthPayload | null 
   } catch {
     return null;
   }
+}
+
+// ─── Refresh-token revocation ────────────────────────────────────────────────
+// In-memory denylist (single Passenger process). Cleared on restart — tokens
+// revoked before a restart become usable again until their 1d expiry, which
+// is still strictly better than having no revocation at all.
+
+const REVOKED_MAX = 10000;
+const revokedRefreshTokens = new Set<string>();
+
+function tokenHash(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+export function revokeRefreshToken(token: string): void {
+  if (revokedRefreshTokens.size >= REVOKED_MAX) {
+    const oldest = revokedRefreshTokens.values().next().value;
+    if (oldest !== undefined) revokedRefreshTokens.delete(oldest);
+  }
+  revokedRefreshTokens.add(tokenHash(token));
+}
+
+export function isRefreshTokenRevoked(token: string): boolean {
+  return revokedRefreshTokens.has(tokenHash(token));
 }
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
