@@ -26,7 +26,8 @@ export interface FrontendAuthenticatedRequest extends Request {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function getSecret(): string {
-  const secret = process.env.JWT_SECRET;
+  // Must match the signing secret used in routes/frontendAuth.ts
+  const secret = process.env.FRONTEND_JWT_SECRET ?? process.env.JWT_SECRET;
   if (!secret) throw new Error('JWT_SECRET not set');
   return secret;
 }

@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { requireAuth, requireRole, AuthenticatedRequest, verifyToken } from '../lib/auth';
 import { invalidateByTags } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
+import { sanitizeHtml } from '../lib/sanitize';
 
 const router = Router();
 
@@ -15,11 +16,13 @@ export const AD_ICON_KEYS = [
   'users', 'heart', 'sparkles', 'star', 'globe',
 ] as const;
 
+const httpUrl = z.string().url().refine((u) => /^https?:\/\//i.test(u), 'Only http(s) URLs allowed');
+
 const createSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
-  imageUrl: z.string().optional(),
-  linkUrl: z.string().optional(),
+  imageUrl: httpUrl.optional().or(z.literal('')),
+  linkUrl: httpUrl.optional().or(z.literal('')),
   position: positionSchema.optional(),
   cropPosition: z.string().optional().nullable(),
   active: z.boolean().optional(),
@@ -99,7 +102,10 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedReq
     return;
   }
   try {
-    const ad = await prisma.advertisement.create({ data: parsed.data });
+    const { description, ...rest } = parsed.data;
+    const ad = await prisma.advertisement.create({
+      data: { ...rest, description: description ? sanitizeHtml(description) : description },
+    });
     await invalidateByTags(['ads']);
     revalidateFrontend();
     res.status(201).json(ad);
@@ -117,7 +123,11 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedR
     return;
   }
   try {
-    const ad = await prisma.advertisement.update({ where: { id: req.params.id as string }, data: parsed.data });
+    const { description, ...rest } = parsed.data;
+    const ad = await prisma.advertisement.update({
+      where: { id: req.params.id as string },
+      data: { ...rest, ...(description !== undefined && { description: description ? sanitizeHtml(description) : description }) },
+    });
     await invalidateByTags(['ads']);
     revalidateFrontend();
     res.json(ad);

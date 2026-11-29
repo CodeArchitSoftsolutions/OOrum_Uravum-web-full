@@ -18,7 +18,9 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 30 * 60 * 1000; // 30 minutes
 
 function getSecret(): string {
-  const secret = process.env.JWT_SECRET;
+  // Public-site users get their own signing secret so a frontend token can
+  // never be mistaken for an admin/editor token (and vice versa).
+  const secret = process.env.FRONTEND_JWT_SECRET ?? process.env.JWT_SECRET;
   if (!secret) throw new Error('JWT_SECRET not set');
   return secret;
 }

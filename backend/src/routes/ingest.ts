@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
 import { invalidateByTags } from '../lib/cache';
 import { generateUniqueSlug } from '../lib/slug';
+import { sanitizeHtml } from '../lib/sanitize';
 
 const router = Router();
 
@@ -96,8 +97,8 @@ router.post(
         data: {
           title,
           slug,
-          content,
-          excerpt: excerpt ?? null,
+          content: sanitizeHtml(content),
+          excerpt: excerpt ? sanitizeHtml(excerpt) : null,
           sourceUrl,
           status: status ?? 'DRAFT',
           isBreaking: isBreaking ?? false,
