@@ -83,6 +83,16 @@ vi.mock('../lib/auth', () => ({
     }
     next();
   },
+  // Optional-auth used by the public list/detail routes — mirrors requireAuth's
+  // x-test-user injection so tests can simulate CMS callers.
+  resolveCmsUser: (req: any) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+    const testUser = req.headers['x-test-user'];
+    if (testUser) return JSON.parse(testUser);
+    return { userId: 'user-1', email: 'author@test.com', role: 'AUTHOR' };
+  },
+  verifyToken: () => null,
   AuthenticatedRequest: {},
 }));
 
@@ -210,6 +220,50 @@ describe('GET /api/articles', () => {
       }),
     );
   });
+
+  it('ignores the status filter for anonymous callers (no draft leak)', async () => {
+    mockArticleFindMany.mockResolvedValue([]);
+    mockArticleCount.mockResolvedValue(0);
+
+    const app = createApp();
+    await request(app).get('/api/articles?status=DRAFT');
+
+    expect(mockArticleFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: 'PUBLISHED' }),
+      }),
+    );
+  });
+
+  it('honours the status filter for verified CMS users', async () => {
+    mockArticleFindMany.mockResolvedValue([]);
+    mockArticleCount.mockResolvedValue(0);
+
+    const app = createApp();
+    await request(app)
+      .get('/api/articles?status=DRAFT')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', editorUser);
+
+    expect(mockArticleFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: 'DRAFT' }),
+      }),
+    );
+    // CMS responses must not populate the shared public cache
+    expect(mockSetCached).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid status filter for CMS users', async () => {
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/articles?status=BOGUS')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', editorUser);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });
 
 // ─── GET /:slug — Single article ─────────────────────────────────────────────
@@ -264,6 +318,61 @@ describe('GET /api/articles/:slug', () => {
       'articles:detail:sothanai-katturai',
       ['articles', 'article:art-1'],
     );
+  });
+
+  it('returns 404 for a draft article to anonymous callers', async () => {
+    mockArticleFindUnique.mockResolvedValue({ ...sampleDbArticle, status: 'DRAFT' });
+
+    const app = createApp();
+    const res = await request(app).get('/api/articles/sothanai-katturai');
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    // Non-published responses must never enter the public cache
+    expect(mockSetCached).not.toHaveBeenCalled();
+  });
+
+  it('returns a draft article to its AUTHOR owner', async () => {
+    mockArticleFindUnique.mockResolvedValue({ ...sampleDbArticle, status: 'DRAFT' });
+
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/articles/sothanai-katturai')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', authorUser);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('DRAFT');
+    expect(mockSetCached).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for a draft article to a different AUTHOR', async () => {
+    mockArticleFindUnique.mockResolvedValue({ ...sampleDbArticle, status: 'DRAFT' });
+
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/articles/sothanai-katturai')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', otherAuthorUser);
+
+    expect(res.status).toBe(404);
+  });
+
+  it('returns a draft article to EDITOR and ADMIN', async () => {
+    mockArticleFindUnique.mockResolvedValue({ ...sampleDbArticle, status: 'ARCHIVED' });
+
+    const app = createApp();
+    const editorRes = await request(app)
+      .get('/api/articles/sothanai-katturai')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', editorUser);
+    const adminRes = await request(app)
+      .get('/api/articles/sothanai-katturai')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', adminUser);
+
+    expect(editorRes.status).toBe(200);
+    expect(adminRes.status).toBe(200);
   });
 });
 

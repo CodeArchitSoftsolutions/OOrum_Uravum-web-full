@@ -11,9 +11,10 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
-  const { login, requestRegistrationCode, verifyRegistrationCode, loginWithGoogle } = useUserAuth();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const { login, requestRegistrationCode, verifyRegistrationCode, requestPasswordReset, confirmPasswordReset, loginWithGoogle } = useUserAuth();
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [verificationCodeSent, setVerificationCodeSent] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
@@ -31,12 +32,18 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [regAddress, setRegAddress] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirm, setRegConfirm] = useState('');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [forgotCodeSent, setForgotCodeSent] = useState(false);
+  const [forgotPassword, setForgotPassword] = useState('');
+  const [forgotConfirm, setForgotConfirm] = useState('');
 
   const resetFields = useCallback(() => {
     setEmail(''); setPassword('');
     setRegName(''); setRegEmail(''); setRegPhone(''); setRegAddress(''); setRegPassword(''); setRegConfirm('');
+    setForgotEmail(''); setForgotCode(''); setForgotCodeSent(false); setForgotPassword(''); setForgotConfirm('');
     setVerificationCode(''); setVerificationCodeSent(false);
-    setError('');
+    setError(''); setNotice('');
   }, []);
 
   useEffect(() => {
@@ -160,7 +167,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         onClose();
       } else {
         if (regPassword !== regConfirm) throw new Error('Passwords do not match');
-        if (regPassword.length < 6) throw new Error('Password must be at least 6 characters');
+        if (regPassword.length < 8) throw new Error('Password must be at least 8 characters');
         if (!/[a-zA-Z]/.test(regPassword) || !/[0-9]/.test(regPassword)) {
           throw new Error('Password must contain at least one letter and one number');
         }
@@ -183,6 +190,80 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     } finally { setSubmitting(false); }
   };
 
+  const switchMode = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    setVerificationCodeSent(false);
+    setVerificationCode('');
+    setForgotEmail('');
+    setForgotCodeSent(false);
+    setForgotCode('');
+    setForgotPassword('');
+    setForgotConfirm('');
+    setError('');
+    setNotice('');
+  };
+
+  const openForgotPassword = () => {
+    setMode('forgot');
+    setForgotEmail(email);
+    setForgotCode('');
+    setForgotCodeSent(false);
+    setForgotPassword('');
+    setForgotConfirm('');
+    setError('');
+    setNotice('');
+  };
+
+  const handleForgotRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(''); setNotice(''); setSubmitting(true);
+    try {
+      await requestPasswordReset(forgotEmail);
+      setForgotCodeSent(true);
+      setForgotCode('');
+      setNotice('If an account with that email exists, a password reset code has been sent.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send password reset code');
+    } finally { setSubmitting(false); }
+  };
+
+  const handleForgotResend = async () => {
+    setError(''); setNotice(''); setSubmitting(true);
+    try {
+      await requestPasswordReset(forgotEmail);
+      setForgotCode('');
+      setNotice('If an account with that email exists, a password reset code has been sent.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend password reset code');
+    } finally { setSubmitting(false); }
+  };
+
+  const handleForgotConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(''); setNotice(''); setSubmitting(true);
+    try {
+      if (forgotCode.length !== 6) throw new Error('Enter the 6-digit reset code');
+      if (forgotPassword !== forgotConfirm) throw new Error('Passwords do not match');
+      if (forgotPassword.length < 8) throw new Error('Password must be at least 8 characters');
+      if (!/[a-zA-Z]/.test(forgotPassword) || !/[0-9]/.test(forgotPassword)) {
+        throw new Error('Password must contain at least one letter and one number');
+      }
+      await confirmPasswordReset({
+        email: forgotEmail,
+        verificationCode: forgotCode,
+        password: forgotPassword,
+        confirmPassword: forgotConfirm,
+      });
+      const resetEmail = forgotEmail;
+      resetFields();
+      setMode('login');
+      setEmail(resetEmail);
+      setNotice('Password updated successfully. Please log in.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not reset password');
+    } finally { setSubmitting(false); }
+  };
+
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] max-h-[90dvh] overscroll-contain overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -190,13 +271,13 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         <div className="flex items-center justify-between p-5 border-b">
           <div className="flex gap-1">
             <button
-              onClick={() => { setMode('login'); setVerificationCodeSent(false); setVerificationCode(''); setError(''); }}
+              onClick={() => switchMode('login')}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${mode === 'login' ? 'bg-accent-red text-white' : 'text-gray-500 hover:bg-gray-100'}`}
             >
               Log In (உள்நுழைய)
             </button>
             <button
-              onClick={() => { setMode('register'); setVerificationCodeSent(false); setVerificationCode(''); setError(''); }}
+              onClick={() => switchMode('register')}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${mode === 'register' ? 'bg-accent-red text-white' : 'text-gray-500 hover:bg-gray-100'}`}
             >
               Sign Up (பதிவு செய்ய)
@@ -209,6 +290,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
         <div className="p-5">
           {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>}
+          {notice && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{notice}</div>}
 
           {/* Login Form */}
           {mode === 'login' && (
@@ -218,7 +300,12 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="your@email.com" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Password (கடவுச்சொல்)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-sm font-medium">Password (கடவுச்சொல்)</label>
+                  <button type="button" onClick={openForgotPassword} className="text-xs text-accent-red font-medium hover:underline">
+                    Forgot password? (கடவுச்சொல் மறந்துவிட்டதா?)
+                  </button>
+                </div>
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
               </div>
               <button type="submit" disabled={submitting} className="w-full bg-accent-red text-white py-2.5 rounded-lg text-sm font-bold hover:bg-accent-red/90 disabled:opacity-50 transition-colors">
@@ -227,6 +314,95 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               <p className="text-center text-xs text-gray-500">
                 Don&apos;t have an account? (கணக்கு இல்லையா?) <button type="button" onClick={() => { setMode('register'); setError(''); }} className="text-accent-red font-medium hover:underline">Sign up (பதிவு செய்யவும்)</button>
               </p>
+            </form>
+          )}
+
+          {mode === 'forgot' && (
+            <form onSubmit={forgotCodeSent ? handleForgotConfirm : handleForgotRequest} className="space-y-4">
+              {!forgotCodeSent ? (
+                <>
+                  <p className="text-sm text-gray-600">
+                    Enter your account email and we will send a 6-digit reset code if the account exists.
+                  </p>
+                  <div>
+                    <label className="block text-sm font-medium mb-1" htmlFor="forgot-email">Email (மின்னஞ்சல்)</label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      required
+                      placeholder="your@email.com"
+                      className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
+                    />
+                  </div>
+                  <button type="submit" disabled={submitting} className="w-full bg-accent-red text-white py-2.5 rounded-lg text-sm font-bold hover:bg-accent-red/90 disabled:opacity-50 transition-colors">
+                    {submitting ? 'Sending code... (குறியீடு அனுப்புகிறது)' : 'Send reset code (மீட்டுக் குறியீட்டை அனுப்பு)'}
+                  </button>
+                  <p className="text-center text-xs text-gray-500">
+                    Remembered it? <button type="button" onClick={() => switchMode('login')} className="text-accent-red font-medium hover:underline">Back to log in (உள்நுழைவுக்குத் திரும்பு)</button>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-600" role="status">
+                    We sent a reset code to <strong>{forgotEmail}</strong>. Enter it with your new password.
+                  </p>
+                  <div>
+                    <label className="block text-sm font-medium mb-1" htmlFor="forgot-reset-code">Reset code</label>
+                    <input
+                      id="forgot-reset-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      value={forgotCode}
+                      onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, ''))}
+                      required
+                      placeholder="6-digit code"
+                      className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1" htmlFor="forgot-new-password">New password (புதிய கடவுச்சொல்)</label>
+                    <input
+                      id="forgot-new-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={forgotPassword}
+                      onChange={(e) => setForgotPassword(e.target.value)}
+                      required
+                      placeholder="Min 8 characters, letter + number"
+                      className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1" htmlFor="forgot-confirm-password">Confirm new password (புதிய கடவுச்சொல் உறுதிப்படுத்தல்)</label>
+                    <input
+                      id="forgot-confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={forgotConfirm}
+                      onChange={(e) => setForgotConfirm(e.target.value)}
+                      required
+                      placeholder="Confirm new password"
+                      className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
+                    />
+                  </div>
+                  <button type="submit" disabled={submitting || forgotCode.length !== 6} className="w-full bg-accent-red text-white py-2.5 rounded-lg text-sm font-bold hover:bg-accent-red/90 disabled:opacity-50 transition-colors">
+                    {submitting ? 'Resetting password... (கடவுச்சொல்லை மாற்றுகிறது)' : 'Reset password (கடவுச்சொல்லை மாற்று)'}
+                  </button>
+                  <div className="flex items-center justify-between text-xs">
+                    <button type="button" disabled={submitting} onClick={handleForgotResend} className="text-accent-red font-medium hover:underline disabled:opacity-50">
+                      Resend code
+                    </button>
+                    <button type="button" onClick={() => { setForgotCodeSent(false); setForgotCode(''); setForgotPassword(''); setForgotConfirm(''); setError(''); setNotice(''); }} className="text-gray-500 hover:underline">
+                      Use a different email
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
           )}
 
@@ -286,7 +462,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Password * (கடவுச்சொல்)</label>
-                <input type="password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} required placeholder="Min 6 characters" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+                <input type="password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} required placeholder="Min 8 characters, letter + number" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Confirm Password * (கடவுச்சொல் உறுதிப்படுத்தல்)</label>
@@ -303,7 +479,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
             </form>
           )}
 
-          {googleClientId && !(mode === 'register' && verificationCodeSent) && (
+          {googleClientId && (mode === 'login' || (mode === 'register' && !verificationCodeSent)) && (
             <div className="mt-5">
               <div className="mb-3 flex items-center gap-3 text-xs text-gray-400">
                 <span className="h-px flex-1 bg-gray-200" />

@@ -186,7 +186,7 @@ router.get('/:id/image', async (req: Request, res: Response) => {
 
     const media = await prisma.media.findUnique({
       where: { id },
-      select: { imageData: true, mimeType: true, filename: true },
+      select: { imageData: true, mimeType: true, filename: true, articleId: true },
     });
 
     if (!media || !media.imageData) {
@@ -194,6 +194,21 @@ router.get('/:id/image', async (req: Request, res: Response) => {
         error: { code: 'NOT_FOUND', message: 'Image not found' },
       });
       return;
+    }
+
+    // Media attached to a non-published article is not public — the DB-backed
+    // image endpoint must not become a side channel around article status.
+    if (media.articleId) {
+      const article = await prisma.article.findUnique({
+        where: { id: media.articleId },
+        select: { status: true },
+      });
+      if (!article || article.status !== 'PUBLISHED') {
+        res.status(404).json({
+          error: { code: 'NOT_FOUND', message: 'Image not found' },
+        });
+        return;
+      }
     }
 
     // Decrypt image bytes before serving

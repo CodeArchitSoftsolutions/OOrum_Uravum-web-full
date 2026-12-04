@@ -3,8 +3,6 @@
 import { useState, useEffect, useCallback } from 'react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
-const PING_INTERVAL = 60_000;
-const STATS_INTERVAL = 30_000;
 
 interface Stats {
   live: number;
@@ -13,7 +11,7 @@ interface Stats {
 }
 
 export default function VisitorStats() {
-  const [stats, setStats] = useState<Stats>({ live: 0, today: 0, total: 0 });
+  const [stats, setStats] = useState<Stats | null>(null);
 
   const ping = useCallback(async (sid: string | null) => {
     try {
@@ -38,14 +36,26 @@ export default function VisitorStats() {
     } catch { /* silent */ }
   }, []);
 
+  // Monitoring is controlled by the 'visitorMonitoring' site setting (managed
+  // in the publisher dashboard). When off, this component renders nothing and
+  // makes no API calls. When on, it records the visit and fetches live stats
+  // once per page load — no background polling.
   useEffect(() => {
-    const stored = sessionStorage.getItem('visitor_session');
-    ping(stored);
-    fetchStats();
-    const p = setInterval(() => ping(sessionStorage.getItem('visitor_session')), PING_INTERVAL);
-    const s = setInterval(fetchStats, STATS_INTERVAL);
-    return () => { clearInterval(p); clearInterval(s); };
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/settings/public`, { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const settings = (await res.json()) as Record<string, string>;
+        if (cancelled || settings?.visitorMonitoring !== 'on') return;
+        await ping(sessionStorage.getItem('visitor_session'));
+        if (!cancelled) await fetchStats();
+      } catch { /* silent */ }
+    })();
+    return () => { cancelled = true; };
   }, [ping, fetchStats]);
+
+  if (!stats) return null;
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-2">

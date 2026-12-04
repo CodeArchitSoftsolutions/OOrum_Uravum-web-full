@@ -6,6 +6,7 @@ import PopularArticles from "@/components/ui/PopularArticles";
 import ThemeProvider from "@/components/ui/ThemeProvider";
 import ScrollToTop from "@/components/ui/ScrollToTop";
 import { UserAuthProvider } from "@/contexts/UserAuthContext";
+import ForcePasswordChangeGate from "@/components/ui/ForcePasswordChangeGate";
 import { SiteSettingsPreviewProvider } from "@/contexts/SiteSettingsPreviewContext";
 import { getCategories, getSiteSettings, getHomeLayout, parseThemeColors, DEFAULT_LOGO_SRC } from "@/services/api";
 import type { Category, SiteSettings } from "@/services/api";
@@ -129,6 +130,7 @@ export default async function RootLayout({
               />
               <GoogleAnalytics initialMeasurementId={settings.analyticsId} />
               <ScrollToTop />
+              <ForcePasswordChangeGate />
             </ThemeProvider>
           </SiteSettingsPreviewProvider>
         </UserAuthProvider>

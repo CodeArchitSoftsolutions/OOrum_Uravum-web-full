@@ -62,6 +62,9 @@ export default function SettingsPage() {
 
   // Analytics
   const [analyticsId, setAnalyticsId] = useState('');
+
+  // Monitoring
+  const [visitorMonitoring, setVisitorMonitoring] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewOrigin, setPreviewOrigin] = useState('');
   const [previewChannel, setPreviewChannel] = useState('');
@@ -171,6 +174,7 @@ export default function SettingsPage() {
         setSiteTagline(map['siteTagline'] || '');
         setSiteDescription(map['siteDescription'] || '');
         setAnalyticsId(map['analyticsId'] || '');
+        setVisitorMonitoring(map['visitorMonitoring'] === 'on');
         setHeaderLogo(map['headerLogo'] || '');
         setFooterLogo(map['footerLogo'] || '');
 
@@ -236,6 +240,7 @@ export default function SettingsPage() {
               telegram: socialTelegram,
             }),
             themeColors: JSON.stringify(colors),
+            visitorMonitoring: visitorMonitoring ? 'on' : 'off',
           },
         }),
       });
@@ -343,6 +348,26 @@ export default function SettingsPage() {
             <div><label className="block text-xs font-medium mb-1">YouTube</label><input value={socialYoutube} onChange={(e) => setSocialYoutube(e.target.value)} placeholder="https://youtube.com/..." className="w-full border rounded px-3 py-2 text-sm" /></div>
             <div><label className="block text-xs font-medium mb-1">Telegram</label><input value={socialTelegram} onChange={(e) => setSocialTelegram(e.target.value)} placeholder="https://t.me/..." className="w-full border rounded px-3 py-2 text-sm" /></div>
           </div>
+        </section>
+
+        {/* Monitoring */}
+        <section className="bg-white p-5 rounded-lg shadow space-y-4">
+          <h2 className="text-lg font-semibold border-b pb-2">Monitoring</h2>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={visitorMonitoring}
+              onChange={(e) => setVisitorMonitoring(e.target.checked)}
+              className="mt-1"
+            />
+            <span>
+              <span className="block text-sm font-medium">Visitor monitoring</span>
+              <span className="block text-xs text-gray-500 mt-0.5">
+                When enabled, the site records one visit per page load and shows live visitor stats in the footer.
+                When disabled, no monitoring requests run in the background.
+              </span>
+            </span>
+          </label>
         </section>
 
         {/* Analytics */}

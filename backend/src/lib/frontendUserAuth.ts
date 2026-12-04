@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { prisma } from './prisma';
 
@@ -8,6 +9,7 @@ export interface FrontendUserPayload {
   userId: string;
   email: string;
   name: string;
+  iat?: number;
 }
 
 export interface FrontendUserRecord {
@@ -17,6 +19,7 @@ export interface FrontendUserRecord {
   phone: string | null;
   address: string | null;
   avatarUrl: string | null;
+  mustChangePassword: boolean;
 }
 
 export interface FrontendAuthenticatedRequest extends Request {
@@ -25,11 +28,24 @@ export interface FrontendAuthenticatedRequest extends Request {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/**
+ * Signing/verification secret for public-site user tokens. When
+ * FRONTEND_JWT_SECRET is unset we derive a domain-separated key from
+ * JWT_SECRET instead of reusing it directly — a frontend token must never be
+ * acceptable to CMS `requireAuth`, and a CMS token must never resolve as a
+ * frontend user. NOTE: changing this derivation invalidates all existing
+ * frontend sessions (users simply log in again).
+ */
+export function getFrontendJwtSecret(): string {
+  const explicit = process.env.FRONTEND_JWT_SECRET;
+  if (explicit) return explicit;
+  const base = process.env.JWT_SECRET;
+  if (!base) throw new Error('JWT_SECRET not set');
+  return crypto.createHmac('sha256', base).update('oorum-frontend-user-v1').digest('hex');
+}
+
 function getSecret(): string {
-  // Must match the signing secret used in routes/frontendAuth.ts
-  const secret = process.env.FRONTEND_JWT_SECRET ?? process.env.JWT_SECRET;
-  if (!secret) throw new Error('JWT_SECRET not set');
-  return secret;
+  return getFrontendJwtSecret();
 }
 
 /**
@@ -65,12 +81,24 @@ export async function resolveFrontendUser(
       address: true,
       avatarUrl: true,
       active: true,
+      passwordChangedAt: true,
+      mustChangePassword: true,
     },
   });
 
   if (!user || !user.active) return null;
 
-  const { active: _active, ...record } = user;
+  // Password resets invalidate every token issued before the change. JWT `iat`
+  // is seconds; allow a small clock-skew window for tokens minted in the same
+  // second as the update.
+  if (user.passwordChangedAt) {
+    const issuedAtMs = typeof decoded.iat === 'number' ? decoded.iat * 1000 : 0;
+    if (!issuedAtMs || issuedAtMs < user.passwordChangedAt.getTime() - 5000) {
+      return null;
+    }
+  }
+
+  const { active: _active, passwordChangedAt: _passwordChangedAt, ...record } = user;
   return record;
 }
 

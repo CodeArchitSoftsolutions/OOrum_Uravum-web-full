@@ -8,9 +8,10 @@ import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { sanitizeText } from '../lib/sanitize';
 import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
-import { emailVerificationLimits, isEmailDeliveryConfigured, sendSignupVerificationEmail } from '../lib/emailVerification';
+import { emailVerificationLimits, frontendBaseUrl, isEmailDeliveryConfigured, sendPasswordResetEmail, sendSignupVerificationEmail, sendTempPasswordEmail } from '../lib/emailVerification';
 import { verifyGoogleIdentity } from '../lib/googleIdentity';
-import { resolveFrontendUser } from '../lib/frontendUserAuth';
+import { resolveFrontendUser, getFrontendJwtSecret } from '../lib/frontendUserAuth';
+import { createAdminNotification } from '../lib/notify';
 
 const router = Router();
 const BCRYPT_COST = 12;
@@ -19,10 +20,10 @@ const LOCKOUT_DURATION_MS = 30 * 60 * 1000; // 30 minutes
 
 function getSecret(): string {
   // Public-site users get their own signing secret so a frontend token can
-  // never be mistaken for an admin/editor token (and vice versa).
-  const secret = process.env.FRONTEND_JWT_SECRET ?? process.env.JWT_SECRET;
-  if (!secret) throw new Error('JWT_SECRET not set');
-  return secret;
+  // never be mistaken for an admin/editor token (and vice versa). Falls back
+  // to a domain-separated derivation of JWT_SECRET when FRONTEND_JWT_SECRET
+  // is unset — never the raw CMS secret.
+  return getFrontendJwtSecret();
 }
 
 function signToken(payload: { userId: string; email: string; name: string }): string {
@@ -70,6 +71,53 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+const passwordResetRequestSchema = z.object({
+  email: z.string().email('Valid email required').max(255).transform((v) => v.toLowerCase().trim()),
+});
+
+const passwordResetConfirmSchema = z.object({
+  email: z.string().email('Valid email required').max(255).transform((v) => v.toLowerCase().trim()),
+  verificationCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit reset code'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password too long')
+    .regex(/[a-zA-Z]/, 'Password must contain at least one letter')
+    .regex(/[0-9]/, 'Password must contain at least one number'),
+  confirmPassword: z.string(),
+}).refine(
+  (data) => data.password === data.confirmPassword,
+  { message: 'Passwords do not match', path: ['confirmPassword'] },
+);
+
+const RESET_LINK_TTL_MS = 15 * 60 * 1000; // single-use link lives 15 minutes
+const TEMP_PASSWORD_RESEND_COOLDOWN_MS = 60 * 1000;
+
+const passwordResetLinkSchema = z.object({
+  token: z.string().min(10, 'Reset token is required').max(300),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password too long')
+    .regex(/[a-zA-Z]/, 'Password must contain at least one letter')
+    .regex(/[0-9]/, 'Password must contain at least one number'),
+  confirmPassword: z.string(),
+}).refine(
+  (data) => data.password === data.confirmPassword,
+  { message: 'Passwords do not match', path: ['confirmPassword'] },
+);
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required').max(128),
+  newPassword: z.string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password too long')
+    .regex(/[a-zA-Z]/, 'Password must contain at least one letter')
+    .regex(/[0-9]/, 'Password must contain at least one number'),
+  confirmPassword: z.string(),
+}).refine(
+  (data) => data.newPassword === data.confirmPassword,
+  { message: 'Passwords do not match', path: ['confirmPassword'] },
+);
+
 const requestVerificationLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
@@ -82,6 +130,198 @@ const requestVerificationLimiter = rateLimit({
 
 function hashVerificationCode(email: string, code: string): string {
   return crypto.createHmac('sha256', getSecret()).update(`${email}:${code}`).digest('hex');
+}
+
+function hashPasswordResetCode(userId: string, email: string, code: string): string {
+  return crypto.createHmac('sha256', getSecret()).update(`password-reset:${userId}:${email}:${code}`).digest('hex');
+}
+
+// ─── Single-use reset link ───────────────────────────────────────────────────
+// The emailed link carries an opaque token `userId.random`; only its HMAC is
+// stored, it expires after 15 minutes, and it is burned (row deleted) on use.
+
+function createResetLinkToken(userId: string): string {
+  return `${userId}.${crypto.randomBytes(32).toString('base64url')}`;
+}
+
+function hashResetLinkToken(token: string): string {
+  return crypto.createHmac('sha256', getSecret()).update(`reset-link:${token}`).digest('hex');
+}
+
+function resetLinkUrl(token: string): string {
+  return `${frontendBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`;
+}
+
+type PasswordResetIssueStatus = 'sent' | 'cooldown' | 'inactive' | 'email_not_configured' | 'delivery_failed';
+
+interface PasswordResetIssueResult {
+  status: PasswordResetIssueStatus;
+  reset: { lastSentAt: Date; expiresAt: Date; attempts: number } | null;
+  retryAfterSeconds: number;
+}
+
+async function issueFrontendPasswordReset(user: {
+  id: string;
+  name: string;
+  email: string;
+  active: boolean;
+}): Promise<PasswordResetIssueResult> {
+  if (!user.active) {
+    return { status: 'inactive', reset: null, retryAfterSeconds: 0 };
+  }
+  if (!isEmailDeliveryConfigured()) {
+    return { status: 'email_not_configured', reset: null, retryAfterSeconds: 0 };
+  }
+
+  const now = new Date();
+  const existing = await prisma.frontendPasswordReset.findUnique({
+    where: { userId: user.id },
+    select: { lastSentAt: true, expiresAt: true, attempts: true },
+  });
+  const cooldownMs = emailVerificationLimits.resendCooldownMs;
+  const canSend = !existing || now.getTime() - existing.lastSentAt.getTime() >= cooldownMs;
+
+  if (!canSend && existing) {
+    return {
+      status: 'cooldown',
+      reset: { lastSentAt: existing.lastSentAt, expiresAt: existing.expiresAt, attempts: existing.attempts },
+      retryAfterSeconds: Math.max(1, Math.ceil((existing.lastSentAt.getTime() + cooldownMs - now.getTime()) / 1000)),
+    };
+  }
+
+  const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+  const codeHash = hashPasswordResetCode(user.id, user.email, code);
+  const expiresAt = new Date(now.getTime() + emailVerificationLimits.lifetimeMs);
+
+  // Single-use reset link — shorter-lived than the OTP, stored hashed only.
+  const linkToken = createResetLinkToken(user.id);
+  const linkTokenHash = hashResetLinkToken(linkToken);
+  const linkExpiresAt = new Date(now.getTime() + RESET_LINK_TTL_MS);
+
+  await prisma.frontendPasswordReset.upsert({
+    where: { userId: user.id },
+    create: {
+      userId: user.id, codeHash, expiresAt, attempts: 0, lastSentAt: now,
+      linkTokenHash, linkExpiresAt, linkUsedAt: null,
+    },
+    update: {
+      codeHash, expiresAt, attempts: 0, lastSentAt: now,
+      linkTokenHash, linkExpiresAt, linkUsedAt: null,
+    },
+  });
+
+  try {
+    await sendPasswordResetEmail(user.email, user.name, code, resetLinkUrl(linkToken));
+    return { status: 'sent', reset: { lastSentAt: now, expiresAt, attempts: 0 }, retryAfterSeconds: 0 };
+  } catch (err) {
+    await prisma.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+    console.error(
+      '[frontendAuth] password reset email delivery failed:',
+      err instanceof Error ? err.message : 'Unknown SMTP error',
+    );
+    return { status: 'delivery_failed', reset: null, retryAfterSeconds: 0 };
+  }
+}
+
+// ─── Admin-issued temporary password ─────────────────────────────────────────
+// Shared by POST /admin/:id/temp-password and PUT /admin/:id/unlock. The temp
+// password is generated server-side, emailed to the user (never shown to the
+// admin or stored in plaintext), and the account is flagged mustChangePassword
+// so the user must set a new password on next login. Unlocking also clears the
+// failed-login lockout inside the same transaction.
+
+type TempPasswordStatus = 'sent' | 'cooldown' | 'inactive' | 'email_not_configured' | 'delivery_failed';
+
+interface TempPasswordIssueResult {
+  status: TempPasswordStatus;
+  retryAfterSeconds: number;
+  issuedAt: Date | null;
+}
+
+async function issueFrontendTempPassword(
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    active: boolean;
+    lastTempPasswordAt: Date | null;
+  },
+  adminEmail: string,
+  action: 'temp_password' | 'unlock',
+): Promise<TempPasswordIssueResult> {
+  if (!user.active) return { status: 'inactive', retryAfterSeconds: 0, issuedAt: null };
+  if (!isEmailDeliveryConfigured()) return { status: 'email_not_configured', retryAfterSeconds: 0, issuedAt: null };
+
+  const now = new Date();
+  if (user.lastTempPasswordAt && now.getTime() - user.lastTempPasswordAt.getTime() < TEMP_PASSWORD_RESEND_COOLDOWN_MS) {
+    return {
+      status: 'cooldown',
+      retryAfterSeconds: Math.max(1, Math.ceil(
+        (user.lastTempPasswordAt.getTime() + TEMP_PASSWORD_RESEND_COOLDOWN_MS - now.getTime()) / 1000,
+      )),
+      issuedAt: null,
+    };
+  }
+
+  const tempPassword = crypto.randomBytes(12).toString('base64url'); // 16 chars
+  const loginUrl = `${frontendBaseUrl()}/`;
+
+  // Send first: only mutate credentials once delivery is confirmed, so a mail
+  // failure never leaves the user locked out with an unknown password.
+  try {
+    await sendTempPasswordEmail(user.email, user.name, tempPassword, loginUrl);
+  } catch (err) {
+    console.error('[frontendAuth] temp password email failed:', err instanceof Error ? err.message : err);
+    return { status: 'delivery_failed', retryAfterSeconds: 0, issuedAt: null };
+  }
+
+  const passwordHash = await bcrypt.hash(tempPassword, BCRYPT_COST);
+  await prisma.$transaction(async (tx) => {
+    await tx.frontendUser.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        mustChangePassword: true,
+        passwordChangedAt: now, // kills every existing session immediately
+        failedLogins: 0,
+        lockedUntil: null,
+        lastTempPasswordAt: now,
+      },
+    });
+    // Any outstanding OTP/link reset is now moot — burn it.
+    await tx.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+  });
+
+  createAdminNotification({
+    type: 'frontend_password_reset',
+    title: action === 'unlock' ? 'Account unlocked' : 'Temporary password issued',
+    message: `Admin ${adminEmail} ${action === 'unlock' ? 'unlocked' : 'issued a temporary password for'} frontend user ${user.id} (${user.email}) at ${now.toISOString()}. Result: email sent; user must change password on next login.`,
+    link: '/users',
+  });
+
+  return { status: 'sent', retryAfterSeconds: 0, issuedAt: now };
+}
+
+function tempPasswordErrorResponse(res: Response, result: TempPasswordIssueResult, verb: string) {
+  if (result.status === 'inactive') {
+    res.status(400).json({ error: { code: 'USER_INACTIVE', message: 'Activate the account first.' } });
+    return;
+  }
+  if (result.status === 'cooldown') {
+    res.status(429).json({
+      error: {
+        code: 'RESEND_COOLDOWN',
+        message: `Please wait ${result.retryAfterSeconds} seconds before ${verb} again.`,
+        details: { retryAfterSeconds: [String(result.retryAfterSeconds)] },
+      },
+    });
+    return;
+  }
+  if (result.status === 'delivery_failed') {
+    res.status(502).json({ error: { code: 'EMAIL_DELIVERY_FAILED', message: 'Temporary password email could not be sent.' } });
+    return;
+  }
+  res.status(503).json({ error: { code: 'EMAIL_NOT_CONFIGURED', message: 'Email delivery is not configured.' } });
 }
 
 function isUniqueConstraintError(err: unknown): boolean {
@@ -333,6 +573,32 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
       return;
     }
 
+    // A temporary lockout must apply to every sign-in method, not just
+    // password login — otherwise Google sign-in bypasses brute-force protection.
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      res.status(423).json({
+        error: {
+          code: 'ACCOUNT_LOCKED',
+          message: 'Your account is temporarily locked due to multiple failed sign-in attempts. Please try again later or contact the administrator.',
+        },
+      });
+      return;
+    }
+
+    // A verified Google identity is stronger proof than an emailed temp
+    // password: retire it (rotate to an unknown random hash) and clear the
+    // forced-change flag so the emailed credential can't be reused later.
+    if (user.mustChangePassword) {
+      user = await prisma.frontendUser.update({
+        where: { id: user.id },
+        data: {
+          passwordHash: await bcrypt.hash(crypto.randomBytes(48).toString('base64url'), BCRYPT_COST),
+          mustChangePassword: false,
+          passwordChangedAt: new Date(),
+        },
+      });
+    }
+
     respondWithFrontendUser(res, user);
   } catch (err) {
     console.error('[frontendAuth] Google account sign-in failed:', err);
@@ -419,7 +685,11 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
     res.json({
       token,
-      user: { id: user.id, name: user.name, email: user.email, phone: user.phone, avatarUrl: user.avatarUrl },
+      user: {
+        id: user.id, name: user.name, email: user.email,
+        phone: user.phone, avatarUrl: user.avatarUrl,
+        mustChangePassword: user.mustChangePassword,
+      },
     });
   } catch (err) {
     console.error('[frontendAuth] login error:', err);
@@ -427,25 +697,277 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
   }
 });
 
+// ─── POST /password-reset/request — Email a reset code without revealing accounts ─
+
+router.post('/password-reset/request', requestVerificationLimiter, authLimiter, async (req: Request, res: Response) => {
+  const parsed = passwordResetRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data', details: parsed.error.flatten().fieldErrors } });
+    return;
+  }
+
+  if (!isEmailDeliveryConfigured()) {
+    res.status(503).json({
+      error: { code: 'EMAIL_NOT_CONFIGURED', message: 'Password reset email is not configured. Please try again later.' },
+    });
+    return;
+  }
+
+  try {
+    const { email } = parsed.data;
+    const user = await prisma.frontendUser.findUnique({
+      where: { email },
+      select: { id: true, name: true, email: true, active: true },
+    });
+
+    if (user?.active) {
+      await issueFrontendPasswordReset(user);
+    }
+
+    res.status(202).json({
+      message: 'If an account with that email exists, a password reset code has been sent.',
+    });
+  } catch (err) {
+    console.error('[frontendAuth] password reset request failed:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Could not process password reset.' } });
+  }
+});
+
+// ─── POST /password-reset/confirm — Verify OTP and set a new password ─────────
+
+router.post('/password-reset/confirm', authLimiter, async (req: Request, res: Response) => {
+  const parsed = passwordResetConfirmSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data', details: parsed.error.flatten().fieldErrors } });
+    return;
+  }
+
+  const { email, verificationCode, password } = parsed.data;
+
+  try {
+    const user = await prisma.frontendUser.findUnique({
+      where: { email },
+      select: { id: true, email: true, active: true },
+    });
+
+    const invalidCode = () => res.status(400).json({
+      error: { code: 'INVALID_CODE', message: 'The reset code is incorrect or has expired.' },
+    });
+
+    if (!user?.active) {
+      invalidCode();
+      return;
+    }
+
+    const reset = await prisma.frontendPasswordReset.findUnique({ where: { userId: user.id } });
+    if (!reset) {
+      invalidCode();
+      return;
+    }
+
+    if (reset.expiresAt <= new Date()) {
+      await prisma.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+      res.status(400).json({ error: { code: 'CODE_EXPIRED', message: 'That reset code has expired. Request a new one.' } });
+      return;
+    }
+
+    if (reset.attempts >= emailVerificationLimits.maxAttempts) {
+      await prisma.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+      res.status(429).json({ error: { code: 'TOO_MANY_CODE_ATTEMPTS', message: 'Too many incorrect codes. Request a new code.' } });
+      return;
+    }
+
+    const storedHash = Buffer.from(reset.codeHash, 'hex');
+    const submittedHash = Buffer.from(hashPasswordResetCode(user.id, user.email, verificationCode), 'hex');
+    if (storedHash.length !== submittedHash.length || !crypto.timingSafeEqual(storedHash, submittedHash)) {
+      const updated = await prisma.frontendPasswordReset.update({
+        where: { userId: user.id },
+        data: { attempts: { increment: 1 } },
+        select: { attempts: true },
+      });
+      if (updated.attempts >= emailVerificationLimits.maxAttempts) {
+        await prisma.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+        res.status(429).json({ error: { code: 'TOO_MANY_CODE_ATTEMPTS', message: 'Too many incorrect codes. Request a new code.' } });
+      } else {
+        invalidCode();
+      }
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    await prisma.$transaction(async (tx) => {
+      await tx.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+      await tx.frontendUser.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          emailVerified: true,
+          failedLogins: 0,
+          lockedUntil: null,
+          passwordChangedAt: new Date(),
+          mustChangePassword: false,
+        },
+      });
+    });
+
+    res.json({ message: 'Password updated successfully. Please log in.' });
+  } catch (err) {
+    console.error('[frontendAuth] password reset confirm failed:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Could not reset password.' } });
+  }
+});
+
+// ─── POST /password-reset/confirm-link — Single-use emailed reset link ────────
+
+router.post('/password-reset/confirm-link', authLimiter, async (req: Request, res: Response) => {
+  const parsed = passwordResetLinkSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data', details: parsed.error.flatten().fieldErrors } });
+    return;
+  }
+
+  const { token, password } = parsed.data;
+  const invalidLink = () => res.status(400).json({
+    error: { code: 'INVALID_LINK', message: 'This reset link is invalid or has already been used.' },
+  });
+
+  try {
+    // Token format: `<userId>.<random>` — the userId prefix only locates the
+    // row; the HMAC comparison is what actually authenticates the link.
+    const dot = token.indexOf('.');
+    if (dot <= 0) { invalidLink(); return; }
+    const userId = token.slice(0, dot);
+
+    // Disabled accounts must not be able to rotate credentials via a link
+    // issued before they were disabled.
+    const linkUser = await prisma.frontendUser.findUnique({
+      where: { id: userId },
+      select: { id: true, active: true },
+    });
+    if (!linkUser?.active) { invalidLink(); return; }
+
+    const reset = await prisma.frontendPasswordReset.findUnique({ where: { userId } });
+    if (!reset?.linkTokenHash || !reset.linkExpiresAt || reset.linkUsedAt) {
+      invalidLink();
+      return;
+    }
+    if (reset.linkExpiresAt <= new Date()) {
+      res.status(400).json({ error: { code: 'LINK_EXPIRED', message: 'This reset link has expired. Request a new one.' } });
+      return;
+    }
+
+    const storedHash = Buffer.from(reset.linkTokenHash, 'hex');
+    const submittedHash = Buffer.from(hashResetLinkToken(token), 'hex');
+    if (storedHash.length !== submittedHash.length || !crypto.timingSafeEqual(storedHash, submittedHash)) {
+      invalidLink();
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    await prisma.$transaction(async (tx) => {
+      // Deleting the row burns both the link and any outstanding OTP.
+      await tx.frontendPasswordReset.deleteMany({ where: { userId } });
+      await tx.frontendUser.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          emailVerified: true,
+          failedLogins: 0,
+          lockedUntil: null,
+          passwordChangedAt: new Date(),
+          mustChangePassword: false,
+        },
+      });
+    });
+
+    res.json({ message: 'Password updated successfully. Please log in.' });
+  } catch (err) {
+    console.error('[frontendAuth] password reset link confirm failed:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Could not reset password.' } });
+  }
+});
+
+// ─── POST /change-password — Authenticated password change ───────────────────
+// Also the forced-change endpoint for accounts flagged mustChangePassword
+// after an admin-issued temporary password.
+
+router.post('/change-password', authLimiter, async (req: Request, res: Response) => {
+  const user = await resolveFrontendUser(req);
+  if (!user) {
+    res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Login is required' } });
+    return;
+  }
+
+  const parsed = changePasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data', details: parsed.error.flatten().fieldErrors } });
+    return;
+  }
+
+  const { currentPassword, newPassword } = parsed.data;
+
+  try {
+    const record = await prisma.frontendUser.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true, name: true, email: true, phone: true, address: true,
+        avatarUrl: true, passwordHash: true, active: true,
+      },
+    });
+    if (!record?.active) {
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Account is not active' } });
+      return;
+    }
+
+    const valid = await bcrypt.compare(currentPassword, record.passwordHash);
+    if (!valid) {
+      res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect' } });
+      return;
+    }
+    if (currentPassword === newPassword) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'New password must be different from the current one' } });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+    await prisma.frontendUser.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        mustChangePassword: false,
+        passwordChangedAt: new Date(),
+        failedLogins: 0,
+        lockedUntil: null,
+      },
+    });
+
+    // passwordChangedAt invalidates the caller's token, so issue a fresh one.
+    respondWithFrontendUser(res, record);
+  } catch (err) {
+    console.error('[frontendAuth] change-password error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Could not change password' } });
+  }
+});
+
 // ─── GET /me — Get current user profile ──────────────────────────────────────
 
 router.get('/me', async (req: Request, res: Response) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith('Bearer ')) {
+  const user = await resolveFrontendUser(req);
+  if (!user) {
     res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } });
     return;
   }
 
   try {
-    const decoded = jwt.verify(authHeader.slice(7), getSecret()) as { userId: string };
-    const user = await prisma.frontendUser.findUnique({
-      where: { id: decoded.userId },
-      select: { id: true, name: true, email: true, phone: true, address: true, avatarUrl: true, createdAt: true },
+    const profile = await prisma.frontendUser.findUnique({
+      where: { id: user.id },
+      select: { id: true, name: true, email: true, phone: true, address: true, avatarUrl: true, createdAt: true, mustChangePassword: true },
     });
-    if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
-    res.json(user);
-  } catch {
-    res.status(401).json({ error: { code: 'INVALID_TOKEN', message: 'Invalid or expired token' } });
+    if (!profile) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
+    res.json(profile);
+  } catch (err) {
+    console.error('[frontendAuth] GET /me error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Could not load profile' } });
   }
 });
 
@@ -541,6 +1063,24 @@ router.get('/me/activity', async (req: Request, res: Response) => {
 
 // ─── Admin: GET /admin/list — List frontend users (CMS admin only) ───────────
 
+const frontendUserAdminSelect = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  address: true,
+  active: true,
+  failedLogins: true,
+  lockedUntil: true,
+  createdAt: true,
+  updatedAt: true,
+  mustChangePassword: true,
+  lastTempPasswordAt: true,
+  passwordReset: {
+    select: { lastSentAt: true, expiresAt: true, attempts: true },
+  },
+} as const;
+
 router.get('/admin/list', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -562,7 +1102,7 @@ router.get('/admin/list', requireAuth, requireRole('ADMIN'), async (req: Authent
         orderBy: { createdAt: 'desc' },
         skip: offset,
         take: pageSize,
-        select: { id: true, name: true, email: true, phone: true, address: true, active: true, failedLogins: true, lockedUntil: true, createdAt: true, updatedAt: true },
+        select: frontendUserAdminSelect,
       }),
       prisma.frontendUser.count({ where }),
     ]);
@@ -593,21 +1133,123 @@ router.put('/admin/:id/toggle', requireAuth, requireRole('ADMIN'), async (req: A
   }
 });
 
-// ─── Admin: PUT /admin/:id/unlock — Unlock a locked frontend user ────────────
+// ─── Admin: PUT /admin/:id/unlock — Unlock + email a one-time temp password ──
+// Unlocking clears the failed-login lockout AND issues a temporary password
+// (same secure flow as /admin/:id/temp-password): generated server-side,
+// emailed to the user with their account email and the login URL, never shown
+// to the admin. The user must set a new password on next login.
 
 router.put('/admin/:id/unlock', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const user = await prisma.frontendUser.findUnique({ where: { id: req.params.id as string } });
-    if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
-
-    await prisma.frontendUser.update({
-      where: { id: user.id },
-      data: { failedLogins: 0, lockedUntil: null },
+    const user = await prisma.frontendUser.findUnique({
+      where: { id: req.params.id as string },
+      select: frontendUserAdminSelect,
     });
+    if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
+    if (!user.active) {
+      res.status(400).json({ error: { code: 'USER_INACTIVE', message: 'Activate the account before unlocking.' } });
+      return;
+    }
 
-    res.json({ message: 'User unlocked successfully' });
+    const result = await issueFrontendTempPassword(user, req.user!.email, 'unlock');
+    if (result.status === 'sent') {
+      const { passwordReset: _pr, ...safeUser } = user;
+      res.json({
+        message: 'User unlocked. A temporary password was emailed to them — they must set a new password on next login.',
+        user: { ...safeUser, passwordReset: null, mustChangePassword: true, lastTempPasswordAt: result.issuedAt!.toISOString() },
+      });
+      return;
+    }
+    tempPasswordErrorResponse(res, result, 'unlocking');
   } catch (err) {
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to unlock user' } });
+  }
+});
+
+// ─── Admin: POST /admin/:id/password-reset — Trigger/resend reset email ──────
+
+router.post('/admin/:id/password-reset', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = await prisma.frontendUser.findUnique({
+      where: { id: req.params.id as string },
+      select: frontendUserAdminSelect,
+    });
+    if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
+    if (!user.active) {
+      res.status(400).json({ error: { code: 'USER_INACTIVE', message: 'Activate the account before sending a password reset.' } });
+      return;
+    }
+    if (!isEmailDeliveryConfigured()) {
+      res.status(503).json({ error: { code: 'EMAIL_NOT_CONFIGURED', message: 'Password reset email is not configured.' } });
+      return;
+    }
+
+    const result = await issueFrontendPasswordReset(user);
+    if (result.status === 'sent') {
+      createAdminNotification({
+        type: 'frontend_password_reset',
+        title: 'Password reset sent',
+        message: `Admin ${req.user!.email} triggered a password reset for frontend user ${user.id} (${user.email}) at ${new Date().toISOString()}. Result: reset email sent.`,
+        link: '/users',
+      });
+      res.status(202).json({
+        message: 'Password reset email sent',
+        user: { ...user, passwordReset: result.reset },
+      });
+      return;
+    }
+    if (result.status === 'cooldown') {
+      res.status(429).json({
+        error: {
+          code: 'RESEND_COOLDOWN',
+          message: `Please wait ${result.retryAfterSeconds} seconds before resending.`,
+          details: { retryAfterSeconds: [String(result.retryAfterSeconds)] },
+        },
+      });
+      return;
+    }
+    if (result.status === 'delivery_failed') {
+      res.status(502).json({ error: { code: 'EMAIL_DELIVERY_FAILED', message: 'Password reset email could not be sent. Please try again later.' } });
+      return;
+    }
+
+    res.status(503).json({ error: { code: 'EMAIL_NOT_CONFIGURED', message: 'Password reset email is not configured.' } });
+  } catch (err) {
+    console.error('[frontendAuth] admin password reset error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to send password reset' } });
+  }
+});
+
+// ─── Admin: POST /admin/:id/temp-password — Email a one-time temp password ────
+// The temp password is generated server-side, emailed to the user (never
+// shown to the admin or stored in plaintext), and the account is flagged
+// mustChangePassword so the user must set a new password on next login.
+
+router.post('/admin/:id/temp-password', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = await prisma.frontendUser.findUnique({
+      where: { id: req.params.id as string },
+      select: frontendUserAdminSelect,
+    });
+    if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
+    if (!user.active) {
+      res.status(400).json({ error: { code: 'USER_INACTIVE', message: 'Activate the account before issuing a temporary password.' } });
+      return;
+    }
+
+    const result = await issueFrontendTempPassword(user, req.user!.email, 'temp_password');
+    if (result.status === 'sent') {
+      const { passwordReset: _pr, ...safeUser } = user;
+      res.status(202).json({
+        message: 'Temporary password emailed to the user. They must set a new password on next login.',
+        user: { ...safeUser, passwordReset: null, mustChangePassword: true, lastTempPasswordAt: result.issuedAt!.toISOString() },
+      });
+      return;
+    }
+    tempPasswordErrorResponse(res, result, 'issuing another temporary password');
+  } catch (err) {
+    console.error('[frontendAuth] admin temp password error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to issue temporary password' } });
   }
 });
 

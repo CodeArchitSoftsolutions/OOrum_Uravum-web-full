@@ -47,3 +47,7 @@ ui-automation/playwright/.cache/
 
 # Misc
 *.tgz
+
+# cPanel session cookies used by deploy helpers — never commit
+cp_cookies.txt
+*cookies*.txt

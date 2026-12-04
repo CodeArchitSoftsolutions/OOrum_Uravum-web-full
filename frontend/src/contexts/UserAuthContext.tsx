@@ -8,6 +8,7 @@ export interface FrontendUser {
   email: string;
   phone: string | null;
   avatarUrl: string | null;
+  mustChangePassword?: boolean;
 }
 
 interface UserAuthContextType {
@@ -17,6 +18,10 @@ interface UserAuthContextType {
   login: (email: string, password: string) => Promise<void>;
   requestRegistrationCode: (data: RegistrationData) => Promise<void>;
   verifyRegistrationCode: (data: RegistrationData & { verificationCode: string }) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  confirmPasswordReset: (data: PasswordResetData) => Promise<void>;
+  confirmPasswordResetLink: (token: string, password: string, confirmPassword: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string, confirmPassword: string) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
 }
@@ -26,6 +31,13 @@ type RegistrationData = {
   email: string;
   phone?: string;
   address?: string;
+  password: string;
+  confirmPassword: string;
+};
+
+type PasswordResetData = {
+  email: string;
+  verificationCode: string;
   password: string;
   confirmPassword: string;
 };
@@ -45,18 +57,21 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const stored = localStorage.getItem('user_token');
-    const storedUser = localStorage.getItem('user_data');
-    if (stored && storedUser) {
-      try {
-        setToken(stored);
-        setUser(JSON.parse(storedUser));
-      } catch {
-        localStorage.removeItem('user_token');
-        localStorage.removeItem('user_data');
+    const timeoutId = setTimeout(() => {
+      const stored = localStorage.getItem('user_token');
+      const storedUser = localStorage.getItem('user_data');
+      if (stored && storedUser) {
+        try {
+          setToken(stored);
+          setUser(JSON.parse(storedUser));
+        } catch {
+          localStorage.removeItem('user_token');
+          localStorage.removeItem('user_data');
+        }
       }
-    }
-    setLoading(false);
+      setLoading(false);
+    }, 0);
+    return () => clearTimeout(timeoutId);
   }, []);
 
   const logout = useCallback(() => {
@@ -109,6 +124,58 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('user_data', JSON.stringify(result.user));
   }, []);
 
+  const requestPasswordReset = useCallback(async (resetEmail: string) => {
+    const res = await fetch(`${API_URL}/public-auth/password-reset/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: resetEmail }),
+    });
+    if (!res.ok) {
+      throw await responseError(res, 'Could not send password reset code');
+    }
+  }, []);
+
+  const confirmPasswordReset = useCallback(async (data: PasswordResetData) => {
+    const res = await fetch(`${API_URL}/public-auth/password-reset/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      throw await responseError(res, 'Could not reset password');
+    }
+  }, []);
+
+  const confirmPasswordResetLink = useCallback(async (resetToken: string, password: string, confirmPassword: string) => {
+    const res = await fetch(`${API_URL}/public-auth/password-reset/confirm-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: resetToken, password, confirmPassword }),
+    });
+    if (!res.ok) {
+      throw await responseError(res, 'Could not reset password');
+    }
+  }, []);
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string, confirmPassword: string) => {
+    const res = await fetch(`${API_URL}/public-auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+    });
+    if (!res.ok) {
+      throw await responseError(res, 'Could not change password');
+    }
+    const result = await res.json();
+    setToken(result.token);
+    setUser(result.user);
+    localStorage.setItem('user_token', result.token);
+    localStorage.setItem('user_data', JSON.stringify(result.user));
+  }, [token]);
+
   const loginWithGoogle = useCallback(async (credential: string) => {
     const res = await fetch(`${API_URL}/public-auth/google`, {
       method: 'POST',
@@ -133,6 +200,10 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       login,
       requestRegistrationCode,
       verifyRegistrationCode,
+      requestPasswordReset,
+      confirmPasswordReset,
+      confirmPasswordResetLink,
+      changePassword,
       loginWithGoogle,
       logout,
     }}>

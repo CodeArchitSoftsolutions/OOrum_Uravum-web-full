@@ -26,6 +26,7 @@ const PUBLIC_SETTING_KEYS = [
   'rolePermissions',
   'customRoles',
   'videoHeroConfig',
+  'visitorMonitoring',
 ];
 
 // ─── Zod Schema ──────────────────────────────────────────────────────────────

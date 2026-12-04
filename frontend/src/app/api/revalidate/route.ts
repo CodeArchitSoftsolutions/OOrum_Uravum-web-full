@@ -1,15 +1,25 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 
 export const dynamic = 'force-dynamic';
 
-const REVALIDATE_SECRET = process.env.REVALIDATE_SECRET || 'revalidate-secret';
+// Fail closed: no hardcoded fallback. If REVALIDATE_SECRET is unset this
+// endpoint rejects every request instead of accepting a guessable default.
+const REVALIDATE_SECRET = process.env.REVALIDATE_SECRET;
+
+function secretMatches(provided: unknown): boolean {
+  if (!REVALIDATE_SECRET || typeof provided !== 'string') return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(REVALIDATE_SECRET);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const { secret, path, tag } = body as { secret?: string; path?: string; tag?: string };
 
-  if (secret !== REVALIDATE_SECRET) {
+  if (!secretMatches(secret)) {
     return NextResponse.json({ error: 'Invalid secret' }, { status: 401 });
   }
 

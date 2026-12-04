@@ -44,12 +44,16 @@ model FrontendUser {
   active        Boolean   @default(true)
   failedLogins  Int       @default(0) @map("failed_logins")
   lockedUntil   DateTime? @map("locked_until")
+  passwordChangedAt DateTime? @map("password_changed_at")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  lastTempPasswordAt DateTime? @map("last_temp_password_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   obituaryFamily       FrontendObituaryFamily[]
   obituaryFamilyAudits FrontendObituaryFamilyAudit[]
   obituarySubmissions  Obituary[]               @relation("ObituarySubmissions")
+  passwordReset        FrontendPasswordReset?
 
   @@map("frontend_users")
 }
@@ -103,6 +107,25 @@ model FrontendEmailVerification {
   @@map("frontend_email_verifications")
 }
 
+// Single active password-reset OTP per frontend user. Codes are HMAC-hashed and
+// short-lived; the row is deleted on success, expiry, or too many attempts.
+model FrontendPasswordReset {
+  id         String       @id @default(cuid()) @db.VarChar(30)
+  userId     String       @unique @map("user_id") @db.VarChar(30)
+  user       FrontendUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash   String       @map("code_hash") @db.Char(64)
+  expiresAt  DateTime @map("expires_at")
+  attempts   Int      @default(0)
+  lastSentAt DateTime @map("last_sent_at")
+  linkTokenHash String?   @map("link_token_hash") @db.Char(64)
+  linkExpiresAt DateTime? @map("link_expires_at")
+  linkUsedAt    DateTime? @map("link_used_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("frontend_password_resets")
+}
+
 // ─── Admin Notification ──────────────────────────────────────────────────────
 
 model AdminNotification {
@@ -148,6 +171,9 @@ model Article {
   slug          String        @unique @db.VarChar(500)
   content       String        @db.Text
   excerpt       String?       @db.Text
+  metaTitle       String?     @map("meta_title") @db.VarChar(500)
+  metaDescription String?     @map("meta_description") @db.Text
+  metaKeywords    String?     @map("meta_keywords") @db.VarChar(500)
   status        ArticleStatus @default(DRAFT)
   isBreaking    Boolean       @default(false) @map("is_breaking")
   featuredImage String?       @map("featured_image") @db.VarChar(500)

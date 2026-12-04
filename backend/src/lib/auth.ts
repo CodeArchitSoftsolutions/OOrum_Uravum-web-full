@@ -58,6 +58,17 @@ export function verifyToken(token: string, secret?: string): AuthPayload | null 
   }
 }
 
+/**
+ * Optional-auth helper for mixed public/CMS endpoints: returns the verified
+ * CMS payload when a valid Bearer token is present, otherwise null. Never
+ * rejects — callers decide what anonymous callers may see.
+ */
+export function resolveCmsUser(req: Request): AuthPayload | null {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return null;
+  return verifyToken(header.slice(7));
+}
+
 // ─── Refresh-token revocation ────────────────────────────────────────────────
 // In-memory denylist (single Passenger process). Cleared on restart — tokens
 // revoked before a restart become usable again until their 1d expiry, which

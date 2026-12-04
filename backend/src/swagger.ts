@@ -447,6 +447,18 @@ export const swaggerSpec = {
     '/public-auth/login': {
       post: { tags: ['Public Auth'], summary: 'Log in a frontend user', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } } } } } }, responses: { '200': { description: 'Authenticated frontend user and JWT' }, '401': { description: 'Invalid credentials' }, '423': { description: 'Account locked' }, '429': { description: 'Rate limit exceeded' } } },
     },
+    '/public-auth/password-reset/request': {
+      post: { tags: ['Public Auth'], summary: 'Request a frontend password reset code', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } } } } }, responses: { '202': { description: 'Generic accepted response' }, '400': { description: 'Validation error' }, '429': { description: 'Rate limit exceeded' }, '503': { description: 'Email delivery is not configured' } } },
+    },
+    '/public-auth/password-reset/confirm': {
+      post: { tags: ['Public Auth'], summary: 'Confirm a reset code and set a new password', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'verificationCode', 'password', 'confirmPassword'], properties: { email: { type: 'string', format: 'email' }, verificationCode: { type: 'string', pattern: '^\\\\d{6}$' }, password: { type: 'string', minLength: 8 }, confirmPassword: { type: 'string' } } } } } }, responses: { '200': { description: 'Password updated' }, '400': { description: 'Invalid or expired code' }, '429': { description: 'Too many attempts' } } },
+    },
+    '/public-auth/password-reset/confirm-link': {
+      post: { tags: ['Public Auth'], summary: 'Set a new password using the single-use emailed reset link', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['token', 'password', 'confirmPassword'], properties: { token: { type: 'string' }, password: { type: 'string', minLength: 8 }, confirmPassword: { type: 'string' } } } } } }, responses: { '200': { description: 'Password updated' }, '400': { description: 'Invalid, expired, or already-used link' }, '429': { description: 'Rate limit exceeded' } } },
+    },
+    '/public-auth/change-password': {
+      post: { tags: ['Public Auth'], summary: 'Change the current frontend user password (also clears mustChangePassword)', security: [{ BearerAuth: [] }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['currentPassword', 'newPassword', 'confirmPassword'], properties: { currentPassword: { type: 'string' }, newPassword: { type: 'string', minLength: 8 }, confirmPassword: { type: 'string' } } } } } }, responses: { '200': { description: 'Password changed; fresh token returned' }, '400': { description: 'Validation error' }, '401': { description: 'Missing token or wrong current password' }, '429': { description: 'Rate limit exceeded' } } },
+    },
     '/public-auth/me': {
       get: { tags: ['Public Auth'], summary: 'Get the current frontend user', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Current user profile' }, '401': { description: 'Missing or invalid bearer token' }, '404': { description: 'User not found' } } },
     },
@@ -457,7 +469,13 @@ export const swaggerSpec = {
       put: { tags: ['Public Auth'], summary: 'Enable or disable a frontend user (Admin)', security: [{ BearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'User status updated' }, '404': { description: 'User not found' } } },
     },
     '/public-auth/admin/{id}/unlock': {
-      put: { tags: ['Public Auth'], summary: 'Unlock a frontend user account (Admin)', security: [{ BearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'User unlocked' }, '404': { description: 'User not found' } } },
+      put: { tags: ['Public Auth'], summary: 'Unlock a frontend user and email a one-time temporary password (Admin)', security: [{ BearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'User unlocked; temporary password emailed' }, '400': { description: 'User inactive' }, '404': { description: 'User not found' }, '429': { description: 'Regeneration cooldown active' }, '502': { description: 'Email delivery failed' }, '503': { description: 'Email delivery is not configured' } } },
+    },
+    '/public-auth/admin/{id}/password-reset': {
+      post: { tags: ['Public Auth'], summary: 'Send or resend a frontend password reset code (Admin)', security: [{ BearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '202': { description: 'Reset code sent' }, '400': { description: 'User inactive' }, '404': { description: 'User not found' }, '429': { description: 'Resend cooldown active' }, '502': { description: 'Email delivery failed' }, '503': { description: 'Email delivery is not configured' } } },
+    },
+    '/public-auth/admin/{id}/temp-password': {
+      post: { tags: ['Public Auth'], summary: 'Email a one-time temporary password; user must set a new password on next login (Admin)', security: [{ BearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '202': { description: 'Temporary password emailed' }, '400': { description: 'User inactive' }, '404': { description: 'User not found' }, '429': { description: 'Regeneration cooldown active' }, '502': { description: 'Email delivery failed' }, '503': { description: 'Email delivery is not configured' } } },
     },
     '/public-auth/admin/{id}': {
       delete: { tags: ['Public Auth'], summary: 'Delete a frontend user (Admin)', security: [{ BearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Deleted' }, '404': { description: 'User not found' } } },

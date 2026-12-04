@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, requireRole, resolveCmsUser, AuthenticatedRequest, AuthPayload } from '../lib/auth';
 import {
   getCached,
   setCached,
@@ -12,6 +12,7 @@ import {
 import { generateUniqueSlug } from '../lib/slug';
 import { revalidateFrontend } from '../lib/revalidate';
 import { sanitizeHtml } from '../lib/sanitize';
+import { ensureArticleSeo } from '../lib/seo';
 
 const router = Router();
 
@@ -41,6 +42,23 @@ const updateArticleSchema = z.object({
 });
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+const ARTICLE_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
+
+/**
+ * Returns true when the request carries a valid CMS token. Only CMS users may
+ * see non-published articles or use the `status` list filter — anonymous
+ * callers always get PUBLISHED only.
+ */
+function cmsUserFrom(req: AuthenticatedRequest): AuthPayload | null {
+  return resolveCmsUser(req);
+}
+
+function canViewNonPublishedArticle(user: AuthPayload | null, article: { status: string; authorId: string }): boolean {
+  if (!user) return false;
+  if (user.role === 'ADMIN' || user.role === 'EDITOR') return true;
+  return user.role === 'AUTHOR' && article.authorId === user.userId;
+}
 
 function buildCacheKey(prefix: string, params: Record<string, unknown>): string {
   const sorted = Object.entries(params)
@@ -77,15 +95,15 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const { category, tag, author, status, dateFrom, dateTo } = req.query;
 
-    // Skip cache for authenticated admin requests (ensures CMS always sees fresh data)
-    const isAdminRequest = !!req.headers.authorization;
+    // Verified CMS identity — a bare Authorization header proves nothing.
+    const cmsUser = cmsUserFrom(req);
 
-    // Build cache key
+    // Build cache key (only anonymous/PUBLISHED queries are cached)
     const cacheKey = buildCacheKey('articles:list', {
-      page, pageSize, category, tag, author, status, dateFrom, dateTo,
+      page, pageSize, category, tag, author, status: cmsUser ? status : undefined, dateFrom, dateTo,
     });
 
-    if (!isAdminRequest) {
+    if (!cmsUser) {
       const cached = await getCached<{
         data: unknown[];
         total: number;
@@ -99,13 +117,19 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       }
     }
 
-    // Build where clause
+    // Build where clause. Anonymous callers can never leave PUBLISHED — the
+    // `status` query param is only honoured for verified CMS users.
     const where: Record<string, unknown> = {};
 
-    if (status && typeof status === 'string') {
+    if (cmsUser && typeof status === 'string' && status) {
+      if (!(ARTICLE_STATUSES as readonly string[]).includes(status)) {
+        res.status(400).json({
+          error: { code: 'VALIDATION_ERROR', message: 'Invalid status filter' },
+        });
+        return;
+      }
       where.status = status;
     } else {
-      // Default: only published articles for public access
       where.status = 'PUBLISHED';
     }
 
@@ -157,9 +181,11 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const result = { data: serialized, total, page, pageSize, totalPages };
 
-    // Cache the result
-    await setCached(cacheKey, result, ARTICLE_TTL);
-    await addTagsToKey(cacheKey, ['articles']);
+    // Cache only anonymous/public results — CMS responses may include drafts
+    if (!cmsUser) {
+      await setCached(cacheKey, result, ARTICLE_TTL);
+      await addTagsToKey(cacheKey, ['articles']);
+    }
 
     res.json(result);
   } catch (err) {
@@ -178,9 +204,10 @@ router.get('/:slug', async (req: AuthenticatedRequest, res: Response) => {
     const slug = req.params.slug as string;
     const cacheKey = `articles:detail:${slug}`;
 
-    const isAdminRequest = !!req.headers.authorization;
+    const cmsUser = cmsUserFrom(req);
 
-    if (!isAdminRequest) {
+    // Only published articles are ever served from the shared public cache.
+    if (!cmsUser) {
       const cached = await getCached<unknown>(cacheKey);
       if (cached) {
         res.json(cached);
@@ -200,10 +227,21 @@ router.get('/:slug', async (req: AuthenticatedRequest, res: Response) => {
       return;
     }
 
+    // Drafts/archived articles are CMS-only; anonymous callers get a 404 so
+    // the endpoint does not reveal that a non-public article exists.
+    if (article.status !== 'PUBLISHED' && !canViewNonPublishedArticle(cmsUser, article)) {
+      res.status(404).json({
+        error: { code: 'NOT_FOUND', message: 'Article not found' },
+      });
+      return;
+    }
+
     const serialized = serializeArticle(article);
 
-    await setCached(cacheKey, serialized, ARTICLE_TTL);
-    await addTagsToKey(cacheKey, ['articles', `article:${article.id}`]);
+    if (article.status === 'PUBLISHED') {
+      await setCached(cacheKey, serialized, ARTICLE_TTL);
+      await addTagsToKey(cacheKey, ['articles', `article:${article.id}`]);
+    }
 
     res.json(serialized);
   } catch (err) {
@@ -382,6 +420,14 @@ router.put(
         },
         include: articleInclude,
       });
+
+      // Auto-fill empty SEO meta fields on published articles (no-op otherwise)
+      const seo = await ensureArticleSeo(article);
+      if (seo) {
+        article.metaTitle ??= seo.metaTitle;
+        article.metaDescription ??= seo.metaDescription;
+        article.metaKeywords ??= seo.metaKeywords;
+      }
 
       const serialized = serializeArticle(article);
 

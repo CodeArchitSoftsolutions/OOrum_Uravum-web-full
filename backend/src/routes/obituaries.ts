@@ -3,8 +3,8 @@ import { z } from 'zod';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
-import { requireFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
+import { requireAuth, requireRole, verifyToken, AuthenticatedRequest } from '../lib/auth';
+import { requireFrontendUser, resolveFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
 import { invalidateByTags } from '../lib/cache';
 import { generateUniqueSlug } from '../lib/slug';
 import { revalidateFrontend } from '../lib/revalidate';
@@ -452,11 +452,37 @@ router.get('/:id/image', async (req: Request, res: Response) => {
   try {
     const obit = await prisma.obituary.findUnique({
       where: { id: req.params.id as string },
-      select: { imageData: true, imageMimeType: true },
+      select: {
+        imageData: true, imageMimeType: true, status: true,
+        frontendUserId: true, submitterEmail: true,
+      },
     });
     if (!obit?.imageData) {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Image not found' } });
       return;
+    }
+
+    // Only APPROVED obituaries are public. Drafts/pending/rejected images are
+    // visible to the submitting frontend user (for previews) and CMS staff.
+    if (obit.status !== 'APPROVED') {
+      const frontendUser = await resolveFrontendUser(req);
+      const isOwner = !!frontendUser && (
+        obit.frontendUserId
+          ? obit.frontendUserId === frontendUser.id
+          : obit.submitterEmail === frontendUser.email
+      );
+      let isCmsStaff = false;
+      if (!isOwner) {
+        const header = req.headers.authorization;
+        if (header?.startsWith('Bearer ')) {
+          const cmsUser = verifyToken(header.slice(7));
+          isCmsStaff = cmsUser?.role === 'ADMIN' || cmsUser?.role === 'EDITOR';
+        }
+      }
+      if (!isOwner && !isCmsStaff) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Image not found' } });
+        return;
+      }
     }
     const decryptedBytes = safeDecryptImage(obit.imageData);
     res.setHeader('Content-Type', obit.imageMimeType || 'image/jpeg');

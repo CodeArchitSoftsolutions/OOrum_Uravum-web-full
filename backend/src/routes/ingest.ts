@@ -5,6 +5,7 @@ import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
 import { invalidateByTags } from '../lib/cache';
 import { generateUniqueSlug } from '../lib/slug';
 import { sanitizeHtml } from '../lib/sanitize';
+import { ensureArticleSeo } from '../lib/seo';
 
 const router = Router();
 
@@ -116,6 +117,9 @@ router.post(
           tags: { include: { tag: { select: { id: true, name: true, slug: true } } } },
         },
       });
+
+      // Auto-fill SEO meta fields when ingested directly as PUBLISHED
+      await ensureArticleSeo(article);
 
       await logIngestion(sourceUrl, 'success', `Article created: ${article.id}`);
       if (isPublished) await invalidateByTags(['search']);

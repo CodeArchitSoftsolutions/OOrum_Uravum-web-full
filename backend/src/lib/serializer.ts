@@ -11,6 +11,9 @@ export interface SerializedArticle {
   slug: string;
   content: string;
   excerpt: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  metaKeywords?: string | null;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   publishedAt: string | null;
   isBreaking: boolean;
@@ -29,6 +32,9 @@ export interface ArticleWithRelations {
   slug: string;
   content: string;
   excerpt: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  metaKeywords?: string | null;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   publishedAt: Date | null;
   isBreaking: boolean;
@@ -47,6 +53,9 @@ export interface DeserializedArticle {
   slug: string;
   content: string;
   excerpt: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  metaKeywords?: string | null;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   publishedAt: Date | null;
   isBreaking: boolean;
@@ -69,6 +78,9 @@ export function serializeArticle(article: ArticleWithRelations): SerializedArtic
     slug: article.slug,
     content: article.content,
     excerpt: article.excerpt,
+    metaTitle: article.metaTitle ?? null,
+    metaDescription: article.metaDescription ?? null,
+    metaKeywords: article.metaKeywords ?? null,
     status: article.status,
     publishedAt: article.publishedAt ? article.publishedAt.toISOString() : null,
     isBreaking: article.isBreaking,
@@ -104,6 +116,9 @@ export function deserializeArticle(json: SerializedArticle): DeserializedArticle
     slug: json.slug,
     content: json.content,
     excerpt: json.excerpt,
+    metaTitle: json.metaTitle ?? null,
+    metaDescription: json.metaDescription ?? null,
+    metaKeywords: json.metaKeywords ?? null,
     status: json.status,
     publishedAt: json.publishedAt ? new Date(json.publishedAt) : null,
     isBreaking: json.isBreaking,

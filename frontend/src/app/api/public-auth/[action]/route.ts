@@ -33,6 +33,10 @@ export async function POST(
     login: 'login',
     'register-request-code': 'register/request-code',
     'register-verify-code': 'register/verify-code',
+    'password-reset-request': 'password-reset/request',
+    'password-reset-confirm': 'password-reset/confirm',
+    'password-reset-confirm-link': 'password-reset/confirm-link',
+    'change-password': 'change-password',
     google: 'google',
   };
   if (!backendAction[action]) {
@@ -42,6 +46,8 @@ export async function POST(
   const headers = new Headers();
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('content-type', contentType);
+  const authorization = request.headers.get('authorization');
+  if (authorization) headers.set('authorization', authorization);
 
   const response = await fetch(`${BACKEND_API_URL}/public-auth/${backendAction[action]}`, {
     method: 'POST',

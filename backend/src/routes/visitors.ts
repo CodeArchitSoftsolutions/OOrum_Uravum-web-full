@@ -1,11 +1,43 @@
 import { Router, Request, Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
+import { getCached, setCached, SETTINGS_TTL } from '../lib/cache';
 
 const router = Router();
 
 // Live threshold: sessions active in the last 5 minutes
 const LIVE_THRESHOLD_MS = 5 * 60 * 1000;
+
+// Visitor monitoring is opt-in via the 'visitorMonitoring' site setting
+// ('on' enables collection; anything else — including unset — disables it).
+// The flag is cached briefly; settings PUT invalidates 'settings:*'.
+const MONITORING_CACHE_KEY = 'settings:visitorMonitoring';
+
+async function isVisitorMonitoringEnabled(): Promise<boolean> {
+  const cached = await getCached<string>(MONITORING_CACHE_KEY);
+  if (cached !== null) return cached === 'on';
+  const row = await prisma.siteSetting.findUnique({ where: { key: 'visitorMonitoring' } });
+  const value = row?.value ?? 'off';
+  await setCached(MONITORING_CACHE_KEY, value, SETTINGS_TTL);
+  return value === 'on';
+}
+
+// Ping is anonymous and each new sessionId increments counters, so it needs a
+// tighter limit than the global public limiter. Legit clients ping once per
+// page load when monitoring is enabled; 30/min leaves headroom for retries and
+// multiple tabs while bounding counter inflation per IP.
+const pingLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Too many pings. Please try again later.' },
+    });
+  },
+});
 
 function todayDate(): Date {
   const d = new Date();
@@ -14,8 +46,13 @@ function todayDate(): Date {
 
 // ─── POST /ping — Record a visitor heartbeat ────────────────────────────────
 
-router.post('/ping', async (req: Request, res: Response) => {
+router.post('/ping', pingLimiter, async (req: Request, res: Response) => {
   try {
+    if (!(await isVisitorMonitoringEnabled())) {
+      res.json({ sessionId: null });
+      return;
+    }
+
     // Get or create session ID from body — only accept UUID-shaped ids so
     // arbitrary strings can't be used to bloat the sessions table.
     let sessionId = req.body?.sessionId as string | undefined;

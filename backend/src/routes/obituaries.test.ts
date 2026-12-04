@@ -75,11 +75,20 @@ vi.mock('../lib/auth', () => ({
     }
     next();
   },
+  // Used by GET /:id/image to authorize CMS previews of non-approved photos
+  verifyToken: (token: string) =>
+    token === 'cms-token'
+      ? { userId: 'cms-1', email: 'editor@test.com', role: 'EDITOR' }
+      : null,
   AuthenticatedRequest: {},
 }));
 
-// Mock public-site user auth (used by POST /submit)
+// Mock public-site user auth (used by POST /submit and image owner checks)
 vi.mock('../lib/frontendUserAuth', () => ({
+  resolveFrontendUser: async (req: any) =>
+    req.headers.authorization === 'Bearer owner-token'
+      ? { id: 'fu-1', name: 'Owner', email: 'author@test.com', phone: null, address: null, avatarUrl: null }
+      : null,
   requireFrontendUser: (req: any, res: any, next: any) => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -774,5 +783,70 @@ describe('DELETE /api/obituaries/:id', () => {
       .set('x-test-user', editorUser);
 
     expect(mockInvalidateByTags).toHaveBeenCalledWith(['obituaries', 'search', 'obituary:obit-1']);
+  });
+});
+
+// ─── GET /:id/image — visibility rules ───────────────────────────────────────
+
+describe('GET /api/obituaries/:id/image', () => {
+  const imageBytes = Buffer.from('fake-image-data');
+  const baseObituary = {
+    imageData: imageBytes,
+    imageMimeType: 'image/png',
+    status: 'APPROVED',
+    frontendUserId: 'fu-1',
+    submitterEmail: 'author@test.com',
+  };
+
+  it('serves the image for an APPROVED obituary without auth', async () => {
+    mockObituaryFindUnique.mockResolvedValue(baseObituary);
+
+    const app = createApp();
+    const res = await request(app).get('/api/obituaries/obit-1/image');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('image/png');
+  });
+
+  it('returns 404 for a PENDING obituary to anonymous callers', async () => {
+    mockObituaryFindUnique.mockResolvedValue({ ...baseObituary, status: 'PENDING' });
+
+    const app = createApp();
+    const res = await request(app).get('/api/obituaries/obit-1/image');
+
+    expect(res.status).toBe(404);
+  });
+
+  it('serves a PENDING obituary image to its owner', async () => {
+    mockObituaryFindUnique.mockResolvedValue({ ...baseObituary, status: 'PENDING' });
+
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/obituaries/obit-1/image')
+      .set('Authorization', 'Bearer owner-token');
+
+    expect(res.status).toBe(200);
+  });
+
+  it('serves a PENDING obituary image to CMS staff', async () => {
+    mockObituaryFindUnique.mockResolvedValue({ ...baseObituary, status: 'PENDING' });
+
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/obituaries/obit-1/image')
+      .set('Authorization', 'Bearer cms-token');
+
+    expect(res.status).toBe(200);
+  });
+
+  it('returns 404 for a PENDING obituary to unrelated users', async () => {
+    mockObituaryFindUnique.mockResolvedValue({ ...baseObituary, status: 'REJECTED' });
+
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/obituaries/obit-1/image')
+      .set('Authorization', 'Bearer stranger-token');
+
+    expect(res.status).toBe(404);
   });
 });

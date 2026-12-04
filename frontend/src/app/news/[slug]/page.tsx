@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getArticleBySlug } from "@/services/api";
 import { ApiRequestError } from "@/services/api";
 import JsonLd from "@/components/seo/JsonLd";
+import { articleMetaDescription, articleMetaKeywords, articleMetaTitle } from "@/lib/seo";
 import CommentsSection from "@/components/article/CommentsSection";
 import { ArticleImage } from "@/components/article/ArticleCard";
 import ShareButtons from "@/components/ui/ShareButtons";
@@ -23,21 +24,30 @@ export async function generateMetadata({
   try {
     const article = await getArticleBySlug(slug);
     const url = `${SITE_URL}/news/${slug}`;
+    const title = articleMetaTitle(article);
+    const description = articleMetaDescription(article);
+    const keywords = articleMetaKeywords(article);
 
     return {
-      title: article.title,
-      description: article.excerpt || undefined,
+      title,
+      description,
+      keywords: keywords ? keywords.split(",").map((k) => k.trim()) : undefined,
       openGraph: {
-        title: article.title,
-        description: article.excerpt || undefined,
+        title,
+        description,
         url,
         type: "article",
+        publishedTime: article.publishedAt ?? article.createdAt,
+        modifiedTime: article.updatedAt,
+        authors: [article.author.name],
+        section: article.category.name,
+        tags: article.tags.map((t) => t.name),
         images: article.featuredImage ? [article.featuredImage] : undefined,
       },
       twitter: {
         card: "summary_large_image",
-        title: article.title,
-        description: article.excerpt || undefined,
+        title,
+        description,
         images: article.featuredImage ? [article.featuredImage] : undefined,
       },
       alternates: {

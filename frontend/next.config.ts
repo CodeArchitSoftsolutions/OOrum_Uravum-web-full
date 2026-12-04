@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  turbopack: {
+    root: process.cwd(),
+  },
   compress: true,
   poweredByHeader: false,
   images: {
@@ -10,24 +13,20 @@ const nextConfig: NextConfig = {
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 3600,
     remotePatterns: [
-      {
-        protocol: "http",
-        hostname: "localhost",
-      },
-      {
-        protocol: "https",
-        hostname: "localhost",
-      },
-      {
-        protocol: "http",
-        hostname: "localhost",
-        port: "4000",
-        pathname: "/media/**",
-      },
-      {
-        protocol: "https",
-        hostname: "**.example.com",
-      },
+      // Local backends are dev-only — never allow them in production builds,
+      // otherwise /_next/image becomes an SSRF probe into localhost services.
+      ...(process.env.NODE_ENV !== 'production'
+        ? [
+            { protocol: "http" as const, hostname: "localhost" },
+            { protocol: "https" as const, hostname: "localhost" },
+            {
+              protocol: "http" as const,
+              hostname: "localhost",
+              port: "4000",
+              pathname: "/media/**",
+            },
+          ]
+        : []),
       {
         protocol: "https",
         hostname: "img.youtube.com",

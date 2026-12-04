@@ -51,6 +51,9 @@ export interface Article {
   slug: string;
   content: string;
   excerpt: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  metaKeywords?: string | null;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   publishedAt: string | null;
   isBreaking: boolean;

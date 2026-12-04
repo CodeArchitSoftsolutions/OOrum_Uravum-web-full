@@ -83,11 +83,25 @@ router.get('/meta/icons', (_req: Request, res: Response) => {
   res.json({ icons: AD_ICON_KEYS, variants: ['default', 'event', 'book'], positions: ['sidebar', 'banner', 'header'] });
 });
 
-// GET /:id — Get single ad
+// GET /:id — Get single ad (public: active only; admin: any)
 router.get('/:id', async (req: Request, res: Response) => {
   try {
+    let isAdmin = false;
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      try {
+        const decoded = verifyToken(authHeader.substring(7));
+        isAdmin = decoded?.role === 'ADMIN';
+      } catch {
+        isAdmin = false;
+      }
+    }
+
     const ad = await prisma.advertisement.findUnique({ where: { id: req.params.id as string } });
-    if (!ad) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Ad not found' } }); return; }
+    if (!ad || (!isAdmin && !ad.active)) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Ad not found' } });
+      return;
+    }
     res.json(ad);
   } catch (err) {
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to fetch ad' } });

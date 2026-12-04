@@ -24,6 +24,13 @@ interface FrontendUser {
   failedLogins: number;
   lockedUntil: string | null;
   createdAt: string;
+  mustChangePassword?: boolean;
+  lastTempPasswordAt?: string | null;
+  passwordReset?: {
+    lastSentAt: string;
+    expiresAt: string;
+    attempts: number;
+  } | null;
 }
 
 interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
@@ -59,7 +66,12 @@ export default function UsersPage() {
   const [feLoading, setFeLoading] = useState(true);
   const [feError, setFeError] = useState('');
   const [feSearch, setFeSearch] = useState('');
+  const [feResetLoading, setFeResetLoading] = useState<string | null>(null);
+  const [feTempLoading, setFeTempLoading] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<FrontendUser | null>(null);
+  const [resetCooldownLeft, setResetCooldownLeft] = useState(0);
+  const [tempCooldownLeft, setTempCooldownLeft] = useState(0);
+  const RESET_COOLDOWN_SECONDS = 60;
 
   // Custom roles
   const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
@@ -87,6 +99,7 @@ export default function UsersPage() {
       const qs = `?page=${fePage}&pageSize=20${feSearch ? `&search=${encodeURIComponent(feSearch)}` : ''}`;
       const data = await adminFetch<Paginated<FrontendUser>>(`/public-auth/admin/list${qs}`, { token });
       setFeUsers(data);
+      return data;
     } catch (err) { setFeError(err instanceof AdminApiError ? err.message : 'Failed to load'); }
     finally { setFeLoading(false); }
   }, [token, fePage, feSearch]);
@@ -127,15 +140,117 @@ export default function UsersPage() {
     catch { /* silent */ }
   };
 
-  const unlockFeUser = async (id: string) => {
-    try { await adminFetch(`/public-auth/admin/${id}/unlock`, { token: token!, method: 'PUT' }); fetchFeUsers(); setSelectedUser(null); showToast('User unlocked'); }
-    catch { setFeError('Failed to unlock user'); }
+  const [unlockTarget, setUnlockTarget] = useState<FrontendUser | null>(null);
+
+  const requestUnlockFeUser = (u: FrontendUser) => setUnlockTarget(u);
+
+  const confirmUnlockFeUser = async () => {
+    const u = unlockTarget;
+    if (!u) return;
+    setUnlockTarget(null);
+    setFeTempLoading(u.id);
+    setFeError('');
+    try {
+      const res = await adminFetch<{ message: string; user: FrontendUser }>(
+        `/public-auth/admin/${u.id}/unlock`,
+        { token: token!, method: 'PUT' },
+      );
+      showToast(res.message || 'User unlocked — temporary password emailed');
+      setSelectedUser(res.user);
+      await fetchFeUsers();
+    } catch (err) {
+      if (err instanceof AdminApiError && err.code === 'RESEND_COOLDOWN') {
+        const retry = Number(err.details?.retryAfterSeconds?.[0] || 0);
+        setTempCooldownLeft(retry);
+        showToast(`Please wait ${retry}s before unlocking again`);
+      } else {
+        showToast(err instanceof AdminApiError ? err.message : 'Failed to unlock user');
+      }
+      const fresh = await fetchFeUsers();
+      const updated = fresh?.data.find((x) => x.id === u.id);
+      if (updated) setSelectedUser(updated);
+    } finally {
+      setFeTempLoading(null);
+    }
   };
 
   const deleteFeUser = async (id: string) => {
     if (!confirm('Delete this frontend user? This cannot be undone.')) return;
     try { await adminFetch(`/public-auth/admin/${id}`, { token: token!, method: 'DELETE' }); fetchFeUsers(); setSelectedUser(null); showToast('User deleted'); }
     catch { setFeError('Failed to delete'); }
+  };
+
+  // Live cooldown countdowns for the selected user's reset/temp-password actions
+  useEffect(() => {
+    if (!selectedUser) { setResetCooldownLeft(0); setTempCooldownLeft(0); return; }
+    const tick = () => {
+      const now = Date.now();
+      const lastReset = selectedUser.passwordReset?.lastSentAt;
+      setResetCooldownLeft(lastReset
+        ? Math.max(0, Math.ceil(RESET_COOLDOWN_SECONDS - (now - new Date(lastReset).getTime()) / 1000))
+        : 0);
+      const lastTemp = selectedUser.lastTempPasswordAt;
+      setTempCooldownLeft(lastTemp
+        ? Math.max(0, Math.ceil(RESET_COOLDOWN_SECONDS - (now - new Date(lastTemp).getTime()) / 1000))
+        : 0);
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [selectedUser]);
+
+  const sendFePasswordReset = async (u: FrontendUser) => {
+    setFeResetLoading(u.id);
+    setFeError('');
+    try {
+      const res = await adminFetch<{ message: string; user: FrontendUser }>(
+        `/public-auth/admin/${u.id}/password-reset`,
+        { token: token!, method: 'POST' },
+      );
+      showToast(res.message || 'Password reset email sent');
+      setSelectedUser(res.user);
+      await fetchFeUsers();
+    } catch (err) {
+      if (err instanceof AdminApiError && err.code === 'RESEND_COOLDOWN') {
+        const retry = Number(err.details?.retryAfterSeconds?.[0] || 0);
+        setResetCooldownLeft(retry);
+        showToast(`Please wait ${retry}s before resending`);
+      } else {
+        showToast(err instanceof AdminApiError ? err.message : 'Failed to send password reset');
+      }
+      const fresh = await fetchFeUsers();
+      const updated = fresh?.data.find((x) => x.id === u.id);
+      if (updated) setSelectedUser(updated);
+    } finally {
+      setFeResetLoading(null);
+    }
+  };
+
+  const sendFeTempPassword = async (u: FrontendUser) => {
+    setFeTempLoading(u.id);
+    setFeError('');
+    try {
+      const res = await adminFetch<{ message: string; user: FrontendUser }>(
+        `/public-auth/admin/${u.id}/temp-password`,
+        { token: token!, method: 'POST' },
+      );
+      showToast(res.message || 'Temporary password emailed');
+      setSelectedUser(res.user);
+      await fetchFeUsers();
+    } catch (err) {
+      if (err instanceof AdminApiError && err.code === 'RESEND_COOLDOWN') {
+        const retry = Number(err.details?.retryAfterSeconds?.[0] || 0);
+        setTempCooldownLeft(retry);
+        showToast(`Please wait ${retry}s before regenerating`);
+      } else {
+        showToast(err instanceof AdminApiError ? err.message : 'Failed to issue temporary password');
+      }
+      const fresh = await fetchFeUsers();
+      const updated = fresh?.data.find((x) => x.id === u.id);
+      if (updated) setSelectedUser(updated);
+    } finally {
+      setFeTempLoading(null);
+    }
   };
 
   const isLocked = (u: FrontendUser) => u.lockedUntil && new Date(u.lockedUntil) > new Date();
@@ -277,6 +392,7 @@ export default function UsersPage() {
                             {u.active ? 'Active' : 'Disabled'}
                           </span>
                           {isLocked(u) && <span className="px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-700">🔒 Locked</span>}
+                          {u.mustChangePassword && <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">🔑 Must change password</span>}
                         </div>
                       </td>
                       <td className="px-4 py-2 text-gray-500 text-xs">{formatDate(u.createdAt)}</td>
@@ -297,6 +413,41 @@ export default function UsersPage() {
             </div>
           )}
         </>
+      )}
+
+      {/* Unlock confirmation modal */}
+      {unlockTarget && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]" onClick={() => setUnlockTarget(null)}>
+          <div className="bg-white rounded-xl p-6 max-w-md mx-4 shadow-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-lg">🔓</div>
+              <div>
+                <h3 className="text-lg font-bold">Unlock account?</h3>
+                <p className="text-sm text-gray-500">{unlockTarget.name}</p>
+              </div>
+            </div>
+            <p className="text-sm text-gray-600 mb-1">
+              Unlock <span className="font-medium text-gray-900">{unlockTarget.email}</span>?
+            </p>
+            <p className="text-sm text-gray-500 mb-5">
+              A temporary password will be emailed to them and they must set a new password on next login.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setUnlockTarget(null)}
+                className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmUnlockFeUser}
+                className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+              >
+                Unlock &amp; send password
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Frontend User Action Modal */}
@@ -329,6 +480,7 @@ export default function UsersPage() {
                   {selectedUser.active ? 'Active' : 'Disabled'}
                 </span>
                 {isLocked(selectedUser) && <span className="px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-700">🔒 Locked ({selectedUser.failedLogins} failed attempts)</span>}
+                {selectedUser.mustChangePassword && <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">🔑 Must change password</span>}
               </div>
             </div>
 
@@ -342,15 +494,64 @@ export default function UsersPage() {
                 {selectedUser.active ? '⚠️ Deactivate Account' : '✅ Activate Account'}
               </button>
 
-              {/* Unlock (only if locked) */}
+              {/* Unlock (only if locked) — also emails a one-time temp password */}
               {isLocked(selectedUser) && (
                 <button
-                  onClick={() => unlockFeUser(selectedUser.id)}
-                  className="w-full py-2.5 rounded-lg text-sm font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors"
+                  onClick={() => requestUnlockFeUser(selectedUser)}
+                  disabled={feTempLoading === selectedUser.id || tempCooldownLeft > 0}
+                  className="w-full py-2.5 rounded-lg text-sm font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors disabled:opacity-50"
                 >
-                  🔓 Unlock Account
+                  {feTempLoading === selectedUser.id
+                    ? 'Unlocking…'
+                    : tempCooldownLeft > 0
+                      ? `Unlock available in ${tempCooldownLeft}s`
+                      : '🔓 Unlock & email temporary password'}
                 </button>
               )}
+
+              {/* Password reset */}
+              <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-500 mb-2">Password reset</p>
+                {selectedUser.passwordReset && (
+                  <p className="text-xs text-gray-500 mb-2">
+                    Last sent {formatDate(selectedUser.passwordReset.lastSentAt)} • Expires {formatDate(selectedUser.passwordReset.expiresAt)} • Attempts {selectedUser.passwordReset.attempts}/5
+                  </p>
+                )}
+                <button
+                  onClick={() => sendFePasswordReset(selectedUser)}
+                  disabled={!selectedUser.active || feResetLoading === selectedUser.id || resetCooldownLeft > 0}
+                  className="w-full py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors disabled:opacity-50"
+                >
+                  {feResetLoading === selectedUser.id
+                    ? 'Sending…'
+                    : resetCooldownLeft > 0
+                      ? `Resend available in ${resetCooldownLeft}s`
+                      : selectedUser.passwordReset ? '🔁 Resend password reset email' : '📧 Send password reset email'}
+                </button>
+                {resetCooldownLeft > 0 && <p className="text-xs text-indigo-400 mt-1">Cooldown {resetCooldownLeft}s — the user can still use the code already sent.</p>}
+                {!selectedUser.active && <p className="text-xs text-gray-400 mt-1">Activate the account to send a reset code.</p>}
+              </div>
+
+              {/* Temporary password */}
+              <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-600 mb-1">Temporary password</p>
+                <p className="text-xs text-gray-500 mb-2">
+                  Generates a one-time password and emails it to the user. They must set a new password on next login.
+                  {selectedUser.lastTempPasswordAt && ` Last issued ${formatDate(selectedUser.lastTempPasswordAt)}.`}
+                </p>
+                <button
+                  onClick={() => sendFeTempPassword(selectedUser)}
+                  disabled={!selectedUser.active || feTempLoading === selectedUser.id || tempCooldownLeft > 0}
+                  className="w-full py-2.5 rounded-lg text-sm font-medium bg-amber-500 text-white hover:bg-amber-600 transition-colors disabled:opacity-50"
+                >
+                  {feTempLoading === selectedUser.id
+                    ? 'Generating…'
+                    : tempCooldownLeft > 0
+                      ? `Available in ${tempCooldownLeft}s`
+                      : '🔑 Email temporary password'}
+                </button>
+                {!selectedUser.active && <p className="text-xs text-gray-400 mt-1">Activate the account to issue a temporary password.</p>}
+              </div>
 
               {/* Delete */}
               <button
