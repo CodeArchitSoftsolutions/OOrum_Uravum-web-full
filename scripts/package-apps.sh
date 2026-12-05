@@ -18,7 +18,7 @@ strip_root_paths() {
   local sub="$1"
   find "$OUT" -type f \( -name "*.js" -o -name "*.json" -o -name "*.html" \) -print0 2>/dev/null \
     | xargs -0 -r grep -l "$ROOT" 2>/dev/null \
-    | xargs -r sed -i -e "s|$ROOT/$sub/||g" -e "s|$ROOT/||g" -e "s|$ROOT||g"
+    | xargs -r -e sed -i -e "s|$ROOT/$sub/||g" -e "s|$ROOT/||g" -e "s|$ROOT||g" || true
 }
 
 START_JS='const p=require("path"),M=require("module"),_r=M._resolveFilename.bind(M);
@@ -38,6 +38,8 @@ package_next() { # $1=srcdir $2=appdir-name $3=htaccess-app-root $4=htaccess-nod
   [ -d "$STANDALONE" ] || STANDALONE="$SRC/.next/standalone"
   [ -d "$STANDALONE" ] || { echo "standalone output not found for $1" >&2; exit 1; }
   cp -a "$STANDALONE/." "$OUT/"
+  # env files are never shipped in the artifact — the server's own .env* is preserved on deploy
+  rm -f "$OUT"/.env "$OUT"/.env.* 2>/dev/null || true
   mkdir -p "$OUT/.next/static"
   cp -a "$SRC/.next/static/." "$OUT/.next/static/"
   [ -d "$SRC/public" ] && cp -a "$SRC/public" "$OUT/public"
