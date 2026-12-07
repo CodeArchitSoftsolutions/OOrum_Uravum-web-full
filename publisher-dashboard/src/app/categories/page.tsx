@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError } from '@/lib/api';
 import { ToastContainer, useToast } from '@/components/Toast';
 import CategoryIconField, { CategoryIconSvg, resolveCategoryIconUrl, type CategoryIconKey } from '@/components/CategoryIconField';
@@ -29,7 +30,8 @@ interface Category {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function CategoriesPage() {
-  const { token, hasRole } = useAuth();
+  const { token } = useAuth();
+  const { canAction } = usePermissions();
   const { toasts, showToast, dismiss } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +48,10 @@ export default function CategoriesPage() {
   const [deleteError, setDeleteError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const canEdit = hasRole('ADMIN', 'EDITOR');
+  const canCreateCat = canAction('categories', 'create');
+  const canEditCat = canAction('categories', 'edit');
+  const canDeleteCat = canAction('categories', 'delete');
+  const canEdit = canCreateCat || canEditCat || canDeleteCat;
 
   // ─── Fetch categories ──────────────────────────────────────────────────────
 
@@ -167,7 +172,7 @@ export default function CategoriesPage() {
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Categories</h1>
-        {canEdit && (
+        {canCreateCat && (
           <button
             onClick={() => { resetForm(); setShowForm(true); }}
             className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700"
@@ -289,13 +294,15 @@ export default function CategoriesPage() {
                   <td className="px-4 py-2 text-gray-500">{c._count?.articles ?? 0}</td>
                   {canEdit && (
                     <td className="px-4 py-2 flex gap-2">
+                      {canEditCat && (
                       <button
                         onClick={() => openEditForm(c)}
                         className="text-blue-600 hover:underline text-xs"
                       >
                         Edit
                       </button>
-                      {hasRole('ADMIN') && (
+                      )}
+                      {canDeleteCat && (
                         <button
                           onClick={() => handleDelete(c.id)}
                           className="text-red-600 hover:underline text-xs"

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError } from '@/lib/api';
 import { BUILT_IN_ROLES, type CustomRole } from '@/lib/permissions';
 import { ToastContainer, useToast } from '@/components/Toast';
@@ -40,7 +41,8 @@ function formatDate(iso: string): string {
 }
 
 export default function UsersPage() {
-  const { token, hasRole } = useAuth();
+  const { token } = useAuth();
+  const { canAccess } = usePermissions();
   const [tab, setTab] = useState<'cms' | 'frontend'>('cms');
   const { toasts, showToast, dismiss } = useToast();
 
@@ -107,7 +109,7 @@ export default function UsersPage() {
   useEffect(() => { if (token && tab === 'cms') fetchCmsUsers(); }, [fetchCmsUsers, token, tab]);
   useEffect(() => { if (token && tab === 'frontend') fetchFeUsers(); }, [fetchFeUsers, token, tab]);
 
-  if (!hasRole('ADMIN')) {
+  if (!canAccess('users')) {
     return <div><h1 className="text-2xl font-bold mb-4">Users</h1><p className="text-red-600">Admin access required.</p></div>;
   }
 

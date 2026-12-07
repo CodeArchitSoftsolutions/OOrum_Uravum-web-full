@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef, DragEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError } from '@/lib/api';
 import { ToastContainer, useToast } from '@/components/Toast';
 
@@ -41,6 +42,9 @@ function formatSize(bytes: number) {
 
 export default function MediaPage() {
   const { token } = useAuth();
+  const { canAction } = usePermissions();
+  const canUploadMedia = canAction('media', 'create');
+  const canDeleteMedia = canAction('media', 'delete');
   const { toasts, showToast, dismiss } = useToast();
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,6 +188,7 @@ export default function MediaPage() {
       <h1 className="text-2xl font-bold mb-6">Media Library</h1>
 
       {/* Upload zone */}
+      {canUploadMedia && (
       <div className="bg-white rounded-lg shadow mb-6 overflow-hidden">
         {!selectedFile ? (
           /* Drop zone placeholder */
@@ -266,6 +271,7 @@ export default function MediaPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Grid */}
       {loading ? (
@@ -339,6 +345,7 @@ export default function MediaPage() {
               </div>
 
               {/* Delete button */}
+              {canDeleteMedia && (
               <button
                 onClick={() => setConfirmDelete(true)}
                 disabled={deleting}
@@ -361,6 +368,7 @@ export default function MediaPage() {
                   </>
                 )}
               </button>
+              )}
 
               <h3 className="font-medium text-sm mb-2">Variant URLs</h3>
               <div className="space-y-2">

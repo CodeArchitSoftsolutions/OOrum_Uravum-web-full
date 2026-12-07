@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError } from '@/lib/api';
 import ImageUploadField from '@/components/ImageUploadField';
 
@@ -31,7 +32,8 @@ const PREVIEW_UPDATE_MESSAGE = 'oorum:site-settings-preview:update';
 const PREVIEW_READY_MESSAGE = 'oorum:site-settings-preview:ready';
 
 export default function SettingsPage() {
-  const { token, hasRole } = useAuth();
+  const { token } = useAuth();
+  const { canAccess } = usePermissions();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -198,7 +200,7 @@ export default function SettingsPage() {
 
   useEffect(() => { if (token) fetchSettings(); }, [fetchSettings, token]);
 
-  if (!hasRole('ADMIN')) {
+  if (!canAccess('settings')) {
     return <div><h1 className="text-2xl font-bold mb-4">Settings</h1><p className="text-red-600">Admin access required.</p></div>;
   }
 

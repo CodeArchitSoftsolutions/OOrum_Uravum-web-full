@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError } from '@/lib/api';
 import { ToastContainer, useToast } from '@/components/Toast';
 
@@ -16,7 +17,8 @@ interface Tag {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function TagsPage() {
-  const { token, hasRole } = useAuth();
+  const { token } = useAuth();
+  const { canAction } = usePermissions();
   const { toasts, showToast, dismiss } = useToast();
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,7 +37,10 @@ export default function TagsPage() {
   // Delete state
   const [deleteError, setDeleteError] = useState('');
 
-  const canEdit = hasRole('ADMIN', 'EDITOR');
+  const canCreate = canAction('tags', 'create');
+  const canEditTag = canAction('tags', 'edit');
+  const canDeleteTag = canAction('tags', 'delete');
+  const canEdit = canCreate || canEditTag || canDeleteTag;
 
   // ─── Fetch tags ────────────────────────────────────────────────────────────
 
@@ -148,7 +153,7 @@ export default function TagsPage() {
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Tags</h1>
-        {canEdit && (
+        {canCreate && (
           <button
             onClick={() => { setName(''); setFormError(''); setShowForm(true); }}
             className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700"
@@ -214,7 +219,7 @@ export default function TagsPage() {
               <tr>
                 <th className="text-left px-4 py-2">Name</th>
                 <th className="text-left px-4 py-2">Slug</th>
-                {canEdit && <th className="text-left px-4 py-2">Actions</th>}
+                {(canEditTag || canDeleteTag) && <th className="text-left px-4 py-2">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -248,7 +253,7 @@ export default function TagsPage() {
                         </div>
                         {editError && <p className="text-red-600 text-xs">{editError}</p>}
                       </div>
-                    ) : canEdit ? (
+                    ) : canEditTag ? (
                       <button
                         onClick={() => startEditing(t)}
                         className="text-left hover:text-blue-600 hover:underline cursor-pointer"
@@ -261,14 +266,16 @@ export default function TagsPage() {
                     )}
                   </td>
                   <td className="px-4 py-2 text-gray-500">{t.slug}</td>
-                  {canEdit && (
+                  {(canEditTag || canDeleteTag) && (
                     <td className="px-4 py-2">
-                      <button
-                        onClick={() => handleDelete(t.id)}
-                        className="text-red-600 hover:underline text-xs"
-                      >
-                        Delete
-                      </button>
+                      {canDeleteTag && (
+                        <button
+                          onClick={() => handleDelete(t.id)}
+                          className="text-red-600 hover:underline text-xs"
+                        >
+                          Delete
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>

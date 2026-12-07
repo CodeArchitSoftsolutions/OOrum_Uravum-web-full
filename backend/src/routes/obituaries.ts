@@ -4,7 +4,7 @@ import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
 import { requireAuth, verifyToken, AuthenticatedRequest } from '../lib/auth';
-import { requirePermission, hasAction } from '../lib/permissions';
+import { requirePermission, hasAction, hasAccess } from '../lib/permissions';
 import { audit } from '../lib/audit';
 import { requireFrontendUser, resolveFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
 import { invalidateByTags } from '../lib/cache';
@@ -213,7 +213,9 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const pageSize = Math.min(50, Math.max(1, parseInt(req.query.pageSize as string) || 10));
     const offset = (page - 1) * pageSize;
-    const canReview = ['ADMIN', 'EDITOR'].includes(req.user?.role ?? '');
+    // Seeing non-approved obituaries requires the publish (review) action —
+    // role-agnostic so custom roles with the permission work too.
+    const canReview = await hasAction(req.user?.role ?? '', 'obituaries', 'publish');
     const statusFilter = req.query.status as string | undefined;
 
     const where = canReview
@@ -494,7 +496,7 @@ router.get('/:id/image', async (req: Request, res: Response) => {
         const header = req.headers.authorization;
         if (header?.startsWith('Bearer ')) {
           const cmsUser = verifyToken(header.slice(7));
-          isCmsStaff = cmsUser?.role === 'ADMIN' || cmsUser?.role === 'EDITOR';
+          isCmsStaff = !!cmsUser && await hasAccess(cmsUser.role, 'obituaries');
         }
       }
       if (!isOwner && !isCmsStaff) {
@@ -759,7 +761,9 @@ router.post(
       const obituary = await prisma.obituary.create({
         data: {
           name, slug, content, imageUrl, sourceUrl, submitterName, submitterEmail,
-          status: req.user?.role === 'AUTHOR' ? 'PENDING' : 'APPROVED',
+          // Users with the publish action publish directly; everyone else
+          // submits as PENDING for review.
+          status: (await hasAction(req.user!.role, 'obituaries', 'publish')) ? 'APPROVED' : 'PENDING',
           createdById: req.user!.userId,
           publishedAt: publishedAt ? new Date(publishedAt) : new Date(),
           firstName, middleName, surname, otherNames,

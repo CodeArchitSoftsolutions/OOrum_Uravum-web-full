@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError } from '@/lib/api';
 import ImageUploadField from '@/components/ImageUploadField';
 import { ToastContainer, useToast } from '@/components/Toast';
@@ -151,6 +152,10 @@ function ImagePositionTool({
 
 export default function AdvertisementsPage() {
   const { token } = useAuth();
+  const { canAction } = usePermissions();
+  const canCreateAd = canAction('advertisements', 'create');
+  const canEditAd = canAction('advertisements', 'edit');
+  const canDeleteAd = canAction('advertisements', 'delete');
   const { toasts, showToast, dismiss } = useToast();
   const [ads, setAds] = useState<Ad[]>([]);
   const [loading, setLoading] = useState(true);
@@ -251,7 +256,7 @@ export default function AdvertisementsPage() {
       <ToastContainer toasts={toasts} onDismiss={dismiss} />
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Advertisements</h1>
-        <button onClick={() => { resetForm(); setShowForm(true); }} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700">+ New Ad</button>
+        {canCreateAd && <button onClick={() => { resetForm(); setShowForm(true); }} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700">+ New Ad</button>}
       </div>
 
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm">{error}</div>}
@@ -461,8 +466,8 @@ export default function AdvertisementsPage() {
                     </button>
                   </td>
                   <td className="px-4 py-2 flex gap-2">
-                    <button onClick={() => openEdit(ad)} className="text-blue-600 hover:underline text-xs">Edit</button>
-                    <button onClick={() => handleDelete(ad.id)} className="text-red-600 hover:underline text-xs">Delete</button>
+                    {canEditAd && <button onClick={() => openEdit(ad)} className="text-blue-600 hover:underline text-xs">Edit</button>}
+                    {canDeleteAd && <button onClick={() => handleDelete(ad.id)} className="text-red-600 hover:underline text-xs">Delete</button>}
                   </td>
                 </tr>
               ))}

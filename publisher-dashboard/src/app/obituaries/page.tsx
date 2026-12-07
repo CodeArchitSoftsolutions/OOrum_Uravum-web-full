@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import ObituaryWizard, { type ObituaryDraft, type WizardPhase } from '@/components/ObituaryWizard';
 import { ToastContainer, useToast } from '@/components/Toast';
@@ -101,8 +102,12 @@ const reviewFields: Array<[keyof Obituary, string]> = [
 ];
 
 export default function ObituariesPage() {
-  const { token, hasRole } = useAuth();
-  const canReview = hasRole('ADMIN', 'EDITOR');
+  const { token } = useAuth();
+  const { canAction } = usePermissions();
+  const canReview = canAction('obituaries', 'publish');
+  const canCreateObit = canAction('obituaries', 'create');
+  const canEditObit = canAction('obituaries', 'edit');
+  const canDeleteObit = canAction('obituaries', 'delete');
   const { toasts, showToast, dismiss } = useToast();
   const [obituaries, setObituaries] = useState<Obituary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -282,7 +287,7 @@ export default function ObituariesPage() {
             <p className="text-xs text-yellow-600 mt-1">⚠ {counts.pending} pending approval</p>
           )}
         </div>
-        <button onClick={() => { resetForm(); setShowForm(true); }} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700">+ New Obituary</button>
+        {canCreateObit && <button onClick={() => { resetForm(); setShowForm(true); }} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700">+ New Obituary</button>}
       </div>
 
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm">{error}</div>}
@@ -291,9 +296,11 @@ export default function ObituariesPage() {
       <div className="flex gap-2 mb-4 flex-wrap">
         {[
           { key: '', label: 'All', count: counts.all },
-          { key: 'PENDING', label: '⏳ Pending', count: counts.pending },
+          ...(canReview ? [
+            { key: 'PENDING', label: '⏳ Pending', count: counts.pending },
+            { key: 'REJECTED', label: '❌ Rejected', count: counts.rejected },
+          ] : []),
           { key: 'APPROVED', label: '✅ Approved', count: counts.approved },
-          { key: 'REJECTED', label: '❌ Rejected', count: counts.rejected },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -387,7 +394,7 @@ export default function ObituariesPage() {
                       {canReview && o.status === 'APPROVED' && (
                         <button onClick={() => handleStatusChange(o.id, 'REJECTED')} className="bg-yellow-50 text-yellow-700 px-2 py-1 rounded text-xs font-medium hover:bg-yellow-100">Unpublish</button>
                       )}
-                      <button onClick={() => openEdit(o)} className="text-blue-600 hover:underline text-xs px-1">Edit</button>
+                      {canEditObit && <button onClick={() => openEdit(o)} className="text-blue-600 hover:underline text-xs px-1">Edit</button>}
                       <button
                         onClick={() => {
                           setImageLoadError(false);
@@ -398,6 +405,7 @@ export default function ObituariesPage() {
                       >
                         {expandedReviewId === o.id ? 'Hide details' : 'Review details'}
                       </button>
+                      {canDeleteObit && (
                       <button
                         onClick={() => {
                           setDeleteError('');
@@ -407,6 +415,7 @@ export default function ObituariesPage() {
                       >
                         Delete
                       </button>
+                      )}
                     </div>
                   </td>
                 </tr>

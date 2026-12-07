@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch } from '@/lib/api';
 import {
   DEFAULT_HOME_LAYOUT_SECTIONS,
@@ -16,7 +17,8 @@ interface HomeLayoutConfig {
 }
 
 export default function HomeLayoutPage() {
-  const { token, hasRole } = useAuth();
+  const { token } = useAuth();
+  const { canAccess } = usePermissions();
   const [sections, setSections] = useState<HomeLayoutSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -164,7 +166,7 @@ export default function HomeLayoutPage() {
     if (token) fetchConfig();
   }, [fetchConfig, token]);
 
-  if (!hasRole('ADMIN')) {
+  if (!canAccess('homeLayout')) {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-4">Home Layout</h1>

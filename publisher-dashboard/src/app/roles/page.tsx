@@ -10,8 +10,9 @@ const ROLE_COLORS = ['bg-purple-100 text-purple-700', 'bg-teal-100 text-teal-700
 const ACTION_LABELS: Record<Action, string> = { view: '👁 View', create: '➕ Create', edit: '✏️ Edit', delete: '🗑 Delete', publish: '📢 Publish' };
 
 export default function RolesPage() {
-  const { token, hasRole } = useAuth();
-  const { reload } = usePermissions();
+  const { token } = useAuth();
+  const { reload, canAccess, canAction } = usePermissions();
+  const canEditRoles = canAction('roles', 'edit');
   const [permissions, setPermissions] = useState<RolePermissions>(DEFAULT_PERMISSIONS);
   const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +43,7 @@ export default function RolesPage() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  if (!hasRole('ADMIN')) return <div><h1 className="text-2xl font-bold mb-4">Roles & Permissions</h1><p className="text-red-600">Admin access required.</p></div>;
+  if (!canAccess('roles')) return <div><h1 className="text-2xl font-bold mb-4">Roles & Permissions</h1><p className="text-red-600">Admin access required.</p></div>;
 
   const togglePageAccess = (role: string, pageId: string) => {
     setPermissions((prev) => {
@@ -162,7 +163,7 @@ export default function RolesPage() {
         </div>
         <div className="flex gap-2">
           <button onClick={() => setShowNewRole(!showNewRole)} className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-200">+ New Role</button>
-          <button onClick={saveAll} disabled={saving} className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save All'}</button>
+          <button onClick={saveAll} disabled={saving || !canEditRoles} title={canEditRoles ? undefined : 'You need edit permission on Roles & Permissions'} className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save All'}</button>
         </div>
       </div>
 

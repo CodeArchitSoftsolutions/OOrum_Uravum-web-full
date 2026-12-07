@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch } from '@/lib/api';
 
 interface VideoCat {
@@ -54,6 +55,10 @@ function toSlug(name: string): string {
 
 export default function VideosPage() {
   const { token } = useAuth();
+  const { canAction } = usePermissions();
+  const canCreateVideo = canAction('videos', 'create');
+  const canEditVideo = canAction('videos', 'edit');
+  const canDeleteVideo = canAction('videos', 'delete');
   const [videos, setVideos] = useState<VideoPost[]>([]);
   const [categories, setCategories] = useState<VideoCat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -170,12 +175,16 @@ export default function VideosPage() {
           <p className="text-sm text-gray-500 mt-1">Manage video content from YouTube, Vimeo, and other platforms</p>
         </div>
         <div className="flex gap-2">
+          {canCreateVideo && (
           <button onClick={() => setShowCatForm(!showCatForm)} className="bg-gray-100 text-gray-700 px-3 py-2 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors">
             📁 Categories
           </button>
+          )}
+          {canCreateVideo && (
           <button onClick={() => { resetForm(); setShowForm(!showForm); }} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
             {showForm ? 'Cancel' : '+ Add Video'}
           </button>
+          )}
         </div>
       </div>
 
@@ -186,10 +195,12 @@ export default function VideosPage() {
       {showCatForm && (
         <div className="mb-6 bg-white rounded-xl shadow-sm border p-5">
           <h2 className="text-base font-semibold mb-3">Video Categories</h2>
+          {canCreateVideo && (
           <form onSubmit={handleCreateCat} className="flex gap-2 mb-4">
             <input type="text" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} placeholder="New category name" required className="flex-1 border rounded-lg px-3 py-2 text-sm" />
             <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">Add</button>
           </form>
+          )}
           {categories.length === 0 ? (
             <p className="text-xs text-gray-400">No categories yet</p>
           ) : (
@@ -197,7 +208,7 @@ export default function VideosPage() {
               {categories.map((c) => (
                 <div key={c.id} className="flex items-center gap-1.5 bg-gray-100 rounded-full px-3 py-1.5">
                   <span className="text-sm font-medium">{c.name}</span>
-                  <button onClick={() => handleDeleteCat(c.id)} className="text-red-400 hover:text-red-600 text-xs" title="Delete">✕</button>
+                  {canDeleteVideo && <button onClick={() => handleDeleteCat(c.id)} className="text-red-400 hover:text-red-600 text-xs" title="Delete">✕</button>}
                 </div>
               ))}
             </div>
@@ -318,8 +329,8 @@ export default function VideosPage() {
                   {v.description && <p className="text-xs text-gray-500 line-clamp-2 mb-2">{v.description}</p>}
                   <p className="text-[10px] text-gray-400 mb-3 truncate">{v.videoUrl}</p>
                   <div className="flex gap-2">
-                    <button onClick={() => handleEdit(v)} className="flex-1 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-blue-100">Edit</button>
-                    <button onClick={() => setDeleteId(v.id)} className="flex-1 bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-red-100">Delete</button>
+                    {canEditVideo && <button onClick={() => handleEdit(v)} className="flex-1 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-blue-100">Edit</button>}
+                    {canDeleteVideo && <button onClick={() => setDeleteId(v.id)} className="flex-1 bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-red-100">Delete</button>}
                   </div>
                 </div>
               </div>

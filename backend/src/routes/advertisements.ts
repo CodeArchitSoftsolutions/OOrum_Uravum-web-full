@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { requireAuth, AuthenticatedRequest, verifyToken } from '../lib/auth';
-import { requirePermission } from '../lib/permissions';
+import { requirePermission, hasAccess } from '../lib/permissions';
 import { invalidateByTags } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
 import { sanitizeHtml } from '../lib/sanitize';
@@ -40,21 +40,19 @@ const createSchema = z.object({
 // Optional ?position=sidebar|banner|header filter
 router.get('/', async (req: Request, res: Response) => {
   try {
-    // Check if user is authenticated admin by attempting to verify token
-    let isAdmin = false;
+    // Anyone with advertisements page access sees all ads (incl. inactive);
+    // the public sees active only.
+    let canSeeAll = false;
     const authHeader = req.headers.authorization;
     if (authHeader?.startsWith('Bearer ')) {
       try {
-        const token = authHeader.substring(7);
-        const decoded = verifyToken(token);
-        if (decoded && decoded.role === 'ADMIN') {
-          isAdmin = true;
-        }
+        const decoded = verifyToken(authHeader.substring(7));
+        if (decoded) canSeeAll = await hasAccess(decoded.role, 'advertisements');
       } catch {
-        // Invalid token - treat as non-admin
-        isAdmin = false;
+        canSeeAll = false;
       }
     }
+    const isAdmin = canSeeAll;
 
     let position: string | undefined;
     if (req.query.position !== undefined) {
@@ -93,7 +91,7 @@ router.get('/:id', async (req: Request, res: Response) => {
     if (authHeader?.startsWith('Bearer ')) {
       try {
         const decoded = verifyToken(authHeader.substring(7));
-        isAdmin = decoded?.role === 'ADMIN';
+        isAdmin = !!decoded && await hasAccess(decoded.role, 'advertisements');
       } catch {
         isAdmin = false;
       }

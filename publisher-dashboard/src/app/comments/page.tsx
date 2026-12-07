@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -30,7 +31,9 @@ type StatusFilter = 'PENDING' | 'FLAGGED' | '';
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function CommentsPage() {
-  const { token, hasRole } = useAuth();
+  const { token } = useAuth();
+  const { canAccess, canAction } = usePermissions();
+  const canModerate = canAction('comments', 'edit');
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -63,9 +66,9 @@ export default function CommentsPage() {
     if (token) fetchComments();
   }, [fetchComments, token]);
 
-  // ─── RBAC: ADMIN / EDITOR only ────────────────────────────────────────────
+  // ─── RBAC: page access from permission matrix ────────────────────────────
 
-  if (!hasRole('ADMIN', 'EDITOR')) {
+  if (!canAccess('comments')) {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-4">Comments</h1>
@@ -185,7 +188,7 @@ export default function CommentsPage() {
                     </span>
                   )}
                 </div>
-                {(c.status === 'PENDING' || c.status === 'FLAGGED') && (
+                {canModerate && (c.status === 'PENDING' || c.status === 'FLAGGED') && (
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleAction(c.id, 'approve')}
