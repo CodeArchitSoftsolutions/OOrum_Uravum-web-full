@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import ObituaryImage from '@/components/ObituaryImage';
 
 export interface ObituaryDraft {
   name?: string | null;
@@ -118,6 +119,8 @@ interface ObituaryWizardProps {
   title: string;
   initial: ObituaryDraft;
   existingImageUrl?: string;
+  /** Id of the obituary being edited — its encrypted photo needs an authed fetch. */
+  existingObituaryId?: string;
   submitting: boolean;
   error?: string;
   onCancel: () => void;
@@ -129,6 +132,7 @@ export default function ObituaryWizard({
   title,
   initial,
   existingImageUrl = '',
+  existingObituaryId,
   submitting,
   error,
   onCancel,
@@ -171,6 +175,9 @@ export default function ObituaryWizard({
     () => imageFile ? URL.createObjectURL(imageFile) : existingImageUrl || values.imageUrl,
     [existingImageUrl, imageFile, values.imageUrl],
   );
+  // Encrypted photos stored on the obituary need an authenticated fetch —
+  // rendered via ObituaryImage instead of a plain <img>.
+  const showStoredPhoto = !imageFile && !values.imageUrl && !!existingObituaryId;
 
   const composedName = [values.firstName, values.middleName, values.surname]
     .map((part) => part.trim())
@@ -355,7 +362,15 @@ export default function ObituaryWizard({
                       className="w-full rounded border px-3 py-2 text-sm"
                     />
                     <p className="mt-1 text-xs text-gray-500">External image URL; leave empty to use an uploaded photo.</p>
-                    {imagePreviewUrl && !imagePreviewError && (
+                    {showStoredPhoto && existingObituaryId && !imagePreviewError && (
+                      <ObituaryImage
+                        obituaryId={existingObituaryId}
+                        alt="Obituary photo preview"
+                        onError={() => setImagePreviewError(true)}
+                        className="mt-3 max-h-56 max-w-full rounded object-contain"
+                      />
+                    )}
+                    {imagePreviewUrl && !imagePreviewError && !showStoredPhoto && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={imagePreviewUrl}
@@ -364,7 +379,7 @@ export default function ObituaryWizard({
                         className="mt-3 max-h-56 max-w-full rounded object-contain"
                       />
                     )}
-                    {imagePreviewUrl && imagePreviewError && <p role="status" className="mt-2 text-sm text-red-600">The current photo could not be loaded.</p>}
+                    {(imagePreviewUrl || showStoredPhoto) && imagePreviewError && <p role="status" className="mt-2 text-sm text-red-600">The current photo could not be loaded.</p>}
                   </div>
                   <div>
                     <label htmlFor="obituary-name" className="mb-1 block text-sm font-medium">Publication name</label>

@@ -146,7 +146,12 @@ export default function SubmitObituaryPage() {
           applyObituaryToForm(obit);
           setEditingObituary({ id: obit.id, status: obit.status, hasPhoto: !!obit.imageMimeType });
           if (obit.imageMimeType) {
-            setImagePreview(`${API_URL}/obituaries/${obit.id}/image`);
+            // Encrypted photos require the owner's Bearer token — a plain
+            // <img> cannot send it, so fetch the bytes and preview via blob URL.
+            fetch(`${API_URL}/obituaries/${obit.id}/image`, { headers: authHeaders() })
+              .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('image fetch failed'))))
+              .then((blob) => { if (!cancelled) setImagePreview(URL.createObjectURL(blob)); })
+              .catch(() => { /* preview stays empty */ });
           }
         })
         .catch(() => { if (!cancelled) setError('இரங்கலை ஏற்ற முடியவில்லை.'); })

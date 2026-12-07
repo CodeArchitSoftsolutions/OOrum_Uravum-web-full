@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import ObituaryWizard, { type ObituaryDraft, type WizardPhase } from '@/components/ObituaryWizard';
+import ObituaryImage from '@/components/ObituaryImage';
 import { ToastContainer, useToast } from '@/components/Toast';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -322,11 +323,9 @@ export default function ObituariesPage() {
             : editingId ? 'Edit obituary' : 'New obituary'}
           initial={formInitial}
           existingImageUrl={editingId
-            ? obituaries.find((obituary) => obituary.id === editingId)?.imageUrl
-              || (obituaries.find((obituary) => obituary.id === editingId)?.imageMimeType
-                ? `${API_URL}/obituaries/${editingId}/image`
-                : '')
+            ? obituaries.find((obituary) => obituary.id === editingId)?.imageUrl || ''
             : ''}
+          existingObituaryId={editingId || approvalTargetId || undefined}
           submitting={submitting}
           error={formError}
           onCancel={resetForm}
@@ -354,8 +353,7 @@ export default function ObituariesPage() {
                 <tr key={o.id} className={o.status === 'PENDING' ? 'bg-yellow-50/50' : ''}>
                   <td className="px-4 py-2">
                     {o.imageUrl || o.imageMimeType ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={o.imageUrl || `${API_URL}/obituaries/${o.id}/image`} alt={o.name} className="w-12 h-12 object-cover rounded" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                      <ObituaryImage obituaryId={o.id} imageUrl={o.imageUrl} alt={o.name} className="w-12 h-12 object-cover rounded" />
                     ) : <span className="text-gray-300">—</span>}
                   </td>
                   <td className="px-4 py-2">
@@ -435,9 +433,9 @@ export default function ObituariesPage() {
                               Image could not be loaded. Verify the image URL and the encryption key used when it was uploaded.
                             </p>
                           ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={o.imageUrl || `${API_URL}/obituaries/${o.id}/image`}
+                            <ObituaryImage
+                              obituaryId={o.id}
+                              imageUrl={o.imageUrl}
                               alt={o.name}
                               onError={() => setImageLoadError(true)}
                               className="max-h-64 max-w-full rounded object-contain"
