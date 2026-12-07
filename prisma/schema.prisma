@@ -159,6 +159,9 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   articles Article[]
+  obituariesCreated  Obituary[] @relation("ObituaryCreatedBy")
+  obituariesReviewed Obituary[] @relation("ObituaryReviewedBy")
+  auditLogs          AuditLog[]
 
   @@map("users")
 }
@@ -319,6 +322,10 @@ model Obituary {
   submitterEmail          String?  @map("submitter_email") @db.VarChar(255)
   frontendUserId          String?  @map("frontend_user_id") @db.VarChar(30)
   submittedBy             FrontendUser? @relation("ObituarySubmissions", fields: [frontendUserId], references: [id], onDelete: SetNull)
+  createdById             String?  @map("created_by_id") @db.VarChar(30)
+  createdBy               User?    @relation("ObituaryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedById            String?  @map("reviewed_by_id") @db.VarChar(30)
+  reviewedBy              User?    @relation("ObituaryReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
   publishedAt             DateTime @default(now()) @map("published_at")
   createdAt               DateTime @default(now()) @map("created_at")
   updatedAt               DateTime @updatedAt @map("updated_at")
@@ -446,4 +453,33 @@ model Advertisement {
 
   @@index([active, position])
   @@map("advertisements")
+}
+
+// ─── CMS Audit Log ───────────────────────────────────────────────────────────
+// Records every mutating action performed by a CMS user, with actor identity,
+// source IP and parsed device details. Readable only via the admin-gated
+// /api/audit-logs endpoint.
+
+model AuditLog {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  actorId     String?  @map("actor_id") @db.VarChar(30)
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorEmail  String?  @map("actor_email") @db.VarChar(255)
+  actorName   String?  @map("actor_name") @db.VarChar(255)
+  actorRole   String?  @map("actor_role") @db.VarChar(50)
+  action      String   @db.VarChar(100) // e.g. article.create, obituary.approve
+  entityType  String?  @map("entity_type") @db.VarChar(50)
+  entityId    String?  @map("entity_id") @db.VarChar(100)
+  entityLabel String?  @map("entity_label") @db.VarChar(500)
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  userAgent   String?  @map("user_agent") @db.VarChar(500)
+  device      Json? // { browser, os, deviceType }
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
 }

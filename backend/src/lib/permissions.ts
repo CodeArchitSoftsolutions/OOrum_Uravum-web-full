@@ -9,7 +9,7 @@ import type { AuthenticatedRequest } from './auth';
 export const PAGE_IDS = [
   'dashboard', 'articles', 'categories', 'tags', 'users', 'media', 'comments',
   'obituaries', 'familyAudit', 'videos', 'advertisements', 'homeLayout',
-  'settings', 'roles',
+  'settings', 'roles', 'auditLog',
 ] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 

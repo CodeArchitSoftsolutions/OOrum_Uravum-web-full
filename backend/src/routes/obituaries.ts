@@ -4,7 +4,8 @@ import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
 import { requireAuth, verifyToken, AuthenticatedRequest } from '../lib/auth';
-import { requirePermission } from '../lib/permissions';
+import { requirePermission, hasAction } from '../lib/permissions';
+import { audit } from '../lib/audit';
 import { requireFrontendUser, resolveFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
 import { invalidateByTags } from '../lib/cache';
 import { generateUniqueSlug } from '../lib/slug';
@@ -241,6 +242,8 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
           daughtersInLawNames: true, grandchildrenNames: true, occupations: true,
           hobbiesInterests: true, communityActivities: true, otherDetails: true,
           lifeStory: true,
+          createdBy: { select: { id: true, name: true, email: true } },
+          reviewedBy: { select: { id: true, name: true, email: true } },
         },
       }),
       prisma.obituary.count({ where }),
@@ -757,6 +760,7 @@ router.post(
         data: {
           name, slug, content, imageUrl, sourceUrl, submitterName, submitterEmail,
           status: req.user?.role === 'AUTHOR' ? 'PENDING' : 'APPROVED',
+          createdById: req.user!.userId,
           publishedAt: publishedAt ? new Date(publishedAt) : new Date(),
           firstName, middleName, surname, otherNames,
           dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
@@ -775,6 +779,9 @@ router.post(
 
       await invalidateByTags(['obituaries', 'search']);
       revalidateFrontend();
+
+      audit(req, 'obituary.create', { entity: { type: 'obituary', id: obituary.id, label: obituary.name } });
+
       res.status(201).json(obituary);
     } catch (err) {
       if ((err as { code?: string }).code === 'P2002') {
@@ -833,9 +840,9 @@ router.put(
         otherDetails, lifeStory,
       } = parsed.data;
 
-      if (status !== undefined && !['ADMIN', 'EDITOR'].includes(req.user?.role ?? '')) {
+      if (status !== undefined && !(await hasAction(req.user!.role, 'obituaries', 'publish'))) {
         res.status(403).json({
-          error: { code: 'FORBIDDEN', message: 'Only admins and editors can review obituary submissions' },
+          error: { code: 'FORBIDDEN', message: 'You do not have permission to review obituary submissions' },
         });
         return;
       }
@@ -876,6 +883,10 @@ router.put(
           ...(otherDetails !== undefined && { otherDetails }),
           ...(lifeStory !== undefined && { lifeStory }),
           ...(status !== undefined && { status }),
+          // Record who reviewed when the status actually changes
+          ...(status !== undefined && status !== existing.status && ['APPROVED', 'REJECTED'].includes(status)
+            ? { reviewedById: req.user!.userId }
+            : {}),
           ...(publishedAt !== undefined
             ? { publishedAt: new Date(publishedAt) }
             : status === 'APPROVED' && existing.status !== 'APPROVED'
@@ -890,6 +901,15 @@ router.put(
 
       await invalidateByTags(['obituaries', 'search', `obituary:${id}`]);
       revalidateFrontend();
+
+      const statusChanged = status !== undefined && status !== existing.status;
+      audit(req, statusChanged && status === 'APPROVED' ? 'obituary.approve'
+        : statusChanged && status === 'REJECTED' ? 'obituary.reject'
+        : 'obituary.update', {
+        entity: { type: 'obituary', id, label: obituary.name },
+        metadata: statusChanged ? { from: existing.status, to: status } : undefined,
+      });
+
       res.json(obituary);
     } catch (err) {
       if ((err as { code?: string }).code === 'P2002') {
@@ -919,6 +939,12 @@ async (req: AuthenticatedRequest, res: Response) => {
       await prisma.obituary.delete({ where: { id } });
       await invalidateByTags(['obituaries', 'search', `obituary:${id}`]);
       revalidateFrontend();
+
+      audit(req, 'obituary.delete', {
+        entity: { type: 'obituary', id, label: existing.name },
+        metadata: { status: existing.status },
+      });
+
       res.json({ message: 'Obituary deleted' });
     } catch (err) {
       console.error('[obituaries] DELETE /:id error:', err);

@@ -6,6 +6,7 @@ import { requirePermission } from '../lib/permissions';
 import { invalidateByTags } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
 import { sanitizeHtml } from '../lib/sanitize';
+import { audit } from '../lib/audit';
 
 const router = Router();
 
@@ -123,6 +124,7 @@ router.post('/', requireAuth, requirePermission('advertisements', 'create'), asy
     });
     await invalidateByTags(['ads']);
     revalidateFrontend();
+    audit(req, 'advertisement.create', { entity: { type: 'advertisement', id: ad.id, label: ad.title } });
     res.status(201).json(ad);
   } catch (err) {
     console.error('[ads] POST / error:', err);
@@ -145,6 +147,7 @@ router.put('/:id', requireAuth, requirePermission('advertisements', 'edit'), asy
     });
     await invalidateByTags(['ads']);
     revalidateFrontend();
+    audit(req, 'advertisement.update', { entity: { type: 'advertisement', id: ad.id, label: ad.title } });
     res.json(ad);
   } catch (err) {
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to update ad' } });
@@ -154,9 +157,13 @@ router.put('/:id', requireAuth, requirePermission('advertisements', 'edit'), asy
 // DELETE /:id — Delete ad (Admin only)
 router.delete('/:id', requireAuth, requirePermission('advertisements', 'delete'), async (req: AuthenticatedRequest, res: Response) => {
   try {
-    await prisma.advertisement.delete({ where: { id: req.params.id as string } });
+    const adId = req.params.id as string;
+    const adExisting = await prisma.advertisement.findUnique({ where: { id: adId } });
+    if (!adExisting) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Advertisement not found' } }); return; }
+    await prisma.advertisement.delete({ where: { id: adId } });
     await invalidateByTags(['ads']);
     revalidateFrontend();
+    audit(req, 'advertisement.delete', { entity: { type: 'advertisement', id: adId, label: adExisting.title } });
     res.json({ message: 'Ad deleted' });
   } catch (err) {
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to delete ad' } });

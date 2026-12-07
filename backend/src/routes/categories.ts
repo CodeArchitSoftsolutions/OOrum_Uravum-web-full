@@ -16,6 +16,7 @@ import { revalidateFrontend } from '../lib/revalidate';
 import { CATEGORY_ICON_KEYS, isCategoryIconKey } from '../lib/categoryIcons';
 import { storeCategoryIcon, isValidIconUrl } from '../lib/categoryIconUpload';
 import { isValidPath } from '../lib/path';
+import { audit } from '../lib/audit';
 
 const router = Router();
 
@@ -241,6 +242,7 @@ router.post(
       }
 
       const stored = await storeCategoryIcon(_req.file.buffer, UPLOAD_PATH);
+      audit(_req, 'category.icon_upload', { entity: { type: 'category_icon', label: stored.url } });
       res.status(201).json(stored);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to process icon';
@@ -323,6 +325,7 @@ router.post(
       await invalidateByTags(['categories', 'search']);
       revalidateFrontend();
 
+      audit(req, 'category.create', { entity: { type: 'category', id: category.id, label: category.name } });
       res.status(201).json(category);
     } catch (err) {
       console.error('[categories] POST / error:', err);
@@ -440,6 +443,7 @@ const { name, description, parentId, iconUrl, iconKey, slug: customSlug, path: c
       await invalidateByTags(['categories', 'search', `category:${id}`]);
       revalidateFrontend();
 
+      audit(req, 'category.update', { entity: { type: 'category', id, label: category.name } });
       res.json(category);
     } catch (err) {
       console.error('[categories] PUT /:id error:', err);
@@ -490,6 +494,7 @@ router.delete(
       await invalidateByTags(['categories', 'search', `category:${id}`]);
       revalidateFrontend();
 
+      audit(req, 'category.delete', { entity: { type: 'category', id, label: existing.name } });
       res.json({ message: 'Category deleted successfully' });
     } catch (err) {
       console.error('[categories] DELETE /:id error:', err);

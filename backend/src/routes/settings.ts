@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { requireAuth, AuthenticatedRequest } from '../lib/auth';
 import { getRolePermissions, hasAccess, hasAction, invalidatePermissions, type PageId } from '../lib/permissions';
+import { audit } from '../lib/audit';
 import { getCached, setCached, invalidateByPattern, SETTINGS_TTL } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
 
@@ -261,6 +262,11 @@ router.put(
       await invalidateByPattern('settings:*');
       invalidatePermissions();
       await revalidateFrontend();
+
+      audit(req, 'settings.update', {
+        entity: { type: 'settings' },
+        metadata: { keys: [...entries.keys()] },
+      });
 
       // Return updated settings
       const rows = await prisma.siteSetting.findMany();

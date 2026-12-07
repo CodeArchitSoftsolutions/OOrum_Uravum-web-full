@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { requireAuth, AuthenticatedRequest } from '../lib/auth';
 import { requirePermission } from '../lib/permissions';
+import { audit } from '../lib/audit';
 import { requireFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
 import { createAdminNotification } from '../lib/notify';
 
@@ -193,6 +194,7 @@ router.put(
         data: { status: 'APPROVED' },
       });
 
+      audit(req, 'comment.approve', { entity: { type: 'comment', id, label: existing.content?.slice(0, 80) }, metadata: { articleId: existing.articleId } });
       res.json(comment);
     } catch (err) {
       console.error('[comments] PUT /:id/approve error:', err);
@@ -226,6 +228,7 @@ router.put(
         data: { status: 'REJECTED' },
       });
 
+      audit(req, 'comment.reject', { entity: { type: 'comment', id, label: existing.content?.slice(0, 80) }, metadata: { articleId: existing.articleId } });
       res.json(comment);
     } catch (err) {
       console.error('[comments] PUT /:id/reject error:', err);

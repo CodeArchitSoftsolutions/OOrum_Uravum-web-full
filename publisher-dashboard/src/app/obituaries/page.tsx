@@ -15,6 +15,8 @@ interface Obituary {
   status: string;
   submitterName: string | null;
   submitterEmail: string | null;
+  createdBy: { id: string; name: string; email: string } | null;
+  reviewedBy: { id: string; name: string; email: string } | null;
   sourceUrl: string | null;
   imageUrl: string | null;
   imageMimeType: string | null;
@@ -355,7 +357,8 @@ export default function ObituariesPage() {
                   </td>
                   <td className="px-4 py-2 text-xs text-gray-500">
                     <div>
-                      <p className="font-medium text-gray-700">{o.submitterName || 'Admin'}</p>
+                      <p className="font-medium text-gray-700">{o.createdBy?.name || o.submitterName || 'Admin'}</p>
+                      <p className="text-gray-400">{o.createdBy ? 'CMS' : 'Frontend'}</p>
                       {o.submitterEmail && <p>{o.submitterEmail}</p>}
                     </div>
                   </td>
@@ -413,6 +416,8 @@ export default function ObituariesPage() {
                       <h3 className="font-semibold text-sm mb-3">Submission details</h3>
                       <p className="text-sm text-gray-600 mb-3">
                         Submitted by: {o.submitterName || 'Admin'}{o.submitterEmail ? ` (${o.submitterEmail})` : ''}
+                        {o.createdBy && <span className="text-gray-400"> · Posted by {o.createdBy.name} ({o.createdBy.email})</span>}
+                        {o.reviewedBy && <span className="text-gray-400"> · Reviewed by {o.reviewedBy.name}</span>}
                       </p>
                       {(o.imageUrl || o.imageMimeType) && (
                         <div className="mb-4">

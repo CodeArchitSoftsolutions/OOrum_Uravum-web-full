@@ -57,3 +57,4 @@ ui-automation/appen/
 
 # Stale deploy backup
 deploy_prev/
+backend/prisma/

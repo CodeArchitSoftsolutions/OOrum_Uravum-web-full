@@ -14,6 +14,7 @@ import { generateUniqueSlug } from '../lib/slug';
 import { revalidateFrontend } from '../lib/revalidate';
 import { sanitizeHtml } from '../lib/sanitize';
 import { ensureArticleSeo } from '../lib/seo';
+import { audit } from '../lib/audit';
 
 const router = Router();
 
@@ -314,6 +315,8 @@ router.post(
       await invalidateByTags(['articles', 'search']);
       revalidateFrontend();
 
+      audit(req, 'article.create', { entity: { type: 'article', id: article.id, label: article.title } });
+
       res.status(201).json(serialized);
     } catch (err) {
       console.error('[articles] POST / error:', err);
@@ -461,6 +464,11 @@ router.put(
       await invalidateByTags(cacheTags);
       revalidateFrontend();
 
+      audit(req, isPublishing ? 'article.publish' : 'article.update', {
+        entity: { type: 'article', id: article.id, label: article.title },
+        metadata: isPublishing ? { from: existing.status, to: 'PUBLISHED' } : undefined,
+      });
+
       res.json(serialized);
     } catch (err) {
       console.error('[articles] PUT /:id error:', err);
@@ -502,6 +510,11 @@ router.delete(
         `category:${existing.categoryId}`,
       ]);
       revalidateFrontend();
+
+      audit(req, 'article.delete', {
+        entity: { type: 'article', id, label: existing.title },
+        metadata: { status: existing.status },
+      });
 
       res.json({ message: 'Article deleted successfully' });
     } catch (err) {

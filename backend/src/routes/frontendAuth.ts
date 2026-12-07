@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { sanitizeText } from '../lib/sanitize';
 import { requireAuth, AuthenticatedRequest } from '../lib/auth';
 import { requirePermission } from '../lib/permissions';
+import { audit } from '../lib/audit';
 import { emailVerificationLimits, frontendBaseUrl, isEmailDeliveryConfigured, sendPasswordResetEmail, sendSignupVerificationEmail, sendTempPasswordEmail } from '../lib/emailVerification';
 import { verifyGoogleIdentity } from '../lib/googleIdentity';
 import { resolveFrontendUser, getFrontendJwtSecret } from '../lib/frontendUserAuth';
@@ -1128,6 +1129,10 @@ router.put('/admin/:id/toggle', requireAuth, requirePermission('users', 'edit'),
       select: { id: true, name: true, email: true, active: true },
     });
 
+    audit(req, updated.active ? 'frontendUser.activate' : 'frontendUser.deactivate', {
+      entity: { type: 'frontend_user', id: user.id, label: user.email },
+      metadata: { name: user.name },
+    });
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to update user' } });
@@ -1155,6 +1160,7 @@ router.put('/admin/:id/unlock', requireAuth, requirePermission('users', 'edit'),
     const result = await issueFrontendTempPassword(user, req.user!.email, 'unlock');
     if (result.status === 'sent') {
       const { passwordReset: _pr, ...safeUser } = user;
+      audit(req, 'frontendUser.unlock', { entity: { type: 'frontend_user', id: user.id, label: user.email }, metadata: { name: user.name } });
       res.json({
         message: 'User unlocked. A temporary password was emailed to them — they must set a new password on next login.',
         user: { ...safeUser, passwordReset: null, mustChangePassword: true, lastTempPasswordAt: result.issuedAt!.toISOString() },
@@ -1193,6 +1199,7 @@ router.post('/admin/:id/password-reset', requireAuth, requirePermission('users',
         message: `Admin ${req.user!.email} triggered a password reset for frontend user ${user.id} (${user.email}) at ${new Date().toISOString()}. Result: reset email sent.`,
         link: '/users',
       });
+      audit(req, 'frontendUser.password_reset', { entity: { type: 'frontend_user', id: user.id, label: user.email }, metadata: { name: user.name } });
       res.status(202).json({
         message: 'Password reset email sent',
         user: { ...user, passwordReset: result.reset },
@@ -1241,6 +1248,7 @@ router.post('/admin/:id/temp-password', requireAuth, requirePermission('users', 
     const result = await issueFrontendTempPassword(user, req.user!.email, 'temp_password');
     if (result.status === 'sent') {
       const { passwordReset: _pr, ...safeUser } = user;
+      audit(req, 'frontendUser.temp_password', { entity: { type: 'frontend_user', id: user.id, label: user.email }, metadata: { name: user.name } });
       res.status(202).json({
         message: 'Temporary password emailed to the user. They must set a new password on next login.',
         user: { ...safeUser, passwordReset: null, mustChangePassword: true, lastTempPasswordAt: result.issuedAt!.toISOString() },
@@ -1262,6 +1270,7 @@ router.delete('/admin/:id', requireAuth, requirePermission('users', 'delete'), a
     if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
 
     await prisma.frontendUser.delete({ where: { id: user.id } });
+    audit(req, 'frontendUser.delete', { entity: { type: 'frontend_user', id: user.id, label: user.email }, metadata: { name: user.name } });
     res.json({ message: 'User deleted' });
   } catch (err) {
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to delete user' } });

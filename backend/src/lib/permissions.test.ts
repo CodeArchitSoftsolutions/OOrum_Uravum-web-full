@@ -120,7 +120,7 @@ describe('permissions lib', () => {
 
   it('getRolePermissions returns a full page map', async () => {
     const map = await getRolePermissions('AUTHOR');
-    expect(Object.keys(map)).toHaveLength(14);
+    expect(Object.keys(map)).toHaveLength(15);
     expect(map.articles.access).toBe(true);
     expect(map.users.access).toBe(false);
   });

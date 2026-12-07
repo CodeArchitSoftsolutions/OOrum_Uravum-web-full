@@ -24,6 +24,7 @@ import videosRouter from './routes/videos';
 import frontendAuthRouter from './routes/frontendAuth';
 import notificationsRouter from './routes/notifications';
 import dashboardRouter from './routes/dashboard';
+import auditLogsRouter from './routes/auditLogs';
 import { publicRateLimiter } from './middleware/rateLimiter';
 import { decodeWafPayload } from './middleware/decodeWafPayload';
 import { setupSwagger } from './swagger';
@@ -118,6 +119,7 @@ app.use('/api/videos', videosRouter);
 app.use('/api/public-auth', frontendAuthRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/dashboard', dashboardRouter);
+app.use('/api/audit-logs', auditLogsRouter);
 
 // Swagger API docs
 setupSwagger(app);

@@ -9,6 +9,7 @@ import { requireAuth, AuthenticatedRequest } from '../lib/auth';
 import { requirePermission } from '../lib/permissions';
 import { uploadRateLimiter } from '../middleware/rateLimiter';
 import { encryptImage, safeDecryptImage } from '../lib/imageEncryption';
+import { audit } from '../lib/audit';
 
 const router = Router();
 
@@ -170,6 +171,7 @@ router.post(
         },
       });
 
+      audit(req, 'media.upload', { entity: { type: 'media', id: media.id, label: media.filename }, metadata: { size: file.size, mimeType: file.mimetype } });
       res.status(201).json(media);
     } catch (err) {
       console.error('[media] POST /upload error:', err);
@@ -259,6 +261,7 @@ router.delete(
 
       await prisma.media.delete({ where: { id } });
 
+      audit(req, 'media.delete', { entity: { type: 'media', id, label: media.filename } });
       res.json({ message: 'Media deleted successfully' });
     } catch (err) {
       console.error('[media] DELETE /:id error:', err);

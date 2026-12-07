@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { requireAuth, AuthenticatedRequest } from '../lib/auth';
 import { requirePermission, isValidRole } from '../lib/permissions';
+import { audit } from '../lib/audit';
 import { generateUniqueSlug } from '../lib/slug';
 
 const router = Router();
@@ -89,6 +90,7 @@ async (req: AuthenticatedRequest, res: Response) => {
         },
       });
 
+      audit(req, 'user.create', { entity: { type: 'user', id: user.id, label: user.email }, metadata: { role: user.role, name: user.name } });
       res.status(201).json(user);
     } catch (err) {
       console.error('[users] POST / error:', err);
@@ -213,6 +215,14 @@ async (req: AuthenticatedRequest, res: Response) => {
         },
       });
 
+      audit(req, 'user.update', {
+        entity: { type: 'user', id: user.id, label: user.email },
+        metadata: {
+          roleFrom: existing.role, roleTo: user.role,
+          passwordChanged: Boolean(passwordHash),
+          emailChanged: user.email !== existing.email,
+        },
+      });
       res.json(user);
     } catch (err) {
       console.error('[users] PUT /:id error:', err);
@@ -258,6 +268,7 @@ async (req: AuthenticatedRequest, res: Response) => {
 
       await prisma.user.delete({ where: { id } });
 
+      audit(req, 'user.delete', { entity: { type: 'user', id, label: existing.email }, metadata: { role: existing.role, name: existing.name } });
       res.json({ message: 'User deleted successfully' });
     } catch (err) {
       console.error('[users] DELETE /:id error:', err);

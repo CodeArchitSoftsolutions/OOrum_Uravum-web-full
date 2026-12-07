@@ -12,6 +12,7 @@ import {
 } from '../lib/cache';
 import { generateUniqueSlug } from '../lib/slug';
 import { revalidateFrontend } from '../lib/revalidate';
+import { audit } from '../lib/audit';
 
 const router = Router();
 
@@ -91,6 +92,7 @@ router.post(
       await invalidateByTags(['tags', 'search']);
       revalidateFrontend();
 
+      audit(req, 'tag.create', { entity: { type: 'tag', id: tag.id, label: tag.name } });
       res.status(201).json(tag);
     } catch (err) {
       console.error('[tags] POST / error:', err);
@@ -154,6 +156,7 @@ router.put(
       await invalidateByTags(['tags', 'search', `tag:${id}`]);
       revalidateFrontend();
 
+      audit(req, 'tag.update', { entity: { type: 'tag', id, label: tag.name } });
       res.json(tag);
     } catch (err) {
       console.error('[tags] PUT /:id error:', err);
@@ -188,6 +191,7 @@ router.delete(
       await invalidateByTags(['tags', 'search', `tag:${id}`]);
       revalidateFrontend();
 
+      audit(req, 'tag.delete', { entity: { type: 'tag', id, label: existing.name } });
       res.json({ message: 'Tag deleted successfully' });
     } catch (err) {
       console.error('[tags] DELETE /:id error:', err);

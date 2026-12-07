@@ -5,6 +5,7 @@ import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
 import { signAccessToken, signRefreshToken, verifyToken, revokeRefreshToken, isRefreshTokenRevoked, AuthPayload } from '../lib/auth';
+import { audit } from '../lib/audit';
 
 const router = Router();
 
@@ -62,6 +63,7 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response) => {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user) {
+    audit(req, 'auth.login_failed', { metadata: { email, reason: 'unknown_user' } });
     res.status(401).json({
       error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
     });
@@ -70,6 +72,11 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response) => {
 
   // Check account lockout
   if (user.lockedUntil && user.lockedUntil > new Date()) {
+    audit(req, 'auth.login_blocked', {
+      entity: { type: 'user', id: user.id, label: user.email },
+      actor: { id: user.id, email: user.email, name: user.name, role: user.role },
+      metadata: { reason: 'account_locked' },
+    });
     res.status(423).json({
       error: {
         code: 'ACCOUNT_LOCKED',
@@ -97,6 +104,12 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response) => {
       data: updateData,
     });
 
+    audit(req, 'auth.login_failed', {
+      entity: { type: 'user', id: user.id, label: user.email },
+      actor: { id: user.id, email: user.email, name: user.name, role: user.role },
+      metadata: { reason: 'bad_password', failedLogins: newFailedCount, locked: newFailedCount >= MAX_FAILED_ATTEMPTS },
+    });
+
     res.status(401).json({
       error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
     });
@@ -113,10 +126,16 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response) => {
     userId: user.id,
     email: user.email,
     role: user.role,
+    name: user.name,
   };
 
   const accessToken = signAccessToken(payload);
   const refreshToken = signRefreshToken(payload);
+
+  audit(req, 'auth.login', {
+    entity: { type: 'user', id: user.id, label: user.email },
+    actor: { id: user.id, email: user.email, name: user.name, role: user.role },
+  });
 
   res.json({
     accessToken,
@@ -183,6 +202,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
     userId: user.id,
     email: user.email,
     role: user.role,
+    name: user.name,
   };
 
   const newAccessToken = signAccessToken(payload);
@@ -215,6 +235,11 @@ router.post('/reset-password', async (req: Request, res: Response) => {
 
   // Always return success to prevent email enumeration
   const user = await prisma.user.findUnique({ where: { email } });
+
+  audit(req, 'auth.password_reset_request', {
+    entity: user ? { type: 'user', id: user.id, label: user.email } : undefined,
+    actor: user ? { id: user.id, email: user.email, name: user.name, role: user.role } : { email },
+  });
 
   if (user) {
     // Generate a time-limited reset token (valid for 1 hour)

@@ -14,6 +14,7 @@ export const ALL_PAGES = [
   { id: 'homeLayout', label: 'Home Layout', icon: '🏠', href: '/home-layout' },
   { id: 'settings', label: 'Settings', icon: '⚙️', href: '/settings' },
   { id: 'roles', label: 'Roles & Permissions', icon: '🔐', href: '/roles' },
+  { id: 'auditLog', label: 'Audit Log', icon: '📋', href: '/audit-logs' },
 ] as const;
 
 export type PageId = typeof ALL_PAGES[number]['id'];

@@ -334,6 +334,7 @@ describe('ad mutations invalidate cache', () => {
   });
 
   it('invalidates the ads tag and notifies the frontend on delete', async () => {
+    mockAdFindUnique.mockResolvedValue(sidebarAd);
     mockAdDelete.mockResolvedValue({});
 
     const res = await request(createApp())
