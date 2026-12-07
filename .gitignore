@@ -51,3 +51,9 @@ ui-automation/playwright/.cache/
 # cPanel session cookies used by deploy helpers — never commit
 cp_cookies.txt
 *cookies*.txt
+
+# Appen session artifacts (audio, credentials, automation output)
+ui-automation/appen/
+
+# Stale deploy backup
+deploy_prev/

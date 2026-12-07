@@ -53,7 +53,7 @@ export default function CategoryCardSlideshow({
               key={slide.href}
               src={slide.image}
               alt={slide.title}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
             />
           </div>
         ) : (

@@ -214,6 +214,23 @@ describe('GET /api/obituaries', () => {
       expect.objectContaining({ where: { status: 'APPROVED' } }),
     );
   });
+
+  it('orders results by date of death descending with undated entries last', async () => {
+    mockObituaryFindMany.mockResolvedValue([]);
+    mockObituaryCount.mockResolvedValue(0);
+
+    const app = createApp();
+    await request(app).get('/api/obituaries');
+
+    expect(mockObituaryFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [
+          { dateOfDeath: { sort: 'desc', nulls: 'last' } },
+          { publishedAt: 'desc' },
+        ],
+      }),
+    );
+  });
 });
 
 describe('POST /api/obituaries/submit', () => {
@@ -691,6 +708,71 @@ describe('PUT /api/obituaries/:id', () => {
         }),
       }),
     );
+  });
+
+  it('updates submitter and source fields', async () => {
+    mockObituaryFindUnique.mockResolvedValue(sampleObituary);
+    mockObituaryUpdate.mockResolvedValue(sampleObituary);
+
+    const app = createApp();
+    const res = await request(app)
+      .put('/api/obituaries/obit-1')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', editorUser)
+      .field('submitterName', 'K. Subramaniam')
+      .field('submitterEmail', 'k.sub@example.com')
+      .field('sourceUrl', 'https://example.com/notice');
+
+    expect(res.status).toBe(200);
+    expect(mockObituaryUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          submitterName: 'K. Subramaniam',
+          submitterEmail: 'k.sub@example.com',
+          sourceUrl: 'https://example.com/notice',
+        }),
+      }),
+    );
+  });
+
+  it('clears submitter and source fields when sent empty', async () => {
+    mockObituaryFindUnique.mockResolvedValue(sampleObituary);
+    mockObituaryUpdate.mockResolvedValue(sampleObituary);
+
+    const app = createApp();
+    const res = await request(app)
+      .put('/api/obituaries/obit-1')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', editorUser)
+      .field('submitterName', '')
+      .field('submitterEmail', '')
+      .field('sourceUrl', '');
+
+    expect(res.status).toBe(200);
+    expect(mockObituaryUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          submitterName: null,
+          submitterEmail: null,
+          sourceUrl: null,
+        }),
+      }),
+    );
+  });
+
+  it('rejects an invalid source URL', async () => {
+    mockObituaryFindUnique.mockResolvedValue(sampleObituary);
+
+    const app = createApp();
+    const res = await request(app)
+      .put('/api/obituaries/obit-1')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', editorUser)
+      .field('sourceUrl', 'not-a-url');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(mockObituaryUpdate).not.toHaveBeenCalled();
   });
 
   it('invalidates obituary cache on update', async () => {

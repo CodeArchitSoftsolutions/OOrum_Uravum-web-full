@@ -66,10 +66,18 @@ const obituaryDetailFields = {
   lifeStory: optionalTextField,
 };
 
+const sourceUrlField = z.preprocess(
+  (value) => value === '' ? null : value,
+  z.string().url().nullable(),
+).optional();
+
 const createObituarySchema = z.object({
   name: z.string().min(1, 'Name is required'),
   content: z.string().min(1, 'Content is required'),
   imageUrl: z.preprocess((value) => value === '' ? null : value, z.string().url().nullable()).optional(),
+  sourceUrl: sourceUrlField,
+  submitterName: optionalTextField,
+  submitterEmail: optionalTextField,
   publishedAt: z.string().datetime().optional(),
   ...obituaryDetailFields,
 }).superRefine(validateObituaryDates);
@@ -144,6 +152,9 @@ const updateObituarySchema = z.object({
   name: z.string().min(1).optional(),
   content: z.string().min(1).optional(),
   imageUrl: z.preprocess((value) => value === '' ? null : value, z.string().url().nullable()).optional(),
+  sourceUrl: sourceUrlField,
+  submitterName: optionalTextField,
+  submitterEmail: optionalTextField,
   status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
   publishedAt: z.string().datetime().optional(),
   ...obituaryDetailFields,
@@ -210,7 +221,10 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     const [data, total] = await Promise.all([
       prisma.obituary.findMany({
         where,
-        orderBy: { publishedAt: 'desc' },
+        orderBy: [
+          { dateOfDeath: { sort: 'desc', nulls: 'last' } },
+          { publishedAt: 'desc' },
+        ],
         skip: offset,
         take: pageSize,
         select: {
@@ -728,7 +742,7 @@ router.post(
 
     try {
       const {
-        name, content, imageUrl, publishedAt,
+        name, content, imageUrl, sourceUrl, submitterName, submitterEmail, publishedAt,
         firstName, middleName, surname, otherNames, dateOfBirth, dateOfDeath,
         placeOfBirth, lastResidentialAddress, fatherName, motherName, maritalStatus,
         spouseName, brothersNames, sistersNames, fatherInLawName, motherInLawName,
@@ -740,7 +754,7 @@ router.post(
 
       const obituary = await prisma.obituary.create({
         data: {
-          name, slug, content, imageUrl,
+          name, slug, content, imageUrl, sourceUrl, submitterName, submitterEmail,
           status: req.user?.role === 'AUTHOR' ? 'PENDING' : 'APPROVED',
           publishedAt: publishedAt ? new Date(publishedAt) : new Date(),
           firstName, middleName, surname, otherNames,
@@ -762,6 +776,10 @@ router.post(
       revalidateFrontend();
       res.status(201).json(obituary);
     } catch (err) {
+      if ((err as { code?: string }).code === 'P2002') {
+        res.status(409).json({ error: { code: 'CONFLICT', message: 'An obituary with this source URL or slug already exists' } });
+        return;
+      }
       console.error('[obituaries] POST / error:', err);
       res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to create obituary' } });
     }
@@ -805,7 +823,7 @@ router.put(
       }
 
       const {
-        name, content, imageUrl, status, publishedAt,
+        name, content, imageUrl, sourceUrl, submitterName, submitterEmail, status, publishedAt,
         firstName, middleName, surname, otherNames, dateOfBirth, dateOfDeath,
         placeOfBirth, lastResidentialAddress, fatherName, motherName, maritalStatus,
         spouseName, brothersNames, sistersNames, fatherInLawName, motherInLawName,
@@ -827,6 +845,9 @@ router.put(
           ...(name !== undefined && { name }),
           ...(content !== undefined && { content }),
           ...(imageUrl !== undefined && { imageUrl }),
+          ...(sourceUrl !== undefined && { sourceUrl }),
+          ...(submitterName !== undefined && { submitterName }),
+          ...(submitterEmail !== undefined && { submitterEmail }),
           ...(firstName !== undefined && { firstName }),
           ...(middleName !== undefined && { middleName }),
           ...(surname !== undefined && { surname }),
@@ -870,6 +891,10 @@ router.put(
       revalidateFrontend();
       res.json(obituary);
     } catch (err) {
+      if ((err as { code?: string }).code === 'P2002') {
+        res.status(409).json({ error: { code: 'CONFLICT', message: 'Another obituary already uses this source URL' } });
+        return;
+      }
       console.error('[obituaries] PUT /:id error:', err);
       res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to update obituary' } });
     }

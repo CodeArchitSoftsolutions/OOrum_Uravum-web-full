@@ -1,9 +1,9 @@
 'use client';
 
-import { Fragment, useEffect, useState, useCallback } from 'react';
+import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
-import ObituaryForm, { type ObituaryDraft } from '@/components/ObituaryForm';
+import ObituaryWizard, { type ObituaryDraft, type WizardPhase } from '@/components/ObituaryWizard';
 import { ToastContainer, useToast } from '@/components/Toast';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -64,6 +64,10 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+function formatDateOnly(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
 const reviewFields: Array<[keyof Obituary, string]> = [
   ['firstName', 'First name'],
   ['middleName', 'Middle name'],
@@ -91,6 +95,7 @@ const reviewFields: Array<[keyof Obituary, string]> = [
   ['communityActivities', 'Community activities'],
   ['otherDetails', 'Other details'],
   ['lifeStory', 'Life story'],
+  ['sourceUrl', 'Source URL'],
 ];
 
 export default function ObituariesPage() {
@@ -118,6 +123,7 @@ export default function ObituariesPage() {
   const [formInitial, setFormInitial] = useState<ObituaryDraft>({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submitInFlight = useRef(false);
 
   const fetchCounts = useCallback(async () => {
     if (!token) return;
@@ -188,34 +194,43 @@ export default function ObituariesPage() {
     setShowForm(true);
   };
 
-  const handleFormSave = async (formData: FormData) => {
+  // Wizard step 1 (edit/approve): persist the entered details without changing
+  // review status, then advance to the publication step. Step 2 submits the
+  // publication fields; create mode submits everything in one POST.
+  const handleWizardSubmit = async (formData: FormData, phase: WizardPhase): Promise<boolean> => {
+    if (submitInFlight.current) return false;
+    submitInFlight.current = true;
     if (!token) {
+      submitInFlight.current = false;
       setFormError('Your session has expired. Sign in again to save this obituary.');
-      return;
+      return false;
     }
     setFormError('');
     setSubmitting(true);
     try {
+      if (phase === 'details') {
+        await adminFetch(`/obituaries/${editingId}`, { token, method: 'PUT', body: formData });
+        showToast('Details saved');
+        return true;
+      }
       if (approvalTargetId) formData.append('status', 'APPROVED');
-      const url = editingId ? `${API_URL}/obituaries/${editingId}` : `${API_URL}/obituaries`;
-      const response = await fetch(url, {
-        method: editingId ? 'PUT' : 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+      const isCreate = !editingId;
+      await adminFetch(isCreate ? '/obituaries' : `/obituaries/${editingId}`, {
+        token,
+        method: isCreate ? 'POST' : 'PUT',
         body: formData,
       });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        setFormError(result.error?.message || 'Failed to save obituary.');
-        return;
-      }
       resetForm();
       await Promise.all([fetchObituaries(), fetchCounts()]);
       showToast(approvalTargetId
         ? 'Obituary reviewed and approved for publication'
         : editingId ? 'Obituary updated successfully' : 'Obituary created successfully');
+      return true;
     } catch (err) {
-      setFormError(err instanceof Error ? `Could not save obituary: ${err.message}` : 'Could not connect to save the obituary.');
+      setFormError(err instanceof AdminApiError ? err.message : 'Could not save obituary. Check your connection and try again.');
+      return false;
     } finally {
+      submitInFlight.current = false;
       setSubmitting(false);
     }
   };
@@ -288,25 +303,25 @@ export default function ObituariesPage() {
         ))}
       </div>
 
-      {/* Form */}
+      {/* Wizard: step 1 details → step 2 review & publish */}
       {showForm && (
-        <ObituaryForm
+        <ObituaryWizard
           key={approvalTargetId || editingId || 'new'}
-          initialValue={formInitial}
+          mode={approvalTargetId ? 'approve' : editingId ? 'edit' : 'create'}
+          title={approvalTargetId
+            ? 'Review & publish submission'
+            : editingId ? 'Edit obituary' : 'New obituary'}
+          initial={formInitial}
           existingImageUrl={editingId
             ? obituaries.find((obituary) => obituary.id === editingId)?.imageUrl
               || (obituaries.find((obituary) => obituary.id === editingId)?.imageMimeType
                 ? `${API_URL}/obituaries/${editingId}/image`
                 : '')
             : ''}
-          saveLabel={approvalTargetId
-            ? 'Save publication and approve'
-            : editingId ? 'Save obituary changes' : 'Create obituary'}
-          requireSubmissionFields={!editingId || Boolean(approvalTargetId && formInitial.dateOfDeath)}
           submitting={submitting}
           error={formError}
           onCancel={resetForm}
-          onSave={handleFormSave}
+          onSubmit={handleWizardSubmit}
           />
       )}
 
@@ -320,7 +335,7 @@ export default function ObituariesPage() {
                 <th className="text-left px-4 py-2">Name</th>
                 <th className="text-left px-4 py-2">Submitted By</th>
                 <th className="text-left px-4 py-2">Status</th>
-                <th className="text-left px-4 py-2">Date</th>
+                <th className="text-left px-4 py-2">Death / Publish Date</th>
                 <th className="text-left px-4 py-2">Actions</th>
               </tr>
             </thead>
@@ -347,7 +362,14 @@ export default function ObituariesPage() {
                   <td className="px-4 py-2">
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusBadge(o.status)}`}>{o.status}</span>
                   </td>
-                  <td className="px-4 py-2 text-gray-500 text-xs">{formatDate(o.publishedAt)}</td>
+                  <td className="px-4 py-2 text-gray-500 text-xs">
+                    {o.dateOfDeath ? (
+                      <>
+                        <p className="font-medium text-gray-700">{formatDateOnly(o.dateOfDeath)}</p>
+                        <p className="text-gray-400">pub {formatDate(o.publishedAt)}</p>
+                      </>
+                    ) : formatDate(o.publishedAt)}
+                  </td>
                   <td className="px-4 py-2">
                     <div className="flex gap-1 flex-wrap">
                       {canReview && expandedReviewId === o.id && o.status === 'PENDING' && (
@@ -413,7 +435,7 @@ export default function ObituariesPage() {
                         {reviewFields.filter(([field]) => Boolean(o[field])).map(([field, label]) => {
                           const value = o[field];
                           const text = field === 'dateOfBirth' || field === 'dateOfDeath'
-                            ? formatDate(String(value))
+                            ? formatDateOnly(String(value))
                             : String(value);
                           return (
                             <div key={field}>

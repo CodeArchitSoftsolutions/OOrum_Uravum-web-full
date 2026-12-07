@@ -104,9 +104,10 @@ export async function adminFetch<T>(
 
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
-  // Use proxy for mutating JSON requests to bypass Imunify360 WAF
-  // (WAF blocks cross-origin requests with HTML/Unicode content)
-  const useProxy = PROXY_METHODS.has(method) && !isFormData;
+  // Use proxy for all mutating requests (JSON and multipart) to bypass the
+  // Imunify360 WAF, which blocks cross-origin browser requests carrying
+  // HTML/Tamil content. The proxy forwards raw bytes server-side.
+  const useProxy = PROXY_METHODS.has(method);
   const baseUrl = useProxy ? `${PROXY_BASE}` : API_URL;
   const fullPath = useProxy
     ? `${PROXY_BASE}${path}` // e.g. /api/proxy/articles

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
@@ -179,11 +179,19 @@ function DesktopNavItem({ cat }: { cat: Category }) {
         <div id={`desktop-submenu-${cat.slug}`}
           className="absolute left-0 top-full z-50 min-w-[200px] rounded-lg bg-white py-1.5 shadow-xl ring-1 ring-black/8 animate-dropdown">
           {children.map((child) => (
-            <Link key={child.slug} href={resolveCategoryPath(child)} onClick={close}
-              className="flex items-center gap-2 px-4 py-2 text-[13px] text-gray-700 hover:bg-accent-red/8 hover:text-accent-red transition-colors font-medium">
-              <CategoryIcon iconUrl={child.iconUrl} iconKey={child.iconKey} className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-              <span className="truncate">{child.name}</span>
-            </Link>
+            <div key={child.slug}>
+              <Link href={resolveCategoryPath(child)} onClick={close}
+                className="flex items-center gap-2 px-4 py-2 text-[13px] text-gray-700 hover:bg-accent-red/8 hover:text-accent-red transition-colors font-medium">
+                <CategoryIcon iconUrl={child.iconUrl} iconKey={child.iconKey} className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                <span className="truncate">{child.name}</span>
+              </Link>
+              {(child.children ?? []).map((gc) => (
+                <Link key={gc.slug} href={resolveCategoryPath(gc)} onClick={close}
+                  className="flex items-center gap-2 pl-9 pr-4 py-1.5 text-[12px] text-gray-500 hover:bg-accent-red/8 hover:text-accent-red transition-colors">
+                  <span className="truncate">{gc.name}</span>
+                </Link>
+              ))}
+            </div>
           ))}
         </div>
       )}
@@ -218,11 +226,19 @@ function MobileNavItem({ cat, onClose }: { cat: Category; onClose: () => void })
       {hasChildren && expanded && (
         <div id={`mobile-submenu-${cat.slug}`} className="bg-white/5">
           {(cat.children ?? []).map((child) => (
-            <Link key={child.slug} href={resolveCategoryPath(child)} onClick={onClose}
-              className="flex items-center gap-2 px-8 py-2.5 text-[12px] text-white/70 hover:text-white hover:bg-white/10">
-              <CategoryIcon iconUrl={child.iconUrl} iconKey={child.iconKey} className="h-3.5 w-3.5" mono />
-              {child.name}
-            </Link>
+            <div key={child.slug}>
+              <Link href={resolveCategoryPath(child)} onClick={onClose}
+                className="flex items-center gap-2 px-8 py-2.5 text-[12px] text-white/70 hover:text-white hover:bg-white/10">
+                <CategoryIcon iconUrl={child.iconUrl} iconKey={child.iconKey} className="h-3.5 w-3.5" mono />
+                {child.name}
+              </Link>
+              {(child.children ?? []).map((gc) => (
+                <Link key={gc.slug} href={resolveCategoryPath(gc)} onClick={onClose}
+                  className="flex items-center gap-2 pl-12 pr-5 py-2 text-[11px] text-white/55 hover:text-white hover:bg-white/10">
+                  <span className="truncate">{gc.name}</span>
+                </Link>
+              ))}
+            </div>
           ))}
         </div>
       )}
@@ -245,7 +261,6 @@ export default function Header({
   initialHeaderLogo,
 }: HeaderProps) {
   const [menuOpen,      setMenuOpen]      = useState(false);
-  const [scrolled,      setScrolled]      = useState(false);
   const [searchOpen,    setSearchOpen]    = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [userMenuOpen,  setUserMenuOpen]  = useState(false);
@@ -255,7 +270,24 @@ export default function Header({
   const [dateStr,       setDateStr]       = useState('');
   const [fallbackCategories, setFallbackCategories] = useState<Category[]>([]);
   const [categoriesError, setCategoriesError] = useState(false);
-  const categories = initialCategories.length > 0 ? initialCategories : fallbackCategories;
+  const flatCategories = initialCategories.length > 0 ? initialCategories : fallbackCategories;
+  // The API returns categories as a flat list whose `children` arrays only
+  // carry one level — rebuild the tree from parentId links (depth-capped
+  // against cycles) so grandchildren stay reachable in nav dropdowns.
+  const categories = useMemo(() => {
+    const byParent = new Map<string, Category[]>();
+    for (const c of flatCategories) {
+      if (!c.parentId) continue;
+      const arr = byParent.get(c.parentId) ?? [];
+      arr.push(c);
+      byParent.set(c.parentId, arr);
+    }
+    const build = (c: Category, depth: number): Category => ({
+      ...c,
+      children: depth >= 10 ? [] : (byParent.get(c.id) ?? []).map((k) => build(k, depth + 1)),
+    });
+    return flatCategories.filter((c) => !c.parentId).map((c) => build(c, 0));
+  }, [flatCategories]);
   const [siteName,      setSiteName]      = useState(initialSiteName || DEFAULT_SITE_NAME);
   const [tagline,       setTagline]       = useState(initialTagline || DEFAULT_TAGLINE);
   const [headerAds,     setHeaderAds]     = useState<HeaderAd[]>([]);
@@ -273,18 +305,62 @@ export default function Header({
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Collapse the brand rows once the user scrolls so only the menubar stays
-  // pinned. Passive listener — no scroll blocking, no layout thrash.
+  // Scroll-linked slim bar: brand rows scroll away natively; only the slim
+  // mobile menubar's height is driven from scrollY inside requestAnimationFrame
+  // — no React state, no flips, no transitions to retrigger.
+  const slimClipRef = useRef<HTMLDivElement>(null);
+  const slimInnerRef = useRef<HTMLDivElement>(null);
+  const brandInnerRef = useRef<HTMLDivElement>(null);
+  const heightsRef = useRef({ brand: 0, slim: 0 });
+  const lastPRef = useRef(-1);
+
+  const applyCollapse = useCallback((y: number) => {
+    const { brand, slim } = heightsRef.current;
+    if (!brand) return;
+    // The brand rows are normal page flow — they scroll away with the document
+    // natively (zero JS, zero layout animation). Only the slim mobile menubar
+    // grows in as the pinned bar engages; p tracks scroll through the brand
+    // block's height so the two motions line up.
+    const p = Math.min(1, Math.max(0, (y - 24) / brand));
+    if (Math.abs(p - lastPRef.current) < 0.0015) return;
+    lastPRef.current = p;
+    const sw = slimClipRef.current;
+    // slim is 0 on xl+ (the bar is display:none) — skip all writes so desktop
+    // scrolling does literally zero style/layout work.
+    if (sw && slim) {
+      sw.style.height = `${(slim * p).toFixed(1)}px`;
+      sw.style.pointerEvents = p < 0.4 ? 'none' : '';
+    }
+  }, []);
+
+  // Measure the natural heights after every render that could change them
+  // (search bar, mobile ad, auth state, fonts) — offsetHeight reads are cheap
+  // and this component only re-renders on those rare state changes.
+  useLayoutEffect(() => {
+    heightsRef.current.brand = brandInnerRef.current?.offsetHeight ?? 0;
+    heightsRef.current.slim = slimInnerRef.current?.offsetHeight ?? 0;
+    lastPRef.current = -1; // heights may have changed — force a style rewrite
+    applyCollapse(Math.max(0, window.scrollY));
+  });
+
   useEffect(() => {
+    let raf = 0;
     const onScroll = () => {
-    const isScrolled = window.scrollY > 8;
-    setScrolled(isScrolled);
-    if (isScrolled) setUserMenuOpen(false);
-  };
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = Math.max(0, window.scrollY);
+        applyCollapse(y);
+        if (y > 8) setUserMenuOpen(false);
+      });
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [applyCollapse]);
 
   useEffect(() => {
     if (initialCategories.length > 0) return;
@@ -339,18 +415,23 @@ export default function Header({
     }
   }
 
-  const rootCats = categories.filter((c) => !c.parentId);
+  const rootCats = categories;
 
+  // overflow-anchor:none on the pinned bar — the slim menubar's height is
+  // scroll-driven, and without this the browser's scroll anchoring compensates
+  // scrollY for the resize, feeding synthetic scroll events back into the
+  // animation and making the bar strobe.
+  // Fragment, not a wrapping <header>: the pinned bar uses position:sticky,
+  // which can only travel within its parent's box. As a direct child of <body>
+  // (ThemeProvider renders a fragment) it can pin for the whole document.
   return (
-    <header className="sticky top-0 z-50 shadow-md">
+    <>
 
-      {/* Brand rows collapse on scroll — only the menubar stays pinned.
-          grid-rows 1fr→0fr animates the real content height (unlike max-height,
-          which interpolates a fixed range and looks janky). */}
-      <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
-        scrolled ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
-      }`}>
-      <div className="min-h-0 overflow-hidden">
+      {/* Brand rows are ordinary page flow — they scroll away with the document
+          natively (no JS, no layout animation, impossible to flicker). Only
+          the slim menubar + nav below stay pinned. */}
+      <div>
+      <div ref={brandInnerRef}>
 
       {/* ── Row 1: top utility bar ─────────────────────────────────────────── */}
       <div className="bg-primary-dark">
@@ -461,41 +542,22 @@ export default function Header({
             </div>
           </div>
         )}
+      </div>
+      </div>
+      </div>{/* /brand rows */}
 
-        {/* Expandable search bar */}
-        {searchOpen && (
-          <div className="border-t border-white/10 px-4 py-2">
-            <div className="mx-auto max-w-7xl">
-              <form onSubmit={handleSearch} className="flex gap-2">
-                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                  placeholder="செய்தி தேடுக..." autoFocus
-                  className="flex-1 rounded-lg bg-white/10 border border-white/20 px-4 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-accent-red/60 focus:bg-white/15 transition-all" />
-                <button type="submit"
-                  className="rounded-lg bg-accent-red px-5 py-2 text-sm font-bold text-white hover:bg-accent-red/85 transition-colors">
-                  தேடு
-                </button>
-                <button type="button" onClick={() => setSearchOpen(false)}
-                  className="rounded-lg border border-white/20 px-3 py-2 text-sm text-white/60 hover:text-white hover:border-white/40 transition-colors">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-      </div>
-      </div>
-      </div>{/* /collapsible brand rows */}
+      {/* ── Pinned bar: slim menubar + search + nav + mobile menu ────────────
+          This <header> is sticky AND a direct child of <body>, so it pins at
+          top-0 for the entire document — sticky can't leave its parent's box,
+          which is why it must not be nested inside the brand wrapper. */}
+      <header className="sticky top-0 z-50 shadow-md [overflow-anchor:none]">
 
       {/* ── Mobile scrolled menubar ──────────────────────────────────────────
           Below `xl` the category nav is hidden and the hamburger lives in the
-          brand row, so once that row collapses a slim bar keeps menu access.
-          Same grid-rows technique so it slides in smoothly. */}
-      <div className={`grid xl:hidden transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
-        scrolled ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-      }`}>
-      <div className="min-h-0 overflow-hidden">
+          brand row, so the slim bar grows in as the brand rows scroll past —
+          scrollY-driven height via slimClipRef. */}
+      <div ref={slimClipRef} className="overflow-hidden xl:hidden">
+      <div ref={slimInnerRef}>
         <div className="bg-primary-dark border-b border-white/10">
           <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2">
             <button onClick={() => setMenuOpen(!menuOpen)}
@@ -578,6 +640,30 @@ export default function Header({
         </div>
       </nav>
 
+      {/* Expandable search bar — lives in the pinned region so it stays
+          visible even after the brand rows have scrolled away. */}
+      {searchOpen && (
+        <div className="border-t border-white/10 px-4 py-2">
+          <div className="mx-auto max-w-7xl">
+            <form onSubmit={handleSearch} className="flex gap-2">
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder="செய்தி தேடுக..." autoFocus
+                className="flex-1 rounded-lg bg-white/10 border border-white/20 px-4 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-accent-red/60 focus:bg-white/15 transition-all" />
+              <button type="submit"
+                className="rounded-lg bg-accent-red px-5 py-2 text-sm font-bold text-white hover:bg-accent-red/85 transition-colors">
+                தேடு
+              </button>
+              <button type="button" onClick={() => setSearchOpen(false)}
+                className="rounded-lg border border-white/20 px-3 py-2 text-sm text-white/60 hover:text-white hover:border-white/40 transition-colors">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ── Mobile slide-down menu ─────────────────────────────────────────── */}
       {menuOpen && (
         <div className="xl:hidden bg-primary-dark border-t border-white/10">
@@ -655,9 +741,9 @@ export default function Header({
           </div>
         </div>
       )}
+      </header>{/* /pinned bar */}
 
-      {/* User menu — portaled to <body> so the scroll-collapse wrapper's
-          overflow-hidden cannot clip it. */}
+      {/* User menu — portaled to <body> so it can never be clipped. */}
       {user && userMenuOpen && userMenuPos && createPortal(
         <div ref={userMenuDropRef}
           className="fixed w-48 bg-white rounded-lg shadow-lg ring-1 ring-black/8 py-1 z-[70] animate-dropdown"
@@ -683,6 +769,6 @@ export default function Header({
       )}
 
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
-    </header>
+    </>
   );
 }

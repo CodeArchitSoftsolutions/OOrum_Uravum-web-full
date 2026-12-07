@@ -28,8 +28,10 @@ async function handler(req: NextRequest, { params }: { params: Promise<{ path: s
   const auth = req.headers.get('authorization');
   if (auth) forwardHeaders['authorization'] = auth;
 
+  // Forward the raw body bytes — req.text() would corrupt binary multipart
+  // uploads (e.g. obituary photos) by decoding them as UTF-8.
   const body = req.method !== 'GET' && req.method !== 'HEAD'
-    ? await req.text()
+    ? await req.arrayBuffer()
     : undefined;
 
   const response = await fetch(targetUrl, {

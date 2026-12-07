@@ -67,7 +67,7 @@ services:
       INTERNAL_API_URL: http://backend:4000/api
       REVALIDATE_SECRET: revalidate-secret
     volumes:
-      - ./frontend/.next/standalone/frontend:/app
+      - ./frontend/.next/standalone:/app
       - ./frontend/.next/static:/app/.next/static
       - ./frontend/public:/app/public
     depends_on:

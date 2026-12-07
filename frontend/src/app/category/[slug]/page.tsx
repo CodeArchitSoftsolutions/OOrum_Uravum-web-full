@@ -28,19 +28,39 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   try { categories = await getCategories(); } catch { /* empty */ }
   const category = categories.find((c) => c.slug === slug);
 
-  // Find parent category for breadcrumb
-  const parentCategory = category?.parent?.id
-    ? categories.find((c) => c.id === category.parent!.id)
-    : null;
+  // The API returns a flat list where each entry has parentId — rebuild the
+  // full descendant tree so grandchildren (e.g. Places & People > Places >
+  // Puloly) are visible on ancestor pages too, not just direct children.
+  const isDescendantOf = (c: import("@/services/api").Category, rootId: string): boolean => {
+    let cur: import("@/services/api").Category | undefined = c;
+    for (let guard = 0; cur && guard < 50; guard++) {
+      if (cur.parentId === rootId) return true;
+      if (!cur.parentId) return false;
+      cur = categories.find((x) => x.id === cur!.parentId);
+    }
+    return false;
+  };
 
-  // Find subcategories of this category
-  const subcategories = category?.children || [];
+  // Direct children grouped with their own descendants for nested display
+  const directChildren = category ? categories.filter((c) => c.parentId === category.id) : [];
+  const descendantsOf = (id: string) => categories.filter((c) => isDescendantOf(c, id));
+  const subcategories = directChildren;
+  const allSubSlugs = category ? descendantsOf(category.id).map((c) => c.slug) : [];
 
+  // Full ancestor chain for breadcrumbs (walks parentId up through grandparents)
+  const ancestors: import("@/services/api").Category[] = [];
+  {
+    let cur = category;
+    for (let guard = 0; cur?.parentId && guard < 50; guard++) {
+      cur = categories.find((x) => x.id === cur!.parentId);
+      if (cur) ancestors.unshift(cur);
+    }
+  }
   // Check if this is the obituary/tribute category
   const isObituaryCategory = slug === 'thuyarpakirvoom' || category?.description?.toLowerCase().includes('obituar');
 
-  // Build category filter list: current category + all subcategories
-  const categoryFilter = [slug, ...subcategories.map((c) => c.slug)];
+  // Build category filter list: current category + ALL descendant subcategories
+  const categoryFilter = [slug, ...allSubSlugs];
 
   // Fetch articles from current category only (not subcategories)
   let result;
@@ -54,12 +74,12 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   }
   catch { result = { data: [], total: 0, page: 1, pageSize: 9, totalPages: 0 }; }
 
-  // Fetch articles from subcategories
+  // Fetch articles from all descendant subcategories (children + grandchildren)
   let subcategoryArticles: typeof result | undefined;
-  if (subcategories.length > 0) {
+  if (allSubSlugs.length > 0) {
     try {
       subcategoryArticles = await getArticles({
-        category: subcategories.map((c) => c.slug).join(','),
+        category: allSubSlugs.join(','),
         page: 1,
         pageSize: 6,
         status: "PUBLISHED"
@@ -85,11 +105,10 @@ export default async function CategoryPage({ params, searchParams }: { params: P
     { label: 'முகப்பு', href: '/' },
   ];
 
-  if (parentCategory) {
-    breadcrumbItems.push({
-      label: parentCategory.name,
-      href: `/category/${parentCategory.slug}`,
-    });
+  if (ancestors.length > 0) {
+    for (const a of ancestors) {
+      breadcrumbItems.push({ label: a.name, href: `/category/${a.slug}` });
+    }
   }
 
   breadcrumbItems.push({
@@ -102,23 +121,38 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <h1 className="mb-6 text-2xl font-bold border-b-2 border-primary-dark pb-2">{category?.name || slug}</h1>
       {category?.description && <p className="mb-6 text-foreground/60 text-sm">{category.description}</p>}
 
-      {/* Subcategories navigation */}
+      {/* Subcategories navigation — direct children plus their descendants
+          nested underneath so deep trees (Places > Puloly) stay reachable */}
       {subcategories.length > 0 && (
         <div className="mb-8">
           <h2 className="text-lg font-semibold mb-4 text-foreground/80">Subcategories</h2>
           <div className="flex flex-wrap gap-3">
-            {subcategories.map((sub) => (
-              <Link
-                key={sub.id}
-                href={`/category/${sub.slug}`}
-                className="px-4 py-2 bg-card-bg border border-gray-200 rounded-lg hover:border-accent-red hover:text-accent-red transition-colors text-sm font-medium"
-              >
-                {sub.name}
-                {sub._count?.articles !== undefined && sub._count.articles !== null && (
-                  <span className="ml-2 text-xs text-foreground/50">({sub._count.articles})</span>
-                )}
-              </Link>
-            ))}
+            {subcategories.map((sub) => {
+              const grandkids = descendantsOf(sub.id);
+              return (
+                <span key={sub.id} className="inline-flex flex-wrap items-center gap-1.5">
+                  <Link
+                    href={`/category/${sub.slug}`}
+                    className="px-4 py-2 bg-card-bg border border-gray-200 rounded-lg hover:border-accent-red hover:text-accent-red transition-colors text-sm font-medium"
+                  >
+                    {sub.name}
+                    {sub._count?.articles !== undefined && sub._count.articles !== null && (
+                      <span className="ml-2 text-xs text-foreground/50">({sub._count.articles})</span>
+                    )}
+                  </Link>
+                  {grandkids.map((g) => (
+                    <Link
+                      key={g.id}
+                      href={`/category/${g.slug}`}
+                      className="px-3 py-1.5 text-xs font-medium text-foreground/60 border border-dashed border-gray-300 rounded-md hover:border-accent-red hover:text-accent-red transition-colors"
+                      title={`${sub.name} › ${g.name}`}
+                    >
+                      {g.name}
+                    </Link>
+                  ))}
+                </span>
+              );
+            })}
           </div>
         </div>
       )}

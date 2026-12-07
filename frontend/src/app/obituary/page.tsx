@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 function fmtDate(d: string | null): string {
   if (!d) return "";
-  return new Date(d).toLocaleDateString("ta-IN", { year: "numeric", month: "long", day: "numeric" });
+  return new Date(d).toLocaleDateString("ta-IN", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
 function excerptOf(content: string): string {
@@ -48,7 +48,9 @@ function ObituaryCard({ obit }: { obit: Obituary }) {
         {obit.content && (
           <p className="mt-1.5 text-[11px] text-foreground/50 line-clamp-2">{excerptOf(obit.content)}</p>
         )}
-        <span className="text-[10px] text-foreground/40 block mt-auto pt-2">{fmtDate(obit.publishedAt)}</span>
+        <span className="text-[10px] text-foreground/40 block mt-auto pt-2">
+          {obit.dateOfDeath ? `Passed away ${fmtDate(obit.dateOfDeath)}` : fmtDate(obit.publishedAt)}
+        </span>
       </div>
     </Link>
   );
