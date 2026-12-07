@@ -17,9 +17,11 @@ const router = Router();
 
 // â”€â”€â”€ Zod Schemas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+// Public submitters can reach these fields — cap length so a single request
+// cannot stuff megabytes into every column (body limit alone is too generous).
 const optionalTextField = z.preprocess(
   (value) => value === '' ? null : value,
-  z.string().nullable(),
+  z.string().max(10000).nullable(),
 ).optional();
 
 const optionalDateField = z.preprocess(
@@ -84,41 +86,44 @@ const createObituarySchema = z.object({
   ...obituaryDetailFields,
 }).superRefine(validateObituaryDates);
 
+// Public-facing text fields — same 10k cap as optionalTextField.
+const publicTextField = z.string().max(10000).optional();
+
 const publicSubmitSchema = z.object({
   // Required fields
-  firstName: z.string().min(1, 'First name is required'),
+  firstName: z.string().min(1, 'First name is required').max(500),
   dateOfDeath: z.string().refine(val => !isNaN(Date.parse(val)), 'Valid date of death is required'),
 
   // Optional fields
   photo: z.any().optional(),
-  middleName: z.string().optional(),
-  surname: z.string().optional(),
-  otherNames: z.string().optional(),
-  dateOfBirth: z.string().optional(),
-  placeOfBirth: z.string().optional(),
-  lastResidentialAddress: z.string().optional(),
-  fatherName: z.string().optional(),
-  motherName: z.string().optional(),
-  maritalStatus: z.string().optional(),
-  spouseName: z.string().optional(),
-  brothersNames: z.string().optional(),
-  sistersNames: z.string().optional(),
-  fatherInLawName: z.string().optional(),
-  motherInLawName: z.string().optional(),
-  sonsNames: z.string().optional(),
-  daughtersNames: z.string().optional(),
-  sonsInLawNames: z.string().optional(),
-  daughtersInLawNames: z.string().optional(),
-  grandchildrenNames: z.string().optional(),
-  occupations: z.string().optional(),
-  hobbiesInterests: z.string().optional(),
-  communityActivities: z.string().optional(),
-  otherDetails: z.string().optional(),
-  lifeStory: z.string().optional(),
+  middleName: publicTextField,
+  surname: publicTextField,
+  otherNames: publicTextField,
+  dateOfBirth: z.string().max(50).optional(),
+  placeOfBirth: publicTextField,
+  lastResidentialAddress: publicTextField,
+  fatherName: publicTextField,
+  motherName: publicTextField,
+  maritalStatus: publicTextField,
+  spouseName: publicTextField,
+  brothersNames: publicTextField,
+  sistersNames: publicTextField,
+  fatherInLawName: publicTextField,
+  motherInLawName: publicTextField,
+  sonsNames: publicTextField,
+  daughtersNames: publicTextField,
+  sonsInLawNames: publicTextField,
+  daughtersInLawNames: publicTextField,
+  grandchildrenNames: publicTextField,
+  occupations: publicTextField,
+  hobbiesInterests: publicTextField,
+  communityActivities: publicTextField,
+  otherDetails: publicTextField,
+  lifeStory: publicTextField,
 
   // Legacy support (will be migrated to firstName + surname)
-  name: z.string().optional(),
-  content: z.string().optional(),
+  name: z.string().max(1000).optional(),
+  content: z.string().max(50000).optional(),
 }).refine((data) => {
   // Validate date order: dateOfDeath >= dateOfBirth
   if (data.dateOfBirth && data.dateOfDeath) {
@@ -145,8 +150,8 @@ const publicSubmitSchema = z.object({
 // used for "Save as Draft" so users can store partial obituary data.
 const draftObituarySchema = z.object({
   photo: z.any().optional(),
-  name: z.string().optional(),
-  content: z.string().optional(),
+  name: z.string().max(1000).optional(),
+  content: z.string().max(50000).optional(),
   ...obituaryDetailFields,
 }).superRefine(validateObituaryDates);
 

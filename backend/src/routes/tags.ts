@@ -19,11 +19,11 @@ const router = Router();
 // ─── Zod Schemas ─────────────────────────────────────────────────────────────
 
 const createTagSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  name: z.string().min(1, 'Name is required').max(200),
 });
 
 const updateTagSchema = z.object({
-  name: z.string().min(1, 'Name is required').optional(),
+  name: z.string().min(1, 'Name is required').max(200).optional(),
 });
 
 // ─── GET / — List all tags ───────────────────────────────────────────────────

@@ -12,16 +12,16 @@ const router = Router();
 // ─── Zod Schemas ─────────────────────────────────────────────────────────────
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().email().max(255).transform((v) => v.toLowerCase().trim()),
+  password: z.string().min(1).max(128),
 });
 
 const refreshSchema = z.object({
-  refreshToken: z.string().min(1),
+  refreshToken: z.string().min(1).max(4096),
 });
 
 const resetPasswordSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(255).transform((v) => v.toLowerCase().trim()),
 });
 
 // ─── Constants ───────────────────────────────────────────────────────────────

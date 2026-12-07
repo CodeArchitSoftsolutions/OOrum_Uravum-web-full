@@ -10,11 +10,15 @@ import { audit } from '../lib/audit';
 
 const router = Router();
 
+// videoUrl ends up as an iframe src on the public site — restrict to http(s)
+// so schemes like javascript:/data: can never be stored and executed.
+const httpUrl = z.string().url().refine((u) => /^https?:\/\//i.test(u), 'Only http(s) URLs allowed');
+
 const createSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
-  videoUrl: z.string().url().min(1),
-  thumbnailUrl: z.string().optional(),
+  title: z.string().min(1).max(300),
+  description: z.string().max(5000).optional(),
+  videoUrl: httpUrl,
+  thumbnailUrl: httpUrl.optional().or(z.literal('')),
   platform: z.enum(['youtube', 'vimeo', 'dailymotion', 'other']).optional(),
   active: z.boolean().optional(),
   order: z.number().optional(),
@@ -39,7 +43,7 @@ function parseVideoUrl(url: string): { platform: string; embedUrl: string; thumb
 
 // ─── Video Categories ────────────────────────────────────────────────────────
 
-const catSchema = z.object({ name: z.string().min(1), slug: z.string().min(1) });
+const catSchema = z.object({ name: z.string().min(1).max(200), slug: z.string().min(1).max(200) });
 
 // GET /categories — list video categories
 router.get('/categories', async (_req: Request, res: Response) => {

@@ -56,8 +56,8 @@ const pathSchema = z
   .nullable();
 
 const createCategorySchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  description: z.string().optional(),
+  name: z.string().min(1, 'Name is required').max(200),
+  description: z.string().max(5000).optional(),
   parentId: z.string().optional(),
   iconUrl: iconUrlSchema.optional().nullable(),
   iconKey: iconKeySchema.optional().nullable(),
@@ -66,8 +66,8 @@ const createCategorySchema = z.object({
 });
 
 const updateCategorySchema = z.object({
-  name: z.string().min(1, 'Name is required').optional(),
-  description: z.string().optional().nullable(),
+  name: z.string().min(1, 'Name is required').max(200).optional(),
+  description: z.string().max(5000).optional().nullable(),
   parentId: z.string().optional().nullable(),
   iconUrl: iconUrlSchema.optional().nullable(),
   iconKey: iconKeySchema.optional().nullable(),
