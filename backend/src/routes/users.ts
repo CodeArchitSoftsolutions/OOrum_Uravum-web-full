@@ -34,6 +34,23 @@ const updateUserSchema = z.object({
 
 const BCRYPT_COST = 10;
 
+// Roles a non-ADMIN actor may assign. 'ADMIN' and custom roles are
+// privilege constructs defined in the permission matrix — assigning them
+// is an admin-only decision, otherwise users.edit/users.create holders
+// could mint themselves full access.
+const DELEGATABLE_ROLES = new Set(['EDITOR', 'AUTHOR']);
+
+function canAssignRole(actorRole: string, targetRole: string): boolean {
+  return actorRole === 'ADMIN' || DELEGATABLE_ROLES.has(targetRole);
+}
+
+function forbiddenRole(req: AuthenticatedRequest, res: Response): boolean {
+  res.status(403).json({
+    error: { code: 'FORBIDDEN', message: 'Only administrators can assign this role' },
+  });
+  return true;
+}
+
 // ─── POST / — Create user (Admin only) ──────────────────────────────────────
 
 router.post(
@@ -61,6 +78,12 @@ async (req: AuthenticatedRequest, res: Response) => {
         return;
       }
 
+      const effectiveRole = role ?? 'AUTHOR';
+      if (!canAssignRole(req.user!.role, effectiveRole)) {
+        forbiddenRole(req, res);
+        return;
+      }
+
       // Check for duplicate email
       const existing = await prisma.user.findUnique({ where: { email } });
       if (existing) {
@@ -79,7 +102,7 @@ async (req: AuthenticatedRequest, res: Response) => {
           passwordHash,
           name,
           slug,
-          role: role ?? 'AUTHOR',
+          role: effectiveRole,
           bio: bio ?? null,
           profileImage: profileImage ?? null,
           socialLinks: socialLinks === undefined ? undefined : socialLinks,
@@ -167,10 +190,22 @@ async (req: AuthenticatedRequest, res: Response) => {
         return;
       }
 
+      // Non-admin actors cannot modify admin accounts at all — otherwise
+      // users.edit could reset an admin's password and take over the account.
+      if (existing.role === 'ADMIN' && req.user!.role !== 'ADMIN') {
+        forbiddenRole(req, res);
+        return;
+      }
+
       const { email, password, name, role, bio, profileImage, socialLinks } = parsed.data;
 
       if (role && !(await isValidRole(role))) {
         res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Unknown role' } });
+        return;
+      }
+
+      if (role && !canAssignRole(req.user!.role, role)) {
+        forbiddenRole(req, res);
         return;
       }
 
@@ -252,6 +287,11 @@ async (req: AuthenticatedRequest, res: Response) => {
         res.status(404).json({
           error: { code: 'NOT_FOUND', message: 'User not found' },
         });
+        return;
+      }
+
+      if (existing.role === 'ADMIN' && req.user!.role !== 'ADMIN') {
+        forbiddenRole(req, res);
         return;
       }
 

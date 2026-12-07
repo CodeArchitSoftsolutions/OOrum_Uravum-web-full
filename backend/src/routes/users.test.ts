@@ -10,6 +10,7 @@ const mockUserCount = vi.fn();
 const mockUserCreate = vi.fn();
 const mockUserUpdate = vi.fn();
 const mockUserDelete = vi.fn();
+const mockSiteSettingFindMany = vi.fn();
 
 vi.mock('../lib/prisma', () => ({
   prisma: {
@@ -20,6 +21,12 @@ vi.mock('../lib/prisma', () => ({
       create: (...args: any[]) => mockUserCreate(...args),
       update: (...args: any[]) => mockUserUpdate(...args),
       delete: (...args: any[]) => mockUserDelete(...args),
+    },
+    siteSetting: {
+      findMany: (...args: any[]) => mockSiteSettingFindMany(...args),
+    },
+    auditLog: {
+      create: vi.fn().mockResolvedValue({}),
     },
   },
 }));
@@ -59,6 +66,7 @@ vi.mock('../lib/auth', () => ({
 // ─── Test App Setup ──────────────────────────────────────────────────────────
 
 import usersRouter from './users';
+import { invalidatePermissions } from '../lib/permissions';
 
 function createApp() {
   const app = express();
@@ -296,5 +304,126 @@ describe('DELETE /api/users/:id', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
+  });
+});
+
+// ─── Privilege-escalation guards ─────────────────────────────────────────────
+// A delegated role with users.* permissions must not be able to mint ADMIN
+// users, assign ADMIN/custom roles, or modify/delete admin accounts.
+
+const EDITOR_WITH_USERS = JSON.stringify({
+  userId: 'user-2', email: 'editor@test.com', role: 'EDITOR',
+});
+
+// Stored matrix granting EDITOR full access to the users page only.
+const MATRIX_EDITOR_USERS = JSON.stringify({
+  EDITOR: {
+    users: { access: true, actions: ['view', 'create', 'edit', 'delete', 'publish'] },
+  },
+});
+
+const adminTarget = { ...sampleUser, id: 'usr-admin', role: 'ADMIN', email: 'boss@test.com' };
+
+describe('privilege escalation guards', () => {
+  beforeEach(() => {
+    invalidatePermissions();
+    mockSiteSettingFindMany.mockResolvedValue([
+      { key: 'rolePermissions', value: MATRIX_EDITOR_USERS },
+    ]);
+  });
+
+  it('EDITOR with users.create cannot create an ADMIN user', async () => {
+    const app = createApp();
+    const res = await request(app)
+      .post('/api/users')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', EDITOR_WITH_USERS)
+      .send({ email: 'new@test.com', password: 'password123', name: 'New', role: 'ADMIN' });
+
+    expect(res.status).toBe(403);
+    expect(mockUserCreate).not.toHaveBeenCalled();
+  });
+
+  it('EDITOR with users.create can still create an AUTHOR user', async () => {
+    mockUserFindUnique.mockResolvedValue(null);
+    mockUserCreate.mockResolvedValue(sampleUser);
+
+    const app = createApp();
+    const res = await request(app)
+      .post('/api/users')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', EDITOR_WITH_USERS)
+      .send({ email: 'new@test.com', password: 'password123', name: 'New', role: 'AUTHOR' });
+
+    expect(res.status).toBe(201);
+  });
+
+  it('EDITOR with users.edit cannot modify an ADMIN account', async () => {
+    mockUserFindUnique.mockResolvedValue(adminTarget);
+
+    const app = createApp();
+    const res = await request(app)
+      .put('/api/users/usr-admin')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', EDITOR_WITH_USERS)
+      .send({ password: 'hacked-password-1' });
+
+    expect(res.status).toBe(403);
+    expect(mockUserUpdate).not.toHaveBeenCalled();
+  });
+
+  it('EDITOR with users.edit cannot assign ADMIN role to a non-admin', async () => {
+    mockUserFindUnique.mockResolvedValue(sampleUser);
+
+    const app = createApp();
+    const res = await request(app)
+      .put('/api/users/usr-1')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', EDITOR_WITH_USERS)
+      .send({ role: 'ADMIN' });
+
+    expect(res.status).toBe(403);
+    expect(mockUserUpdate).not.toHaveBeenCalled();
+  });
+
+  it('EDITOR with users.edit can update a non-admin user profile', async () => {
+    mockUserFindUnique.mockResolvedValue(sampleUser);
+    mockUserUpdate.mockResolvedValue({ ...sampleUser, bio: 'hello' });
+
+    const app = createApp();
+    const res = await request(app)
+      .put('/api/users/usr-1')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', EDITOR_WITH_USERS)
+      .send({ bio: 'hello' });
+
+    expect(res.status).toBe(200);
+  });
+
+  it('EDITOR with users.delete cannot delete an ADMIN account', async () => {
+    mockUserFindUnique.mockResolvedValue({ ...adminTarget, _count: { articles: 0 } });
+
+    const app = createApp();
+    const res = await request(app)
+      .delete('/api/users/usr-admin')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', EDITOR_WITH_USERS);
+
+    expect(res.status).toBe(403);
+    expect(mockUserDelete).not.toHaveBeenCalled();
+  });
+
+  it('ADMIN can still assign the ADMIN role', async () => {
+    mockUserFindUnique.mockResolvedValue(null);
+    mockUserCreate.mockResolvedValue({ ...sampleUser, role: 'ADMIN' });
+
+    const app = createApp();
+    const res = await request(app)
+      .post('/api/users')
+      .set('Authorization', 'Bearer test-token')
+      .set('x-test-user', adminUser)
+      .send({ email: 'boss2@test.com', password: 'password123', name: 'Boss', role: 'ADMIN' });
+
+    expect(res.status).toBe(201);
   });
 });

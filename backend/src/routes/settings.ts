@@ -106,6 +106,17 @@ function readPagesForKey(key: string): PageId[] {
   return ['settings'];
 }
 
+// Credential-looking keys are ADMIN-only for read AND write, regardless of
+// page permissions — a settings.edit grant must not expose jwtSecret etc.
+const SENSITIVE_KEY_PATTERN = /secret|password|passwd|token|credential|private|api[-_]?key/i;
+const isSensitiveKey = (key: string): boolean => SENSITIVE_KEY_PATTERN.test(key);
+
+const MAX_SETTING_KEYS_PER_WRITE = 50;
+
+function stripSensitive(rows: Array<{ key: string; value: string }>, role: string) {
+  return role === 'ADMIN' ? rows : rows.filter((r) => !isSensitiveKey(r.key));
+}
+
 router.get('/', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const keysParam = req.query.keys;
@@ -116,6 +127,10 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =>
     if (requested) {
       const role = req.user!.role;
       for (const key of requested) {
+        if (isSensitiveKey(key) && role !== 'ADMIN') {
+          res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Insufficient permissions' } });
+          return;
+        }
         const pages = readPagesForKey(key);
         let allowed = false;
         for (const page of pages) {
@@ -129,7 +144,7 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =>
       const rows = await prisma.siteSetting.findMany({
         where: { key: { in: requested } },
       });
-      res.json(rows.map((row) => ({ key: row.key, value: row.value })));
+      res.json(stripSensitive(rows.map((row) => ({ key: row.key, value: row.value })), role));
       return;
     }
 
@@ -145,8 +160,7 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res: Response) =>
     }
 
     const rows = await prisma.siteSetting.findMany();
-    const result = rows.map((row) => ({ key: row.key, value: row.value }));
-    res.json(result);
+    res.json(stripSensitive(rows.map((row) => ({ key: row.key, value: row.value })), role));
   } catch (err) {
     console.error('[settings] GET / error:', err);
     res.status(500).json({
@@ -179,9 +193,16 @@ function settingsWriteGuard(req: AuthenticatedRequest, res: Response, next: () =
   const hasGenericField = ['siteTitle', 'siteDescription', 'siteTagline', 'socialLinks', 'analyticsId']
     .some((f) => (req.body as Record<string, unknown>)?.[f] !== undefined);
 
+  if (keys.size > MAX_SETTING_KEYS_PER_WRITE) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Too many setting keys in one request' } });
+    return;
+  }
+
   const checks = new Map<'roles' | 'homeLayout' | 'settings', 'edit'>();
   let touchedGeneric = hasGenericField;
+  let touchedSensitive = false;
   for (const key of keys) {
+    if (isSensitiveKey(key)) touchedSensitive = true;
     const page = writePageForKey(key);
     if (page === 'settings') touchedGeneric = true;
     else checks.set(page, 'edit');
@@ -190,6 +211,10 @@ function settingsWriteGuard(req: AuthenticatedRequest, res: Response, next: () =
 
   void (async () => {
     try {
+      if (touchedSensitive && req.user!.role !== 'ADMIN') {
+        res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Only administrators can modify sensitive settings' } });
+        return;
+      }
       for (const [page, action] of checks) {
         if (!(await hasAction(req.user!.role, page, action))) {
           res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Insufficient permissions' } });
@@ -268,11 +293,10 @@ router.put(
         metadata: { keys: [...entries.keys()] },
       });
 
-      // Return updated settings
+      // Return updated settings — sensitive keys are stripped for non-admins
+      // so a scoped writer cannot use the response as a secret dump.
       const rows = await prisma.siteSetting.findMany();
-      const result = rows.map((row) => ({ key: row.key, value: row.value }));
-
-      res.json(result);
+      res.json(stripSensitive(rows.map((row) => ({ key: row.key, value: row.value })), req.user!.role));
     } catch (err) {
       console.error('[settings] PUT / error:', err);
       res.status(500).json({

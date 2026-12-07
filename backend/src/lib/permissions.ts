@@ -1,6 +1,7 @@
 import type { Response, NextFunction } from 'express';
 import { prisma } from './prisma';
 import type { AuthenticatedRequest } from './auth';
+import { audit } from './audit';
 
 // ─── Model ───────────────────────────────────────────────────────────────────
 // Mirrors publisher-dashboard/src/lib/permissions.ts — keep the two in sync.
@@ -194,6 +195,9 @@ export function requirePermission(pageId: PageId, action?: Action) {
         ? await hasAction(req.user.role, pageId, action)
         : await hasAccess(req.user.role, pageId);
       if (!ok) {
+        audit(req, 'authz.denied', {
+          metadata: { page: pageId, action: action ?? 'access', role: req.user.role },
+        });
         deny(res);
         return;
       }
@@ -219,6 +223,9 @@ export function requireAnyPageAccess(...pageIds: PageId[]) {
           return;
         }
       }
+      audit(req, 'authz.denied', {
+        metadata: { pages: pageIds.join(','), role: req.user.role },
+      });
       deny(res);
     } catch (err) {
       console.error('[permissions] check failed:', err);

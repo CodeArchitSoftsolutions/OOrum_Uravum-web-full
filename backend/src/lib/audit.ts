@@ -58,11 +58,10 @@ function parseDevice(ua: string): DeviceInfo {
 }
 
 function clientIp(req: Request): string | null {
-  // trust proxy is enabled in index.ts — req.ip already reflects the real
-  // client behind Passenger/Apache. Keep the raw XFF first hop as fallback.
-  const xff = req.headers['x-forwarded-for'];
-  const first = Array.isArray(xff) ? xff[0] : xff?.split(',')[0]?.trim();
-  return first || req.ip || req.socket?.remoteAddress || null;
+  // trust proxy is enabled — req.ip is resolved by Express/proxy-addr from
+  // the rightmost untrusted hop, so a client-injected X-Forwarded-For value
+  // cannot spoof the recorded address. Only fall back to socket.
+  return truncate(req.ip || req.socket?.remoteAddress, 45);
 }
 
 function truncate(value: string | undefined | null, max: number): string | null {
@@ -77,7 +76,7 @@ function truncate(value: string | undefined | null, max: number): string | null 
 export function audit(req: Request, action: string, options: AuditOptions = {}): void {
   const authed = (req as AuthenticatedRequest).user;
   const actor = options.actor ?? authed;
-  const ua = truncate(req.headers['user-agent'], 500) ?? '';
+  const ua = truncate(req.headers?.['user-agent'], 500) ?? '';
 
   try {
     void prisma.auditLog.create({
