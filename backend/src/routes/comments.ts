@@ -2,7 +2,8 @@ import { Router, Response, Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import { requireFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
 import { createAdminNotification } from '../lib/notify';
 
@@ -102,7 +103,7 @@ router.post('/', commentLimiter, requireFrontendUser, async (req: FrontendAuthen
 router.get(
   '/admin/all',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('comments', 'view'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -174,7 +175,7 @@ router.get('/:articleId', async (req: Request, res: Response) => {
 router.put(
   '/:id/approve',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('comments', 'edit'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;
@@ -207,7 +208,7 @@ router.put(
 router.put(
   '/:id/reject',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('comments', 'edit'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;

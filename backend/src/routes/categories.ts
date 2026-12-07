@@ -2,7 +2,8 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import multer from 'multer';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import {
   getCached,
   setCached,
@@ -212,7 +213,7 @@ router.get('/meta/icons', (_req: Request, res: Response) => {
 router.post(
   '/icon',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('categories', 'create'),
   (req: AuthenticatedRequest, res: Response, next) => {
     iconUpload.single('file')(req, res, (err) => {
       if (err) {
@@ -257,7 +258,7 @@ router.post(
 router.post(
   '/',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('categories', 'create'),
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = createCategorySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -337,7 +338,7 @@ router.post(
 router.put(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('categories', 'edit'),
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = updateCategorySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -455,7 +456,7 @@ const { name, description, parentId, iconUrl, iconKey, slug: customSlug, path: c
 router.delete(
   '/:id',
   requireAuth,
-  requireRole('ADMIN'),
+  requirePermission('categories', 'delete'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;

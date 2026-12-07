@@ -1,7 +1,8 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import {
   getCached,
   setCached,
@@ -60,7 +61,7 @@ router.get('/', async (_req: AuthenticatedRequest, res: Response) => {
 router.post(
   '/',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('tags', 'create'),
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = createTagSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -105,7 +106,7 @@ router.post(
 router.put(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('tags', 'edit'),
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = updateTagSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -168,7 +169,7 @@ router.put(
 router.delete(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('tags', 'delete'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;

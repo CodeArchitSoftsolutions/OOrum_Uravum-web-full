@@ -1,7 +1,8 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, resolveCmsUser, AuthenticatedRequest, AuthPayload } from '../lib/auth';
+import { requireAuth, resolveCmsUser, AuthenticatedRequest, AuthPayload } from '../lib/auth';
+import { requirePermission, hasAction } from '../lib/permissions';
 import {
   getCached,
   setCached,
@@ -258,7 +259,7 @@ router.get('/:slug', async (req: AuthenticatedRequest, res: Response) => {
 router.post(
   '/',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR', 'AUTHOR'),
+  requirePermission('articles', 'create'),
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = createArticleSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -327,10 +328,31 @@ router.post(
 // ─── PUT /:id — Update article ───────────────────────────────────────────────
 // Author can update own articles; Editor+ can update any article.
 
+// Setting status=PUBLISHED requires the 'publish' action in addition to 'edit'.
+const requirePublishWhenPublishing = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: () => void,
+): Promise<void> => {
+  if ((req.body as { status?: string })?.status === 'PUBLISHED') {
+    try {
+      if (!(await hasAction(req.user!.role, 'articles', 'publish'))) {
+        res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Insufficient permissions' } });
+        return;
+      }
+    } catch {
+      res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Permission check failed' } });
+      return;
+    }
+  }
+  next();
+};
+
 router.put(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR', 'AUTHOR'),
+  requirePermission('articles', 'edit'),
+  requirePublishWhenPublishing,
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = updateArticleSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -455,7 +477,7 @@ router.put(
 router.delete(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('articles', 'delete'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;

@@ -5,7 +5,8 @@ import path from 'path';
 import fs from 'fs/promises';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import { uploadRateLimiter } from '../middleware/rateLimiter';
 import { encryptImage, safeDecryptImage } from '../lib/imageEncryption';
 
@@ -61,6 +62,7 @@ function getExtension(mimeType: string): string {
 router.get(
   '/',
   requireAuth,
+  requirePermission('media', 'view'),
   async (_req: AuthenticatedRequest, res: Response) => {
     try {
       const media = await prisma.media.findMany({
@@ -92,7 +94,7 @@ router.get(
 router.post(
   '/upload',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR', 'AUTHOR'),
+  requirePermission('media', 'create'),
   uploadRateLimiter,
   (req: AuthenticatedRequest, res: Response, next) => {
     upload.single('file')(req, res, (err) => {
@@ -231,7 +233,7 @@ router.get('/:id/image', async (req: Request, res: Response) => {
 router.delete(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
+  requirePermission('media', 'delete'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;

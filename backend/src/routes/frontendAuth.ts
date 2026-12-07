@@ -7,7 +7,8 @@ import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { sanitizeText } from '../lib/sanitize';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import { emailVerificationLimits, frontendBaseUrl, isEmailDeliveryConfigured, sendPasswordResetEmail, sendSignupVerificationEmail, sendTempPasswordEmail } from '../lib/emailVerification';
 import { verifyGoogleIdentity } from '../lib/googleIdentity';
 import { resolveFrontendUser, getFrontendJwtSecret } from '../lib/frontendUserAuth';
@@ -1081,7 +1082,7 @@ const frontendUserAdminSelect = {
   },
 } as const;
 
-router.get('/admin/list', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.get('/admin/list', requireAuth, requirePermission('users', 'view'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const pageSize = Math.min(50, Math.max(1, parseInt(req.query.pageSize as string) || 20));
@@ -1116,7 +1117,7 @@ router.get('/admin/list', requireAuth, requireRole('ADMIN'), async (req: Authent
 
 // ─── Admin: PUT /admin/:id/toggle — Enable/disable frontend user ─────────────
 
-router.put('/admin/:id/toggle', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/admin/:id/toggle', requireAuth, requirePermission('users', 'edit'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = await prisma.frontendUser.findUnique({ where: { id: req.params.id as string } });
     if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
@@ -1139,7 +1140,7 @@ router.put('/admin/:id/toggle', requireAuth, requireRole('ADMIN'), async (req: A
 // emailed to the user with their account email and the login URL, never shown
 // to the admin. The user must set a new password on next login.
 
-router.put('/admin/:id/unlock', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/admin/:id/unlock', requireAuth, requirePermission('users', 'edit'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = await prisma.frontendUser.findUnique({
       where: { id: req.params.id as string },
@@ -1168,7 +1169,7 @@ router.put('/admin/:id/unlock', requireAuth, requireRole('ADMIN'), async (req: A
 
 // ─── Admin: POST /admin/:id/password-reset — Trigger/resend reset email ──────
 
-router.post('/admin/:id/password-reset', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/admin/:id/password-reset', requireAuth, requirePermission('users', 'edit'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = await prisma.frontendUser.findUnique({
       where: { id: req.params.id as string },
@@ -1225,7 +1226,7 @@ router.post('/admin/:id/password-reset', requireAuth, requireRole('ADMIN'), asyn
 // shown to the admin or stored in plaintext), and the account is flagged
 // mustChangePassword so the user must set a new password on next login.
 
-router.post('/admin/:id/temp-password', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/admin/:id/temp-password', requireAuth, requirePermission('users', 'edit'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = await prisma.frontendUser.findUnique({
       where: { id: req.params.id as string },
@@ -1255,7 +1256,7 @@ router.post('/admin/:id/temp-password', requireAuth, requireRole('ADMIN'), async
 
 // ─── Admin: DELETE /admin/:id — Delete frontend user ─────────────────────────
 
-router.delete('/admin/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/admin/:id', requireAuth, requirePermission('users', 'delete'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = await prisma.frontendUser.findUnique({ where: { id: req.params.id as string } });
     if (!user) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } }); return; }
@@ -1460,7 +1461,7 @@ router.delete('/family-details/:id', async (req: Request, res: Response) => {
 // ─── Admin: family details audit trail ───────────────────────────────────────
 
 // GET /admin/family-audit/users — distinct users who appear in the audit trail (CMS admin)
-router.get('/admin/family-audit/users', requireAuth, requireRole('ADMIN'), async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/admin/family-audit/users', requireAuth, requirePermission('familyAudit', 'view'), async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const rows = await prisma.frontendObituaryFamilyAudit.findMany({
       distinct: ['userId'],
@@ -1480,7 +1481,7 @@ router.get('/admin/family-audit/users', requireAuth, requireRole('ADMIN'), async
 
 // GET /admin/family-audit — paginated audit entries with user info (CMS admin)
 // Query params: page, pageSize, userId, action (CREATED|UPDATED|DELETED), q (keyword)
-router.get('/admin/family-audit', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.get('/admin/family-audit', requireAuth, requirePermission('familyAudit', 'view'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const pageSize = Math.min(50, Math.max(1, parseInt(req.query.pageSize as string) || 20));
@@ -1539,7 +1540,7 @@ router.get('/admin/family-audit', requireAuth, requireRole('ADMIN'), async (req:
 });
 
 // GET /admin/family-details — list saved family entries across users (CMS admin)
-router.get('/admin/family-details', requireAuth, requireRole('ADMIN'), async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/admin/family-details', requireAuth, requirePermission('familyAudit', 'view'), async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const rows = await prisma.frontendObituaryFamily.findMany({
       orderBy: { updatedAt: 'desc' },

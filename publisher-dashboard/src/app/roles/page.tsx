@@ -31,7 +31,7 @@ export default function RolesPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const settings = await adminFetch<Array<{ key: string; value: string }>>('/settings', { token });
+      const settings = await adminFetch<Array<{ key: string; value: string }>>('/settings?keys=rolePermissions,customRoles', { token });
       const permEntry = Array.isArray(settings) ? settings.find((s) => s.key === 'rolePermissions') : null;
       if (permEntry?.value) setPermissions({ ...DEFAULT_PERMISSIONS, ...parsePermissions(permEntry.value) });
       const rolesEntry = Array.isArray(settings) ? settings.find((s) => s.key === 'customRoles') : null;
@@ -111,8 +111,26 @@ export default function RolesPage() {
     if (!token) return;
     setError(''); setMessage(''); setSaving(true);
     try {
+      // Save EVERY role present in state — including custom/unknown roles that
+      // were loaded from storage but aren't in allRoles — so saving the matrix
+      // never silently wipes a role's permissions. Normalize each role to the
+      // full page map, filling untouched pages with their effective default.
       const permToSave: RolePermissions = {};
-      for (const role of allRoles) permToSave[role] = permissions[role] || {};
+      for (const [role, pageMap] of Object.entries(permissions)) {
+        if (role === 'ADMIN') continue;
+        const norm: Record<string, { access: boolean; actions: Action[] }> = {};
+        for (const p of ALL_PAGES) {
+          norm[p.id] = pageMap?.[p.id] ?? DEFAULT_PERMISSIONS[role]?.[p.id] ?? { access: false, actions: [] };
+        }
+        permToSave[role] = norm;
+      }
+      for (const role of allRoles) {
+        if (!permToSave[role]) {
+          const norm: Record<string, { access: boolean; actions: Action[] }> = {};
+          for (const p of ALL_PAGES) norm[p.id] = DEFAULT_PERMISSIONS[role]?.[p.id] ?? { access: false, actions: [] };
+          permToSave[role] = norm;
+        }
+      }
       await Promise.all([
         adminFetch('/settings', { token, method: 'PUT', body: JSON.stringify({ key: 'rolePermissions', value: JSON.stringify(permToSave) }) }),
         adminFetch('/settings', { token, method: 'PUT', body: JSON.stringify({ key: 'customRoles', value: JSON.stringify(customRoles) }) }),

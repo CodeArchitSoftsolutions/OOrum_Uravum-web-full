@@ -1,11 +1,12 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 
 const router = Router();
 
 // GET /stats — All dashboard statistics
-router.get('/stats', requireAuth, requireRole('ADMIN', 'EDITOR'), async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/stats', requireAuth, requirePermission('dashboard', 'view'), async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());

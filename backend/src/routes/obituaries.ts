@@ -3,7 +3,8 @@ import { z } from 'zod';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, verifyToken, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, verifyToken, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import { requireFrontendUser, resolveFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
 import { invalidateByTags } from '../lib/cache';
 import { generateUniqueSlug } from '../lib/slug';
@@ -717,8 +718,8 @@ router.post(
 router.post(
   '/',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR', 'AUTHOR'),
-  (req: AuthenticatedRequest, res: Response, next) => {
+    requirePermission('obituaries', 'create'),
+(req: AuthenticatedRequest, res: Response, next) => {
     upload.single('image')(req, res, (err) => {
       if (err) {
         if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
@@ -791,8 +792,8 @@ router.post(
 router.put(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR', 'AUTHOR'),
-  (req: AuthenticatedRequest, res: Response, next) => {
+    requirePermission('obituaries', 'edit'),
+(req: AuthenticatedRequest, res: Response, next) => {
     upload.single('image')(req, res, (err) => {
       if (err) {
         if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
@@ -906,8 +907,8 @@ router.put(
 router.delete(
   '/:id',
   requireAuth,
-  requireRole('ADMIN', 'EDITOR'),
-  async (req: AuthenticatedRequest, res: Response) => {
+    requirePermission('obituaries', 'delete'),
+async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;
       const existing = await prisma.obituary.findUnique({ where: { id } });

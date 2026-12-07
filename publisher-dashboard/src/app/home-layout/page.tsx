@@ -72,7 +72,7 @@ export default function HomeLayoutPage() {
 
     let data: Array<{ key: string; value: string }>;
     try {
-      data = await adminFetch<Array<{ key: string; value: string }>>('/settings', {
+      data = await adminFetch<Array<{ key: string; value: string }>>('/settings?keys=homeLayout,heroConfig,videoHeroConfig', {
         token,
         method: 'GET',
       });

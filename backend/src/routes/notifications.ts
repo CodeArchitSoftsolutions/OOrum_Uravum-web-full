@@ -1,11 +1,12 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 
 const router = Router();
 
 // GET / — List notifications (latest 50, unread first)
-router.get('/', requireAuth, requireRole('ADMIN', 'EDITOR'), async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/', requireAuth, requirePermission('dashboard', 'view'), async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const notifications = await prisma.adminNotification.findMany({
       orderBy: [{ read: 'asc' }, { createdAt: 'desc' }],
@@ -19,7 +20,7 @@ router.get('/', requireAuth, requireRole('ADMIN', 'EDITOR'), async (_req: Authen
 });
 
 // GET /unread-count — Get count of unread notifications
-router.get('/unread-count', requireAuth, requireRole('ADMIN', 'EDITOR'), async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/unread-count', requireAuth, requirePermission('dashboard', 'view'), async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const count = await prisma.adminNotification.count({ where: { read: false } });
     res.json({ count });
@@ -29,7 +30,7 @@ router.get('/unread-count', requireAuth, requireRole('ADMIN', 'EDITOR'), async (
 });
 
 // PUT /:id/read — Mark notification as read
-router.put('/:id/read', requireAuth, requireRole('ADMIN', 'EDITOR'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/:id/read', requireAuth, requirePermission('dashboard', 'view'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     await prisma.adminNotification.update({ where: { id: req.params.id as string }, data: { read: true } });
     res.json({ message: 'Marked as read' });
@@ -39,7 +40,7 @@ router.put('/:id/read', requireAuth, requireRole('ADMIN', 'EDITOR'), async (req:
 });
 
 // PUT /read-all — Mark all notifications as read
-router.put('/read-all', requireAuth, requireRole('ADMIN', 'EDITOR'), async (_req: AuthenticatedRequest, res: Response) => {
+router.put('/read-all', requireAuth, requirePermission('dashboard', 'view'), async (_req: AuthenticatedRequest, res: Response) => {
   try {
     await prisma.adminNotification.updateMany({ where: { read: false }, data: { read: true } });
     res.json({ message: 'All marked as read' });

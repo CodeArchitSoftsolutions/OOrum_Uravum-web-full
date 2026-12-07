@@ -84,7 +84,7 @@ export default function UsersPage() {
       const data = await adminFetch<Paginated<CmsUser>>(`/users?page=${cmsPage}&pageSize=10`, { token });
       setCmsUsers(data);
       // Also load custom roles
-      const settings = await adminFetch<Array<{ key: string; value: string }>>('/settings', { token });
+      const settings = await adminFetch<Array<{ key: string; value: string }>>('/settings?keys=customRoles', { token });
       const rolesEntry = Array.isArray(settings) ? settings.find((s) => s.key === 'customRoles') : null;
       if (rolesEntry?.value) setCustomRoles(JSON.parse(rolesEntry.value));
     } catch (err) { setCmsError(err instanceof AdminApiError ? err.message : 'Failed to load'); }

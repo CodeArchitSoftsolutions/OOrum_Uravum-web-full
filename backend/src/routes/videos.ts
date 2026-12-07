@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import { invalidateByTags } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
 import { generateUniqueSlug } from '../lib/slug';
@@ -51,7 +52,7 @@ router.get('/categories', async (_req: Request, res: Response) => {
 });
 
 // POST /categories — create video category
-router.post('/categories', requireAuth, requireRole('ADMIN', 'EDITOR'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/categories', requireAuth, requirePermission('videos', 'create'), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = catSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data', details: parsed.error.flatten().fieldErrors } });
@@ -68,7 +69,7 @@ router.post('/categories', requireAuth, requireRole('ADMIN', 'EDITOR'), async (r
 });
 
 // DELETE /categories/:id
-router.delete('/categories/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/categories/:id', requireAuth, requirePermission('videos', 'delete'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     await prisma.videoCat.delete({ where: { id: req.params.id as string } });
     await invalidateByTags(['search']);
@@ -114,7 +115,7 @@ router.get('/:idOrSlug', async (req: Request, res: Response) => {
 });
 
 // POST / — Create video
-router.post('/', requireAuth, requireRole('ADMIN', 'EDITOR'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', requireAuth, requirePermission('videos', 'create'), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data', details: parsed.error.flatten().fieldErrors } });
@@ -147,7 +148,7 @@ router.post('/', requireAuth, requireRole('ADMIN', 'EDITOR'), async (req: Authen
 });
 
 // PUT /:id — Update video
-router.put('/:id', requireAuth, requireRole('ADMIN', 'EDITOR'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/:id', requireAuth, requirePermission('videos', 'edit'), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = createSchema.partial().safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data' } });
@@ -171,7 +172,7 @@ router.put('/:id', requireAuth, requireRole('ADMIN', 'EDITOR'), async (req: Auth
 });
 
 // DELETE /:id
-router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/:id', requireAuth, requirePermission('videos', 'delete'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     await prisma.videoPost.delete({ where: { id: req.params.id as string } });
     await invalidateByTags(['search']);

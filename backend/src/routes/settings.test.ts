@@ -28,8 +28,10 @@ vi.mock('../lib/cache', () => ({
 }));
 
 vi.mock('../lib/auth', () => ({
-  requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
-  requireRole: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireAuth: (req: { user?: unknown }, _res: unknown, next: () => void) => {
+    req.user = { userId: 'test-admin', email: 'admin@test', role: 'ADMIN' };
+    next();
+  },
 }));
 
 const mockRevalidateFrontend = vi.fn();

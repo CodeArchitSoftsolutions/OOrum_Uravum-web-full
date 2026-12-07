@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireRole, AuthenticatedRequest, verifyToken } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest, verifyToken } from '../lib/auth';
+import { requirePermission } from '../lib/permissions';
 import { invalidateByTags } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
 import { sanitizeHtml } from '../lib/sanitize';
@@ -109,7 +110,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 });
 
 // POST / — Create ad (Admin only)
-router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', requireAuth, requirePermission('advertisements', 'create'), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data', details: parsed.error.flatten().fieldErrors } });
@@ -130,7 +131,7 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedReq
 });
 
 // PUT /:id — Update ad (Admin only)
-router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.put('/:id', requireAuth, requirePermission('advertisements', 'edit'), async (req: AuthenticatedRequest, res: Response) => {
   const parsed = createSchema.partial().safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid data' } });
@@ -151,7 +152,7 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedR
 });
 
 // DELETE /:id — Delete ad (Admin only)
-router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/:id', requireAuth, requirePermission('advertisements', 'delete'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     await prisma.advertisement.delete({ where: { id: req.params.id as string } });
     await invalidateByTags(['ads']);

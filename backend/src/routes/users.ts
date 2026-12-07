@@ -3,7 +3,8 @@ import { z } from 'zod';
 import bcrypt from 'bcrypt';
 import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
-import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requirePermission, isValidRole } from '../lib/permissions';
 import { generateUniqueSlug } from '../lib/slug';
 
 const router = Router();
@@ -37,8 +38,8 @@ const BCRYPT_COST = 10;
 router.post(
   '/',
   requireAuth,
-  requireRole('ADMIN'),
-  async (req: AuthenticatedRequest, res: Response) => {
+    requirePermission('users', 'create'),
+async (req: AuthenticatedRequest, res: Response) => {
     const parsed = createUserSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -53,6 +54,11 @@ router.post(
 
     try {
       const { email, password, name, role, bio, profileImage, socialLinks } = parsed.data;
+
+      if (role && !(await isValidRole(role))) {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Unknown role' } });
+        return;
+      }
 
       // Check for duplicate email
       const existing = await prisma.user.findUnique({ where: { email } });
@@ -98,8 +104,8 @@ router.post(
 router.get(
   '/',
   requireAuth,
-  requireRole('ADMIN'),
-  async (req: AuthenticatedRequest, res: Response) => {
+    requirePermission('users', 'view'),
+async (req: AuthenticatedRequest, res: Response) => {
     try {
       const page = Math.max(1, parseInt(req.query.page as string) || 1);
       const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize as string) || 10));
@@ -134,8 +140,8 @@ router.get(
 router.put(
   '/:id',
   requireAuth,
-  requireRole('ADMIN'),
-  async (req: AuthenticatedRequest, res: Response) => {
+    requirePermission('users', 'edit'),
+async (req: AuthenticatedRequest, res: Response) => {
     const parsed = updateUserSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -160,6 +166,11 @@ router.put(
       }
 
       const { email, password, name, role, bio, profileImage, socialLinks } = parsed.data;
+
+      if (role && !(await isValidRole(role))) {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Unknown role' } });
+        return;
+      }
 
       // Check email uniqueness if changing
       if (email && email !== existing.email) {
@@ -217,8 +228,8 @@ router.put(
 router.delete(
   '/:id',
   requireAuth,
-  requireRole('ADMIN'),
-  async (req: AuthenticatedRequest, res: Response) => {
+    requirePermission('users', 'delete'),
+async (req: AuthenticatedRequest, res: Response) => {
     try {
       const id = req.params.id as string;
 
