@@ -74,23 +74,6 @@ function buildObituaryTerm(term: string): Prisma.Sql {
     OR o.other_names LIKE ${pattern} ESCAPE '!'
     OR o.place_of_birth LIKE ${pattern} ESCAPE '!'
     OR o.last_residential_address LIKE ${pattern} ESCAPE '!'
-    OR o.father_name LIKE ${pattern} ESCAPE '!'
-    OR o.mother_name LIKE ${pattern} ESCAPE '!'
-    OR o.spouse_name LIKE ${pattern} ESCAPE '!'
-    OR o.brothers_names LIKE ${pattern} ESCAPE '!'
-    OR o.sisters_names LIKE ${pattern} ESCAPE '!'
-    OR o.father_in_law_name LIKE ${pattern} ESCAPE '!'
-    OR o.mother_in_law_name LIKE ${pattern} ESCAPE '!'
-    OR o.sons_names LIKE ${pattern} ESCAPE '!'
-    OR o.daughters_names LIKE ${pattern} ESCAPE '!'
-    OR o.sons_in_law_names LIKE ${pattern} ESCAPE '!'
-    OR o.daughters_in_law_names LIKE ${pattern} ESCAPE '!'
-    OR o.grandchildren_names LIKE ${pattern} ESCAPE '!'
-    OR o.occupations LIKE ${pattern} ESCAPE '!'
-    OR o.hobbies_interests LIKE ${pattern} ESCAPE '!'
-    OR o.community_activities LIKE ${pattern} ESCAPE '!'
-    OR o.other_details LIKE ${pattern} ESCAPE '!'
-    OR o.life_story LIKE ${pattern} ESCAPE '!'
   )`;
 }
 

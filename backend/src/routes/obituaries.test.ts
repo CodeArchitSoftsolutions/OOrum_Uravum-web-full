@@ -7,6 +7,7 @@ import request from 'supertest';
 const mockObituaryFindMany = vi.fn();
 const mockObituaryCount = vi.fn();
 const mockObituaryFindUnique = vi.fn();
+const mockObituaryFindFirst = vi.fn();
 const mockObituaryCreate = vi.fn();
 const mockObituaryUpdate = vi.fn();
 const mockObituaryDelete = vi.fn();
@@ -17,6 +18,7 @@ vi.mock('../lib/prisma', () => ({
       findMany: (...args: any[]) => mockObituaryFindMany(...args),
       count: (...args: any[]) => mockObituaryCount(...args),
       findUnique: (...args: any[]) => mockObituaryFindUnique(...args),
+      findFirst: (...args: any[]) => mockObituaryFindFirst(...args),
       create: (...args: any[]) => mockObituaryCreate(...args),
       update: (...args: any[]) => mockObituaryUpdate(...args),
       delete: (...args: any[]) => mockObituaryDelete(...args),
@@ -230,6 +232,82 @@ describe('GET /api/obituaries', () => {
         ],
       }),
     );
+  });
+
+  it('returns only public fields to unauthenticated callers', async () => {
+    mockObituaryFindMany.mockResolvedValue([]);
+    mockObituaryCount.mockResolvedValue(0);
+
+    const app = createApp();
+    await request(app).get('/api/obituaries');
+
+    const select = mockObituaryFindMany.mock.calls[0][0].select;
+    expect(select).toMatchObject({
+      id: true, name: true, slug: true, content: true,
+      imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true,
+      otherNames: true, dateOfBirth: true, dateOfDeath: true,
+      placeOfBirth: true, lastResidentialAddress: true,
+    });
+    for (const privateField of [
+      'sourceUrl', 'status', 'submitterName', 'submitterEmail',
+      'firstName', 'middleName', 'surname', 'fatherName', 'motherName',
+      'maritalStatus', 'spouseName', 'brothersNames', 'sistersNames',
+      'fatherInLawName', 'motherInLawName', 'sonsNames', 'daughtersNames',
+      'sonsInLawNames', 'daughtersInLawNames', 'grandchildrenNames',
+      'occupations', 'hobbiesInterests', 'communityActivities',
+      'otherDetails', 'lifeStory', 'createdBy', 'reviewedBy',
+    ]) {
+      expect(select[privateField]).toBeUndefined();
+    }
+  });
+
+  it('returns full fields to CMS staff with obituaries access', async () => {
+    mockObituaryFindMany.mockResolvedValue([]);
+    mockObituaryCount.mockResolvedValue(0);
+
+    const app = createApp();
+    await request(app)
+      .get('/api/obituaries')
+      .set('Authorization', 'Bearer test')
+      .set('x-test-user', adminUser);
+
+    const select = mockObituaryFindMany.mock.calls[0][0].select;
+    expect(select.fatherName).toBe(true);
+    expect(select.lifeStory).toBe(true);
+    expect(select.submitterEmail).toBe(true);
+    expect(select.createdBy).toBeDefined();
+  });
+});
+
+describe('GET /api/obituaries/slug/:slug', () => {
+  it('returns only public fields for approved obituaries', async () => {
+    mockObituaryFindFirst.mockResolvedValue({ ...sampleObituary, slug: 'murugan' });
+
+    const app = createApp();
+    const res = await request(app).get('/api/obituaries/slug/murugan');
+
+    expect(res.status).toBe(200);
+    expect(mockObituaryFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { slug: 'murugan', status: 'APPROVED' },
+      }),
+    );
+    const select = mockObituaryFindFirst.mock.calls[0][0].select;
+    expect(select.content).toBe(true);
+    expect(select.dateOfDeath).toBe(true);
+    expect(select.fatherName).toBeUndefined();
+    expect(select.lifeStory).toBeUndefined();
+    expect(select.submitterEmail).toBeUndefined();
+    expect(select.status).toBeUndefined();
+  });
+
+  it('returns 404 when the obituary is not approved or missing', async () => {
+    mockObituaryFindFirst.mockResolvedValue(null);
+
+    const app = createApp();
+    const res = await request(app).get('/api/obituaries/slug/missing');
+
+    expect(res.status).toBe(404);
   });
 });
 

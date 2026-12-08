@@ -213,6 +213,34 @@ const submitRateLimiter = rateLimit({
 
 // â”€â”€â”€ GET / â€” List obituaries (public: approved only; admin: all with status filter) â”€â”€
 
+// Field visibility: public responses expose only publication content +
+// personal details. Family, life-story, submitter, and reviewer fields stay
+// in the DB and are returned only to CMS users with obituaries page access
+// (or the owner via the /mine endpoints).
+const publicObituarySelect = {
+  id: true, name: true, slug: true, content: true,
+  imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true,
+  otherNames: true, dateOfBirth: true, dateOfDeath: true,
+  placeOfBirth: true, lastResidentialAddress: true,
+} as const;
+
+const staffObituarySelect = {
+  id: true, name: true, slug: true, content: true, sourceUrl: true,
+  status: true, submitterName: true, submitterEmail: true,
+  imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true,
+  firstName: true, middleName: true, surname: true, otherNames: true,
+  dateOfBirth: true, dateOfDeath: true, placeOfBirth: true,
+  lastResidentialAddress: true, fatherName: true, motherName: true,
+  maritalStatus: true, spouseName: true, brothersNames: true,
+  sistersNames: true, fatherInLawName: true, motherInLawName: true,
+  sonsNames: true, daughtersNames: true, sonsInLawNames: true,
+  daughtersInLawNames: true, grandchildrenNames: true, occupations: true,
+  hobbiesInterests: true, communityActivities: true, otherDetails: true,
+  lifeStory: true,
+  createdBy: { select: { id: true, name: true, email: true } },
+  reviewedBy: { select: { id: true, name: true, email: true } },
+} as const;
+
 router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -221,6 +249,7 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     // Seeing non-approved obituaries requires the publish (review) action —
     // role-agnostic so custom roles with the permission work too.
     const canReview = await hasAction(req.user?.role ?? '', 'obituaries', 'publish');
+    const isStaff = req.user ? await hasAccess(req.user.role, 'obituaries') : false;
     const statusFilter = req.query.status as string | undefined;
 
     const where = canReview
@@ -236,22 +265,7 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
         ],
         skip: offset,
         take: pageSize,
-        select: {
-          id: true, name: true, slug: true, content: true, sourceUrl: true,
-          status: true, submitterName: true, submitterEmail: true,
-          imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true,
-          firstName: true, middleName: true, surname: true, otherNames: true,
-          dateOfBirth: true, dateOfDeath: true, placeOfBirth: true,
-          lastResidentialAddress: true, fatherName: true, motherName: true,
-          maritalStatus: true, spouseName: true, brothersNames: true,
-          sistersNames: true, fatherInLawName: true, motherInLawName: true,
-          sonsNames: true, daughtersNames: true, sonsInLawNames: true,
-          daughtersInLawNames: true, grandchildrenNames: true, occupations: true,
-          hobbiesInterests: true, communityActivities: true, otherDetails: true,
-          lifeStory: true,
-          createdBy: { select: { id: true, name: true, email: true } },
-          reviewedBy: { select: { id: true, name: true, email: true } },
-        },
+        select: isStaff ? staffObituarySelect : publicObituarySelect,
       }),
       prisma.obituary.count({ where }),
     ]);
@@ -445,23 +459,11 @@ router.put(
 
 router.get('/slug/:slug', async (req: Request, res: Response) => {
   try {
-    const obit = await prisma.obituary.findUnique({
-      where: { slug: req.params.slug as string },
-      select: {
-        id: true, name: true, slug: true, content: true, sourceUrl: true,
-        status: true, imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true,
-        firstName: true, middleName: true, surname: true, otherNames: true,
-        dateOfBirth: true, dateOfDeath: true, placeOfBirth: true,
-        lastResidentialAddress: true, fatherName: true, motherName: true,
-        maritalStatus: true, spouseName: true, brothersNames: true,
-        sistersNames: true, fatherInLawName: true, motherInLawName: true,
-        sonsNames: true, daughtersNames: true, sonsInLawNames: true,
-        daughtersInLawNames: true, grandchildrenNames: true, occupations: true,
-        hobbiesInterests: true, communityActivities: true, otherDetails: true,
-        lifeStory: true,
-      },
+    const obit = await prisma.obituary.findFirst({
+      where: { slug: req.params.slug as string, status: 'APPROVED' },
+      select: publicObituarySelect,
     });
-    if (!obit || obit.status !== 'APPROVED') {
+    if (!obit) {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Obituary not found' } });
       return;
     }

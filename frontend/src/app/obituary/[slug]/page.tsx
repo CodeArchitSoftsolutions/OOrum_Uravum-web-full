@@ -28,10 +28,7 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
   }
 
   const imgUrl = getObituaryImageUrl(obit);
-  const publicationContent = obit.content?.trim() || obit.lifeStory?.trim() || "";
-  const lifeStory = obit.lifeStory?.trim() && obit.lifeStory.trim() !== publicationContent
-    ? obit.lifeStory.trim()
-    : "";
+  const publicationContent = obit.content?.trim() || "";
   const fmtDay = (d: string | null) =>
     d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "UTC" }) : null;
 
@@ -42,33 +39,10 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
     ["Place of birth", obit.placeOfBirth],
     ["Last residential address", obit.lastResidentialAddress],
   ];
-  const familyDetails: Array<[string, string | null]> = [
-    ["Father", obit.fatherName],
-    ["Mother", obit.motherName],
-    ["Marital status", obit.maritalStatus ? obit.maritalStatus.charAt(0).toUpperCase() + obit.maritalStatus.slice(1) : null],
-    ["Spouse", obit.spouseName],
-    ["Brothers", obit.brothersNames],
-    ["Sisters", obit.sistersNames],
-    ["Father-in-law", obit.fatherInLawName],
-    ["Mother-in-law", obit.motherInLawName],
-    ["Sons", obit.sonsNames],
-    ["Daughters", obit.daughtersNames],
-    ["Sons-in-law", obit.sonsInLawNames],
-    ["Daughters-in-law", obit.daughtersInLawNames],
-    ["Grandchildren", obit.grandchildrenNames],
-  ];
-  const lifeDetails: Array<[string, string | null]> = [
-    ["Occupation(s)", obit.occupations],
-    ["Hobbies and interests", obit.hobbiesInterests],
-    ["Community activities", obit.communityActivities],
-    ["Other details", obit.otherDetails],
-  ];
   const visible = (entries: Array<[string, string | null]>): Array<[string, string]> =>
     entries.filter((entry): entry is [string, string] => Boolean(entry[1]));
   const detailSections = [
     { heading: "Personal details", entries: visible(personalDetails) },
-    { heading: "Family", entries: visible(familyDetails) },
-    { heading: "Life & community", entries: visible(lifeDetails) },
   ].filter((section) => section.entries.length > 0);
 
   return (
@@ -93,14 +67,6 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
             <div className="text-sm leading-relaxed text-foreground/80 whitespace-pre-line break-words">
               {publicationContent}
             </div>
-          )}
-          {lifeStory && (
-            <section aria-labelledby="life-story-heading" className="mt-6">
-              <h2 id="life-story-heading" className="text-sm font-semibold mb-2">Life story</h2>
-              <div className="text-sm leading-relaxed text-foreground/80 whitespace-pre-line break-words">
-                {lifeStory}
-              </div>
-            </section>
           )}
           {detailSections.map(({ heading, entries }) => (
             <section key={heading} className="mt-6" aria-label={heading}>

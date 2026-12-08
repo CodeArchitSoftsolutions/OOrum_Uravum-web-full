@@ -287,40 +287,21 @@ export async function searchSiteContent(
 
 // ─── Site settings endpoint ──────────────────────────────────────────────────
 
+// Public obituary shape — the API only returns publication content and
+// personal details. Family/life-story/submitter fields exist in the DB but
+// are CMS/owner-only and never appear in public responses.
 export interface Obituary {
   id: string;
   name: string;
   slug: string;
   content: string;
-  sourceUrl: string | null;
   imageUrl: string | null;
   imageMimeType: string | null;
-  firstName: string | null;
-  middleName: string | null;
-  surname: string | null;
   otherNames: string | null;
   dateOfBirth: string | null;
   dateOfDeath: string | null;
   placeOfBirth: string | null;
   lastResidentialAddress: string | null;
-  fatherName: string | null;
-  motherName: string | null;
-  maritalStatus: string | null;
-  spouseName: string | null;
-  brothersNames: string | null;
-  sistersNames: string | null;
-  fatherInLawName: string | null;
-  motherInLawName: string | null;
-  sonsNames: string | null;
-  daughtersNames: string | null;
-  sonsInLawNames: string | null;
-  daughtersInLawNames: string | null;
-  grandchildrenNames: string | null;
-  occupations: string | null;
-  hobbiesInterests: string | null;
-  communityActivities: string | null;
-  otherDetails: string | null;
-  lifeStory: string | null;
   publishedAt: string;
   createdAt: string;
 }
