@@ -327,7 +327,11 @@ if ($doCms) {
                 "PassengerAppLogFile `"/home/oorumur1/logs/passenger.log`"`r`n" +
                 "# DO NOT REMOVE. CLOUDLINUX PASSENGER CONFIGURATION END`r`n" +
                 "Options -Indexes`r`n" +
-                "PassengerEnabled on`r`n"
+                "PassengerEnabled on`r`n" +
+                "`r`n" +
+                "<IfModule mod_headers.c>`r`n" +
+                "Header always unset X-Powered-By`r`n" +
+                "</IfModule>`r`n"
     [System.IO.File]::WriteAllText((Join-Path $CMS_DEST ".htaccess"), $htaccess, [System.Text.UTF8Encoding]::new($false))
     Write-Ok ".htaccess created"
 
@@ -439,7 +443,11 @@ if ($doFrontend) {
                 "PassengerStartupFile server.js`r`n" +
                 "# DO NOT REMOVE. CLOUDLINUX PASSENGER CONFIGURATION END`r`n" +
                 "Options -Indexes`r`n" +
-                "PassengerEnabled on`r`n"
+                "PassengerEnabled on`r`n" +
+                "`r`n" +
+                "<IfModule mod_headers.c>`r`n" +
+                "Header always unset X-Powered-By`r`n" +
+                "</IfModule>`r`n"
     [System.IO.File]::WriteAllText((Join-Path $FE_DEST ".htaccess"), $htaccess, [System.Text.UTF8Encoding]::new($false))
     Write-Ok ".htaccess created"
 

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  poweredByHeader: false,
   images: {
     remotePatterns: [
       // Dev-only: the local backend serves media on :4000. Production builds
