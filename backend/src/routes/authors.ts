@@ -9,12 +9,12 @@ import {
 
 const router = Router();
 
-// Fields to return for public author profiles (no passwordHash)
+// Fields to return for public author profiles (no passwordHash, no role —
+// role disclosure would reveal which accounts are administrators)
 const authorSelect = {
   id: true,
   name: true,
   slug: true,
-  role: true,
   bio: true,
   profileImage: true,
   socialLinks: true,
