@@ -11,6 +11,7 @@ import Modal from '@/components/ui/Modal';
 import Pagination from '@/components/ui/Pagination';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import CategoryCascadeSelect, { flattenCategoryTree, type CategoryNode } from '@/components/CategoryCascadeSelect';
 
 const UPLOADS_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/api$/, '');
 
@@ -26,6 +27,7 @@ interface Category {
   id: string;
   name: string;
   slug: string;
+  parentId?: string | null;
 }
 
 interface Tag {
@@ -113,7 +115,7 @@ export default function ArticlesPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
 
   // Dropdown data
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
 
   const isAuthor = user?.role === 'AUTHOR';
@@ -144,10 +146,10 @@ export default function ArticlesPage() {
     if (!token) return;
     try {
       const [cats, tgs] = await Promise.all([
-        adminFetch<Category[]>('/categories', { token }),
+        adminFetch<CategoryNode[]>('/categories', { token }),
         adminFetch<Tag[]>('/tags', { token }),
       ]);
-      setCategories(cats);
+      setCategories(flattenCategoryTree(cats));
       setTags(tgs);
     } catch {
       // Silently fail — dropdowns will be empty
@@ -453,20 +455,15 @@ export default function ArticlesPage() {
             )}
           </div>
 
-          {/* Category dropdown */}
+          {/* Category cascade: parent → sub-category → … */}
           <div>
-            <select
+            <CategoryCascadeSelect
+              categories={categories}
               value={formCategoryId}
-              onChange={(e) => setFormCategoryId(e.target.value)}
-              required
-              className="w-full border rounded px-3 py-2 text-sm"
-              aria-label="Article category"
-            >
-              <option value="">Select category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+              onChange={setFormCategoryId}
+              disabled={submitting}
+              className="space-y-2"
+            />
             {fieldErrors.categoryId && (
               <p className="text-red-600 text-xs mt-1">{fieldErrors.categoryId.join(', ')}</p>
             )}
