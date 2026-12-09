@@ -7,6 +7,7 @@ import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import Modal from '@/components/ui/Modal';
 import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
+import CategoryCascadeSelect, { flattenCategoryTree, type CategoryNode } from '@/components/CategoryCascadeSelect';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import { ToastContainer, useToast } from '@/components/Toast';
@@ -14,6 +15,12 @@ import { ToastContainer, useToast } from '@/components/Toast';
 interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
 
 interface VideoCat {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+interface Tag {
   id: string;
   name: string;
   slug: string;
@@ -30,6 +37,9 @@ interface VideoPost {
   order: number;
   categoryId: string | null;
   category: VideoCat | null;
+  articleCategoryId: string | null;
+  articleCategory: { id: string; name: string; slug: string } | null;
+  tags: { tag: Tag }[];
   publishedAt: string;
 }
 
@@ -70,6 +80,8 @@ export default function VideosPage() {
   const canDeleteVideo = canAction('videos', 'delete');
   const [videos, setVideos] = useState<Paginated<VideoPost> | null>(null);
   const [categories, setCategories] = useState<VideoCat[]>([]);
+  const [articleCategories, setArticleCategories] = useState<CategoryNode[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -90,6 +102,8 @@ export default function VideosPage() {
   const [active, setActive] = useState(true);
   const [order, setOrder] = useState(0);
   const [categoryId, setCategoryId] = useState('');
+  const [articleCategoryId, setArticleCategoryId] = useState('');
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   // Category form
@@ -125,9 +139,15 @@ export default function VideosPage() {
   const fetchCategories = useCallback(async () => {
     if (!token) return;
     try {
-      const cats = await adminFetch<VideoCat[]>('/videos/categories', { token });
+      const [cats, catTree, tgs] = await Promise.all([
+        adminFetch<VideoCat[]>('/videos/categories', { token }),
+        adminFetch<CategoryNode[]>('/categories', { token }),
+        adminFetch<Tag[]>('/tags', { token }),
+      ]);
       setCategories(cats);
-    } catch { /* categories optional */ }
+      setArticleCategories(flattenCategoryTree(catTree));
+      setTags(tgs);
+    } catch { /* taxonomy optional */ }
   }, [token]);
 
   useEffect(() => {
@@ -137,20 +157,33 @@ export default function VideosPage() {
 
   const resetForm = () => {
     setTitle(''); setDescription(''); setVideoUrl(''); setPlatform('youtube');
-    setActive(true); setOrder(0); setCategoryId(''); setEditingId(null); setShowForm(false);
+    setActive(true); setOrder(0); setCategoryId(''); setArticleCategoryId(''); setTagIds([]);
+    setEditingId(null); setShowForm(false);
   };
 
   const handleEdit = (v: VideoPost) => {
     setTitle(v.title); setDescription(v.description || ''); setVideoUrl(v.videoUrl);
     setPlatform(v.platform); setActive(v.active); setOrder(v.order);
-    setCategoryId(v.categoryId || ''); setEditingId(v.id); setShowForm(true);
+    setCategoryId(v.categoryId || '');
+    setArticleCategoryId(v.articleCategoryId || '');
+    setTagIds(v.tags?.map((t) => t.tag.id) || []);
+    setEditingId(v.id); setShowForm(true);
+  };
+
+  const toggleTag = (tagId: string) => {
+    setTagIds((prev) => prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
     setSubmitting(true); setError(''); setSuccess('');
-    const body = { title, description: description || undefined, videoUrl, platform, active, order, categoryId: categoryId || null };
+    const body = {
+      title, description: description || undefined, videoUrl, platform, active, order,
+      categoryId: categoryId || null,
+      articleCategoryId: articleCategoryId || null,
+      tagIds,
+    };
     try {
       if (editingId) {
         await adminFetch(`/videos/${editingId}`, { method: 'PUT', token, body: JSON.stringify(body) });
@@ -296,13 +329,48 @@ export default function VideosPage() {
             <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Brief description of the video" />
           </div>
+          {/* Site category: appears on /category/[slug] listings */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Category (site)</label>
+            <CategoryCascadeSelect
+              categories={articleCategories}
+              value={articleCategoryId}
+              onChange={setArticleCategoryId}
+              disabled={submitting}
+              className="space-y-2"
+            />
+            <p className="text-xs text-gray-400 mt-1">Video will appear under this category on the website</p>
+          </div>
+
+          {/* Tags multi-select */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Tags</label>
+            <div className="flex flex-wrap gap-2 border rounded-lg px-3 py-2 min-h-[38px]">
+              {tags.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => toggleTag(t.id)}
+                  className={`px-2 py-0.5 rounded text-xs ${
+                    tagIds.includes(t.id) ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                  aria-pressed={tagIds.includes(t.id)}
+                >
+                  {t.name}
+                </button>
+              ))}
+              {tags.length === 0 && <span className="text-gray-400 text-xs">No tags available</span>}
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Video category</label>
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm">
-                <option value="">No category</option>
+                <option value="">None</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              <p className="text-xs text-gray-400 mt-1">Videos page filter only</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Platform</label>
@@ -373,7 +441,8 @@ export default function VideosPage() {
                   )}
                   <div className="absolute top-2 left-2 flex gap-1">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold text-white ${v.platform === 'youtube' ? 'bg-red-600' : v.platform === 'vimeo' ? 'bg-blue-500' : v.platform === 'dailymotion' ? 'bg-blue-700' : 'bg-gray-600'}`}>{v.platform.toUpperCase()}</span>
-                    {v.category && <span className="px-2 py-0.5 rounded text-[10px] font-bold text-white bg-purple-600">{v.category.name}</span>}
+                    {v.articleCategory && <span className="px-2 py-0.5 rounded text-[10px] font-bold text-white bg-blue-600">{v.articleCategory.name}</span>}
+                    {!v.articleCategory && v.category && <span className="px-2 py-0.5 rounded text-[10px] font-bold text-white bg-purple-600">{v.category.name}</span>}
                   </div>
                   <div className="absolute top-2 right-2">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold text-white ${v.active ? 'bg-green-500' : 'bg-gray-400'}`}>{v.active ? 'Active' : 'Inactive'}</span>
@@ -382,6 +451,13 @@ export default function VideosPage() {
                 <div className="p-4">
                   <h3 className="font-semibold text-sm line-clamp-2 mb-1">{v.title}</h3>
                   {v.description && <p className="text-xs text-gray-500 line-clamp-2 mb-2">{v.description}</p>}
+                  {v.tags?.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-2">
+                      {v.tags.map((t) => (
+                        <span key={t.tag.id} className="px-1.5 py-0.5 rounded text-[10px] bg-gray-100 text-gray-600">{t.tag.name}</span>
+                      ))}
+                    </div>
+                  )}
                   <p className="text-[10px] text-gray-400 mb-3 truncate">{v.videoUrl}</p>
                   <div className="flex gap-2">
                     {canEditVideo && <button onClick={() => handleEdit(v)} className="flex-1 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-blue-100">Edit</button>}

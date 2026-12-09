@@ -23,7 +23,9 @@ const createSchema = z.object({
   platform: z.enum(['youtube', 'vimeo', 'dailymotion', 'other']).optional(),
   active: z.boolean().optional(),
   order: z.number().optional(),
-  categoryId: z.string().optional().nullable(),
+  categoryId: z.string().max(30).optional().nullable(),
+  articleCategoryId: z.string().max(30).optional().nullable(),
+  tagIds: z.array(z.string().max(30)).max(20).optional(),
 });
 
 function parseVideoUrl(url: string): { platform: string; embedUrl: string; thumbnailUrl: string | null } {
@@ -92,6 +94,12 @@ router.delete('/categories/:id', requireAuth, requirePermission('videos', 'delet
 
 // ─── Video Posts ─────────────────────────────────────────────────────────────
 
+const videoInclude = {
+  category: true,
+  articleCategory: true,
+  tags: { include: { tag: true } },
+} as const;
+
 // GET / — List videos (public: only active; admin: all)
 router.get('/', async (req: Request, res: Response) => {
   try {
@@ -101,6 +109,8 @@ router.get('/', async (req: Request, res: Response) => {
     const pagination = parsePagination(req);
     const search = parseSearch(req);
     const categoryId = typeof req.query.categoryId === 'string' ? req.query.categoryId : undefined;
+    const articleCategoryId = typeof req.query.articleCategoryId === 'string' ? req.query.articleCategoryId : undefined;
+    const tagId = typeof req.query.tagId === 'string' ? req.query.tagId : undefined;
     const activeParam = req.query.active;
 
     if (search) {
@@ -110,6 +120,8 @@ router.get('/', async (req: Request, res: Response) => {
       ];
     }
     if (categoryId) where.categoryId = categoryId;
+    if (articleCategoryId) where.articleCategoryId = articleCategoryId;
+    if (tagId) where.tags = { some: { tagId } };
     if (isAdmin && (activeParam === 'true' || activeParam === 'false')) {
       where.active = activeParam === 'true';
     }
@@ -118,7 +130,7 @@ router.get('/', async (req: Request, res: Response) => {
       const [videos, total] = await Promise.all([
         prisma.videoPost.findMany({
           where,
-          include: { category: true },
+          include: videoInclude,
           orderBy: [{ order: 'asc' }, { publishedAt: 'desc' }],
           skip: pagination.skip,
           take: pagination.take,
@@ -131,7 +143,7 @@ router.get('/', async (req: Request, res: Response) => {
 
     const videos = await prisma.videoPost.findMany({
       where,
-      include: { category: true },
+      include: videoInclude,
       orderBy: [{ order: 'asc' }, { publishedAt: 'desc' }],
     });
     res.json(videos);
@@ -146,9 +158,9 @@ router.get('/:idOrSlug', async (req: Request, res: Response) => {
   try {
     const param = req.params.idOrSlug as string;
     // Try by slug first, then by ID
-    let video = await prisma.videoPost.findUnique({ where: { slug: param }, include: { category: true } });
+    let video = await prisma.videoPost.findUnique({ where: { slug: param }, include: videoInclude });
     if (!video) {
-      video = await prisma.videoPost.findUnique({ where: { id: param }, include: { category: true } });
+      video = await prisma.videoPost.findUnique({ where: { id: param }, include: videoInclude });
     }
     if (!video) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Video not found' } }); return; }
     res.json(video);
@@ -165,6 +177,13 @@ router.post('/', requireAuth, requirePermission('videos', 'create'), async (req:
     return;
   }
   try {
+    if (parsed.data.articleCategoryId) {
+      const cat = await prisma.category.findUnique({ where: { id: parsed.data.articleCategoryId }, select: { id: true } });
+      if (!cat) {
+        res.status(400).json({ error: { code: 'INVALID_CATEGORY', message: 'Category not found' } });
+        return;
+      }
+    }
     const { platform: detectedPlatform, thumbnailUrl: autoThumb } = parseVideoUrl(parsed.data.videoUrl);
     const slug = await generateUniqueSlug(parsed.data.title, 'videoPost');
     const video = await prisma.videoPost.create({
@@ -178,8 +197,12 @@ router.post('/', requireAuth, requirePermission('videos', 'create'), async (req:
         active: parsed.data.active,
         order: parsed.data.order,
         categoryId: parsed.data.categoryId || null,
+        articleCategoryId: parsed.data.articleCategoryId || null,
+        ...(parsed.data.tagIds?.length
+          ? { tags: { create: parsed.data.tagIds.map((tagId) => ({ tagId })) } }
+          : {}),
       },
-      include: { category: true },
+      include: videoInclude,
     });
     await invalidateByTags(['search']);
     revalidateFrontend();
@@ -205,8 +228,30 @@ router.put('/:id', requireAuth, requirePermission('videos', 'edit'), async (req:
       if (!data.platform) data.platform = detectedPlatform;
       if (!data.thumbnailUrl && autoThumb) data.thumbnailUrl = autoThumb;
     }
+    if (data.articleCategoryId) {
+      const cat = await prisma.category.findUnique({ where: { id: data.articleCategoryId as string }, select: { id: true } });
+      if (!cat) {
+        res.status(400).json({ error: { code: 'INVALID_CATEGORY', message: 'Category not found' } });
+        return;
+      }
+    }
     if (data.categoryId === '') data.categoryId = null;
-    const video = await prisma.videoPost.update({ where: { id: req.params.id as string }, data, include: { category: true } });
+    if (data.articleCategoryId === '') data.articleCategoryId = null;
+    const tagIds = Array.isArray(data.tagIds) ? (data.tagIds as string[]) : undefined;
+    delete data.tagIds;
+    if (tagIds) {
+      await prisma.videoTag.deleteMany({ where: { videoId: req.params.id as string } });
+    }
+    const video = await prisma.videoPost.update({
+      where: { id: req.params.id as string },
+      data: {
+        ...(data as Parameters<typeof prisma.videoPost.update>[0]['data']),
+        ...(tagIds?.length
+          ? { tags: { create: tagIds.map((tagId) => ({ tagId })) } }
+          : {}),
+      },
+      include: videoInclude,
+    });
     await invalidateByTags(['search']);
     revalidateFrontend();
     audit(req, 'video.update', { entity: { type: 'video', id: video.id, label: video.title } });

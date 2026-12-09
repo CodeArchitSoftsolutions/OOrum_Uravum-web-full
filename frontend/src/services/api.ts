@@ -486,13 +486,24 @@ export interface VideoPost {
   order: number;
   categoryId: string | null;
   category: { id: string; name: string; slug: string } | null;
+  articleCategoryId: string | null;
+  articleCategory: { id: string; name: string; slug: string } | null;
+  tags: { tag: Tag }[];
   publishedAt: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export async function getVideoPosts(): Promise<VideoPost[]> {
-  return fetchApi<VideoPost[]>('/videos', {
+export interface GetVideoPostsParams {
+  articleCategoryId?: string;
+  tagId?: string;
+  categoryId?: string;
+  search?: string;
+}
+
+export async function getVideoPosts(params?: GetVideoPostsParams): Promise<VideoPost[]> {
+  const qs = params ? toQueryString(params as Record<string, unknown>) : '';
+  return fetchApi<VideoPost[]>(`/videos${qs}`, {
     next: { revalidate: 10, tags: ['videos'] },
   });
 }

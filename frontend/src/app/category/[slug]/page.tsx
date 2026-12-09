@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getArticles, getCategories, getObituaries, getObituaryImageUrl } from "@/services/api";
-import type { Obituary } from "@/services/api";
+import { getArticles, getCategories, getObituaries, getObituaryImageUrl, getVideoPosts } from "@/services/api";
+import type { Obituary, VideoPost } from "@/services/api";
 import ArticleCard from "@/components/article/ArticleCard";
+import VideoCard from "@/components/video/VideoCard";
 import Pagination from "@/components/ui/Pagination";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 
@@ -98,7 +99,17 @@ export default async function CategoryPage({ params, searchParams }: { params: P
     } catch { /* empty */ }
   }
 
-  const hasContent = result.data.length > 0 || obituaries.length > 0 || (subcategoryArticles && subcategoryArticles.data.length > 0);
+  // Videos filed under this category or any descendant subcategory
+  const categoryIds = new Set([category?.id, ...descendantsOf(category?.id ?? '').map((c) => c.id)].filter(Boolean) as string[]);
+  let videos: VideoPost[] = [];
+  if (category) {
+    try {
+      const all = await getVideoPosts();
+      videos = all.filter((v) => v.articleCategoryId && categoryIds.has(v.articleCategoryId));
+    } catch { /* empty */ }
+  }
+
+  const hasContent = result.data.length > 0 || obituaries.length > 0 || videos.length > 0 || (subcategoryArticles && subcategoryArticles.data.length > 0);
 
   // Build breadcrumb with full hierarchy
   const breadcrumbItems: Array<{ label: string; href?: string }> = [
@@ -178,6 +189,16 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           <h2 className="text-lg font-semibold mb-4 text-foreground/80">Articles from Subcategories</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {subcategoryArticles.data.map((a) => <ArticleCard key={a.id} article={a} />)}
+          </div>
+        </div>
+      )}
+
+      {/* Videos in this category (incl. subcategories) */}
+      {videos.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-lg font-semibold mb-4 text-foreground/80">வீடியோக்கள்</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {videos.map((v) => <VideoCard key={v.id} video={v} />)}
           </div>
         </div>
       )}

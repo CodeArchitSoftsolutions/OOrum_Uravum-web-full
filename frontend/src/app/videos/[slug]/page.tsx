@@ -72,7 +72,10 @@ function RelatedVideoCard({ video }: { video: VideoPost }) {
       </div>
       <div className="flex-1 min-w-0">
         <h4 className="text-sm font-bold leading-tight line-clamp-2 group-hover:text-accent-red transition-colors">{video.title}</h4>
-        {video.category && (
+        {video.articleCategory && (
+          <span className="inline-block mt-1 text-[10px] text-blue-600 font-medium">{video.articleCategory.name}</span>
+        )}
+        {!video.articleCategory && video.category && (
           <span className="inline-block mt-1 text-[10px] text-purple-600 font-medium">{video.category.name}</span>
         )}
         <p className="text-[10px] text-foreground/40 mt-1">{fmtDate(video.publishedAt)}</p>
@@ -131,11 +134,20 @@ export default async function VideoDetailPage({ params }: { params: Promise<{ sl
 
           <div className="mt-4">
             <div className="flex gap-2 flex-wrap mb-2">
-              {video.category && (
+              {video.articleCategory ? (
+                <Link href={`/category/${video.articleCategory.slug}`} className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors">
+                  {video.articleCategory.name}
+                </Link>
+              ) : video.category ? (
                 <Link href={`/videos?category=${video.category.slug}`} className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700 hover:bg-purple-200 transition-colors">
                   {video.category.name}
                 </Link>
-              )}
+              ) : null}
+              {video.tags?.map((t) => (
+                <Link key={t.tag.id} href={`/tag/${t.tag.slug}`} className="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                  #{t.tag.name}
+                </Link>
+              ))}
               <span className={`px-3 py-1 rounded-full text-xs font-bold text-white ${video.platform === 'youtube' ? 'bg-red-600' : video.platform === 'vimeo' ? 'bg-blue-500' : 'bg-gray-600'}`}>
                 {video.platform.toUpperCase()}
               </span>
