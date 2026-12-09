@@ -17,6 +17,7 @@ export interface CategoryCardItem {
     publishedAt: string | null;
   } | null;
   isObituary?: boolean; // Flag to identify obituary cards
+  isVideo?: boolean; // Latest post is a video, not an article
   slides?: CategoryCardSlide[]; // When set, the card rotates through these items
 }
 
@@ -94,6 +95,11 @@ function CategoryCard({ item }: { item: CategoryCardItem }) {
             >
               {article.title}
             </Link>
+            {item.isVideo && (
+              <span className="mt-1 inline-block w-fit rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                வீடியோ
+              </span>
+            )}
             <p className="mt-1.5 line-clamp-2 min-h-[2.75rem] text-xs leading-relaxed text-foreground/50">
               {article.excerpt}
             </p>

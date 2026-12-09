@@ -10,6 +10,7 @@ const mockCategoryCreate = vi.fn();
 const mockCategoryUpdate = vi.fn();
 const mockCategoryDelete = vi.fn();
 const mockArticleFindMany = vi.fn();
+const mockVideoPostFindMany = vi.fn();
 const mockSiteSettingFindMany = vi.fn();
 
 vi.mock('../lib/prisma', () => ({
@@ -26,6 +27,9 @@ vi.mock('../lib/prisma', () => ({
     },
     article: {
       findMany: (...args: any[]) => mockArticleFindMany(...args),
+    },
+    videoPost: {
+      findMany: (...args: any[]) => mockVideoPostFindMany(...args),
     },
   },
 }));
@@ -169,6 +173,7 @@ beforeEach(() => {
   invalidatePermissions();
   mockGetCached.mockResolvedValue(null);
   mockSetCached.mockResolvedValue(undefined);
+  mockVideoPostFindMany.mockResolvedValue([]);
   mockInvalidateByTags.mockResolvedValue(undefined);
   mockAddTagsToKey.mockResolvedValue(undefined);
   mockStoreCategoryIcon.mockResolvedValue({
@@ -257,6 +262,7 @@ describe('GET /api/categories/with-latest', () => {
       slug: 'seithigal',
       description: 'News',
       article: latestArticle,
+      video: null,
     });
   });
 
@@ -302,6 +308,29 @@ describe('GET /api/categories/with-latest', () => {
     expect(res.body[0].article.title).toBe(latestArticle.title);
   });
 
+  it('rolls subcategory videos up to the root category card', async () => {
+    mockCategoryFindMany.mockResolvedValue([
+      { id: 'cat-root', name: 'Root', slug: 'root', description: null, parentId: null },
+      { id: 'cat-child', name: 'Child', slug: 'child', description: null, parentId: 'cat-root' },
+    ]);
+    mockArticleFindMany.mockResolvedValue([]);
+    mockVideoPostFindMany.mockResolvedValue([
+      {
+        id: 'vid-1', title: 'Video', slug: 'video', description: null,
+        videoUrl: 'https://youtu.be/abcdefghijk', thumbnailUrl: null,
+        publishedAt: new Date().toISOString(), articleCategoryId: 'cat-child',
+      },
+    ]);
+
+    const res = await request(createApp()).get('/api/categories/with-latest');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].id).toBe('cat-root');
+    expect(res.body[0].video.slug).toBe('video');
+    expect(res.body[0].article).toBeNull();
+  });
+
   it('queries only published articles, newest first', async () => {
     mockCategoryFindMany.mockResolvedValue([
       { id: 'cat-1', name: 'செய்திகள்', slug: 'seithigal', description: null },
@@ -344,7 +373,7 @@ describe('GET /api/categories/with-latest', () => {
     await request(createApp()).get('/api/categories/with-latest');
 
     expect(mockSetCached).toHaveBeenCalledWith('categories:with-latest:root', [], 600);
-    expect(mockAddTagsToKey).toHaveBeenCalledWith('categories:with-latest:root', ['categories', 'articles']);
+    expect(mockAddTagsToKey).toHaveBeenCalledWith('categories:with-latest:root', ['categories', 'articles', 'videos']);
   });
 
   it('serves the cached result without hitting the DB', async () => {

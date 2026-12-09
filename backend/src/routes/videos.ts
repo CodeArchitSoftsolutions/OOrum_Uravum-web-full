@@ -68,7 +68,7 @@ router.post('/categories', requireAuth, requirePermission('videos', 'create'), a
   }
   try {
     const cat = await prisma.videoCat.create({ data: parsed.data });
-    await invalidateByTags(['search']);
+    await invalidateByTags(['search', 'videos']);
     audit(req, 'videoCategory.create', { entity: { type: 'video_category', id: cat.id, label: cat.name } });
     res.status(201).json(cat);
   } catch (err) {
@@ -84,7 +84,7 @@ router.delete('/categories/:id', requireAuth, requirePermission('videos', 'delet
     const catExisting = await prisma.videoCat.findUnique({ where: { id: catId } });
     if (!catExisting) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Video category not found' } }); return; }
     await prisma.videoCat.delete({ where: { id: catId } });
-    await invalidateByTags(['search']);
+    await invalidateByTags(['search', 'videos']);
     audit(req, 'videoCategory.delete', { entity: { type: 'video_category', id: catId, label: catExisting.name } });
     res.json({ message: 'Video category deleted' });
   } catch (err) {
@@ -204,7 +204,7 @@ router.post('/', requireAuth, requirePermission('videos', 'create'), async (req:
       },
       include: videoInclude,
     });
-    await invalidateByTags(['search']);
+    await invalidateByTags(['search', 'videos']);
     revalidateFrontend();
     audit(req, 'video.create', { entity: { type: 'video', id: video.id, label: video.title } });
     res.status(201).json(video);
@@ -252,7 +252,7 @@ router.put('/:id', requireAuth, requirePermission('videos', 'edit'), async (req:
       },
       include: videoInclude,
     });
-    await invalidateByTags(['search']);
+    await invalidateByTags(['search', 'videos']);
     revalidateFrontend();
     audit(req, 'video.update', { entity: { type: 'video', id: video.id, label: video.title } });
     res.json(video);
@@ -268,7 +268,7 @@ router.delete('/:id', requireAuth, requirePermission('videos', 'delete'), async 
     const videoExisting = await prisma.videoPost.findUnique({ where: { id: videoId } });
     if (!videoExisting) { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Video not found' } }); return; }
     await prisma.videoPost.delete({ where: { id: videoId } });
-    await invalidateByTags(['search']);
+    await invalidateByTags(['search', 'videos']);
     revalidateFrontend();
     audit(req, 'video.delete', { entity: { type: 'video', id: videoId, label: videoExisting.title } });
     res.json({ message: 'Video deleted' });

@@ -227,14 +227,43 @@ router.get('/with-latest', async (req: Request, res: Response) => {
       }
     }
 
-    // Map articles to categories
+    // Latest active video per category branch — videos filed under the main
+    // taxonomy compete with articles for the category card's "latest post".
+    const latestVideos = await prisma.videoPost.findMany({
+      where: {
+        articleCategoryId: { in: allCategoryIds },
+        active: true,
+      },
+      orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        videoUrl: true,
+        thumbnailUrl: true,
+        publishedAt: true,
+        articleCategoryId: true,
+      },
+    });
+    const videoMap = new Map<string, (typeof latestVideos)[number]>();
+    for (const video of latestVideos) {
+      if (!video.articleCategoryId) continue;
+      const key = rootOnly ? rootIdOf(video.articleCategoryId) : video.articleCategoryId;
+      if (!videoMap.has(key)) {
+        videoMap.set(key, video);
+      }
+    }
+
+    // Map articles + videos to categories
     const withLatest = categories.map(({ parentId: _parentId, ...cat }) => ({
       ...cat,
       article: articleMap.get(cat.id) || null,
+      video: videoMap.get(cat.id) || null,
     }));
 
     await setCached(cacheKey, withLatest, CATEGORY_TTL);
-    await addTagsToKey(cacheKey, ['categories', 'articles']);
+    await addTagsToKey(cacheKey, ['categories', 'articles', 'videos']);
 
     res.json(withLatest);
   } catch (err) {

@@ -47,7 +47,7 @@ function youTubeId(url: string): string | null {
   return m ? m[1] : null;
 }
 
-function videoThumb(v: VideoPost): string | null {
+function videoThumb(v: { thumbnailUrl: string | null; videoUrl: string }): string | null {
   if (v.thumbnailUrl) return v.thumbnailUrl;
   const id = youTubeId(v.videoUrl);
   return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : null;
@@ -288,12 +288,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
     .slice(0, 2);
 
-  /* one card per category, each with its latest published article (from the API) */
-  const categoryCards: CategoryCardItem[] = categoryLatest.map((c) => ({
-    id: c.id,
-    name: c.name,
-    slug: c.slug,
-    article: c.article
+  /* one card per category — latest post wins, whether it's an article or a video */
+  const categoryCards: CategoryCardItem[] = categoryLatest.map((c) => {
+    const art = c.article
       ? {
           title: c.article.title,
           href: `/news/${c.article.slug}`,
@@ -301,8 +298,30 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           image: c.article.featuredImage,
           publishedAt: c.article.publishedAt,
         }
-      : null,
-  }));
+      : null;
+    const vid = c.video
+      ? {
+          title: c.video.title,
+          href: `/videos/${c.video.slug}`,
+          excerpt: c.video.description || '',
+          image: videoThumb(c.video),
+          publishedAt: c.video.publishedAt,
+        }
+      : null;
+    const latest =
+      art && vid
+        ? new Date(vid.publishedAt).getTime() > new Date(art.publishedAt).getTime()
+          ? vid
+          : art
+        : vid ?? art;
+    return {
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      article: latest,
+      isVideo: !!vid && latest === vid,
+    };
+  });
 
   /* Obituary card — always first, slides through the latest 3 obituaries */
   const obituarySlides = obituaries.slice(0, 3).map((o) => ({

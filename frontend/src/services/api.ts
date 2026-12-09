@@ -216,6 +216,15 @@ export interface CategoryWithLatest {
   iconUrl?: string | null;
   iconKey?: string | null;
   article: CategoryLatestArticle | null;
+  video: {
+    id: string;
+    title: string;
+    slug: string;
+    description: string | null;
+    videoUrl: string;
+    thumbnailUrl: string | null;
+    publishedAt: string;
+  } | null;
 }
 
 /**
