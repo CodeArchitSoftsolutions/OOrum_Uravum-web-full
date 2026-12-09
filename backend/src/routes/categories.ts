@@ -86,14 +86,22 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     // Paginated mode returns a flat list for CMS management tables —
     // the default cached response keeps the full hierarchy for the public site.
     if (pagination) {
-      const where = search
-        ? {
-            OR: [
-              { name: { contains: search } },
-              { slug: { contains: search } },
-            ],
-          }
-        : {};
+      const filters: Record<string, unknown>[] = [];
+      if (search) {
+        filters.push({
+          OR: [
+            { name: { contains: search } },
+            { slug: { contains: search } },
+          ],
+        });
+      }
+      // Hierarchy drill-down: `parentId=<id>` returns the node itself plus
+      // its direct children, so leaf selections still show their own row.
+      const parentIdParam = typeof req.query.parentId === 'string' ? req.query.parentId.trim() : '';
+      if (parentIdParam) {
+        filters.push({ OR: [{ id: parentIdParam }, { parentId: parentIdParam }] });
+      }
+      const where = filters.length === 0 ? {} : filters.length === 1 ? filters[0] : { AND: filters };
       const [categories, total] = await Promise.all([
         prisma.category.findMany({
           where,

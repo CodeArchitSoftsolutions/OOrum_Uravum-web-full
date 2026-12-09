@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
@@ -50,6 +50,10 @@ export default function CategoriesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
+  // Hierarchy drill-down: selected category id per dropdown level.
+  // Level 0 lists parent categories; each deeper level lists the children
+  // of the previous selection and only renders when it has children.
+  const [selPath, setSelPath] = useState<string[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [listError, setListError] = useState('');
@@ -77,7 +81,12 @@ export default function CategoriesPage() {
     setLoading(true);
     setListError('');
     try {
-      const qs = toQueryString({ page, pageSize, search: search || undefined });
+      const deepest = selPath[selPath.length - 1];
+      const qs = toQueryString({
+        page, pageSize,
+        search: search || undefined,
+        parentId: deepest || undefined,
+      });
       const data = await adminFetch<Paginated<Category>>(`/categories${qs}`, { token });
       setCategories(data);
     } catch (err) {
@@ -85,7 +94,7 @@ export default function CategoriesPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, search]);
+  }, [token, page, pageSize, search, selPath]);
 
   // Full flat list for the parent-category dropdown (cached endpoint)
   const fetchAllCategories = useCallback(async () => {
@@ -112,6 +121,32 @@ export default function CategoriesPage() {
       fetchAllCategories();
     }
   }, [fetchCategories, fetchAllCategories, token]);
+
+  // ─── Hierarchy helpers (built from the full flat category list) ────────────
+
+  const childrenMap = useMemo(() => {
+    const map = new Map<string, Category[]>();
+    for (const c of allCategories) {
+      if (c.parentId) {
+        const arr = map.get(c.parentId) ?? [];
+        arr.push(c);
+        map.set(c.parentId, arr);
+      }
+    }
+    for (const arr of map.values()) arr.sort((a, b) => a.name.localeCompare(b.name));
+    return map;
+  }, [allCategories]);
+
+  // Level-0 options: every category that has at least one child.
+  const parentOptions = useMemo(
+    () => allCategories.filter((c) => childrenMap.has(c.id)).sort((a, b) => a.name.localeCompare(b.name)),
+    [allCategories, childrenMap],
+  );
+
+  const selectAtLevel = (level: number, id: string) => {
+    setSelPath((prev) => [...prev.slice(0, level), ...(id ? [id] : [])]);
+    setPage(1);
+  };
 
   // ─── Form helpers ──────────────────────────────────────────────────────────
 
@@ -229,13 +264,40 @@ export default function CategoriesPage() {
       </div>
 
       {/* Toolbar */}
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchInput
           value={search}
           onChange={(v) => { setSearch(v); setPage(1); }}
           placeholder="Search categories…"
           className="w-72"
         />
+        {/* Hierarchy drill-down: each level appears only when the previous
+            selection has children. "All" resets to the unfiltered list. */}
+        {(() => {
+          const levels: number[] = [0];
+          for (let i = 0; i < selPath.length; i++) {
+            if (childrenMap.has(selPath[i])) levels.push(i + 1);
+          }
+          return levels.map((lvl) => {
+            const parentId = lvl > 0 ? selPath[lvl - 1] : null;
+            const options = lvl === 0 ? parentOptions : (childrenMap.get(parentId as string) ?? []);
+            const parentName = parentId ? allCategories.find((c) => c.id === parentId)?.name ?? '' : '';
+            return (
+              <select
+                key={lvl}
+                value={selPath[lvl] ?? ''}
+                onChange={(e) => selectAtLevel(lvl, e.target.value)}
+                className="border rounded px-3 py-2 text-sm bg-white"
+                aria-label={lvl === 0 ? 'Parent category' : `Sub-category level ${lvl + 1}`}
+              >
+                <option value="">{lvl === 0 ? 'All Categories' : `All in ${parentName}`}</option>
+                {options.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            );
+          });
+        })()}
       </div>
 
       {/* Delete error banner */}
