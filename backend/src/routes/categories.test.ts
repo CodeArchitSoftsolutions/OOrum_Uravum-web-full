@@ -10,9 +10,13 @@ const mockCategoryCreate = vi.fn();
 const mockCategoryUpdate = vi.fn();
 const mockCategoryDelete = vi.fn();
 const mockArticleFindMany = vi.fn();
+const mockSiteSettingFindMany = vi.fn();
 
 vi.mock('../lib/prisma', () => ({
   prisma: {
+    siteSetting: {
+      findMany: (...args: any[]) => mockSiteSettingFindMany(...args),
+    },
     category: {
       findMany: (...args: any[]) => mockCategoryFindMany(...args),
       findUnique: (...args: any[]) => mockCategoryFindUnique(...args),
@@ -92,6 +96,7 @@ vi.mock('../lib/categoryIconUpload', async (importOriginal) => {
 // ─── Test App Setup ──────────────────────────────────────────────────────────
 
 import categoriesRouter from './categories';
+import { invalidatePermissions } from '../lib/permissions';
 
 function createApp() {
   const app = express();
@@ -151,6 +156,17 @@ const authorUser = JSON.stringify({ userId: 'user-1', email: 'author@test.com', 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Stored permission matrix: EDITOR may manage categories but not delete them.
+  // Other roles/pages fall back to built-in defaults.
+  mockSiteSettingFindMany.mockResolvedValue([
+    {
+      key: 'rolePermissions',
+      value: JSON.stringify({
+        EDITOR: { categories: { access: true, actions: ['view', 'create', 'edit'] } },
+      }),
+    },
+  ]);
+  invalidatePermissions();
   mockGetCached.mockResolvedValue(null);
   mockSetCached.mockResolvedValue(undefined);
   mockInvalidateByTags.mockResolvedValue(undefined);

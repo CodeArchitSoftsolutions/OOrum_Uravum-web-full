@@ -10,6 +10,7 @@ import { requirePermission } from '../lib/permissions';
 import { uploadRateLimiter } from '../middleware/rateLimiter';
 import { encryptImage, safeDecryptImage } from '../lib/imageEncryption';
 import { audit } from '../lib/audit';
+import { parsePagination, paginatedResponse, parseSearch } from '../lib/pagination';
 
 const router = Router();
 
@@ -64,21 +65,43 @@ router.get(
   '/',
   requireAuth,
   requirePermission('media', 'view'),
-  async (_req: AuthenticatedRequest, res: Response) => {
+  async (req: AuthenticatedRequest, res: Response) => {
     try {
+      const pagination = parsePagination(req);
+      const search = parseSearch(req);
+      const mediaSelect = {
+        id: true,
+        filename: true,
+        originalUrl: true,
+        thumbnailUrl: true,
+        mediumUrl: true,
+        largeUrl: true,
+        mimeType: true,
+        size: true,
+        createdAt: true,
+      } as const;
+
+      if (pagination) {
+        const where = search
+          ? { filename: { contains: search, mode: 'insensitive' as const } }
+          : {};
+        const [media, total] = await Promise.all([
+          prisma.media.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            select: mediaSelect,
+            skip: pagination.skip,
+            take: pagination.take,
+          }),
+          prisma.media.count({ where }),
+        ]);
+        res.json(paginatedResponse(media, total, pagination));
+        return;
+      }
+
       const media = await prisma.media.findMany({
         orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          filename: true,
-          originalUrl: true,
-          thumbnailUrl: true,
-          mediumUrl: true,
-          largeUrl: true,
-          mimeType: true,
-          size: true,
-          createdAt: true,
-        },
+        select: mediaSelect,
       });
       res.json(media);
     } catch (err) {

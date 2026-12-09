@@ -4,6 +4,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
+import Pagination from '@/components/ui/Pagination';
+import { Skeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -26,7 +29,15 @@ interface PaginatedComments {
   totalPages: number;
 }
 
-type StatusFilter = 'PENDING' | 'FLAGGED' | '';
+type StatusFilter = 'PENDING' | 'FLAGGED' | 'APPROVED' | 'REJECTED' | '';
+
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'FLAGGED', label: 'Flagged' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: '', label: 'All' },
+];
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -34,10 +45,12 @@ export default function CommentsPage() {
   const { token } = useAuth();
   const { canAccess, canAction } = usePermissions();
   const canModerate = canAction('comments', 'edit');
-  const [comments, setComments] = useState<Comment[]>([]);
+  const [comments, setComments] = useState<PaginatedComments | null>(null);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('PENDING');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [actionError, setActionError] = useState('');
 
   // ─── Fetch comments ────────────────────────────────────────────────────────
@@ -47,12 +60,12 @@ export default function CommentsPage() {
     setLoading(true);
     setListError('');
     try {
-      const qs = toQueryString({ status: filter });
+      const qs = toQueryString({ status: filter, page, pageSize });
       const data = await adminFetch<PaginatedComments>(
         `/comments/admin/all${qs}`,
         { token },
       );
-      setComments(data.data);
+      setComments(data);
     } catch (err) {
       setListError(
         err instanceof AdminApiError ? err.message : 'Failed to load comments',
@@ -60,7 +73,7 @@ export default function CommentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, filter]);
+  }, [token, filter, page, pageSize]);
 
   useEffect(() => {
     if (token) fetchComments();
@@ -88,11 +101,16 @@ export default function CommentsPage() {
       });
       // Optimistically update the status badge in-place
       setComments((prev) =>
-        prev.map((c) =>
-          c.id === id
-            ? { ...c, status: action === 'approve' ? 'APPROVED' : 'REJECTED' }
-            : c,
-        ),
+        prev
+          ? {
+              ...prev,
+              data: prev.data.map((c) =>
+                c.id === id
+                  ? { ...c, status: action === 'approve' ? 'APPROVED' : 'REJECTED' }
+                  : c,
+              ),
+            }
+          : prev,
       );
     } catch (err) {
       setActionError(
@@ -120,18 +138,18 @@ export default function CommentsPage() {
       <h1 className="text-2xl font-bold mb-6">Comment Moderation</h1>
 
       {/* Status filter tabs */}
-      <div className="flex gap-3 mb-4">
-        {(['PENDING', 'FLAGGED', ''] as const).map((f) => (
+      <div className="flex gap-3 mb-4 flex-wrap">
+        {STATUS_FILTERS.map((f) => (
           <button
-            key={f}
-            onClick={() => setFilter(f)}
+            key={f.value}
+            onClick={() => { setFilter(f.value); setPage(1); }}
             className={`px-3 py-1 rounded text-sm ${
-              filter === f
+              filter === f.value
                 ? 'bg-blue-600 text-white'
                 : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
             }`}
           >
-            {f || 'All'}
+            {f.label}
           </button>
         ))}
       </div>
@@ -158,12 +176,21 @@ export default function CommentsPage() {
 
       {/* Comment list */}
       {loading ? (
-        <p className="text-gray-500 text-sm">Loading…</p>
-      ) : comments.length === 0 ? (
-        <p className="text-gray-500 text-sm">No comments found.</p>
-      ) : (
         <div className="space-y-3">
-          {comments.map((c) => (
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-lg shadow p-4 space-y-2">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          ))}
+        </div>
+      ) : !comments || comments.data.length === 0 ? (
+        <EmptyState message="No comments found." />
+      ) : (
+        <>
+        <div className="space-y-3">
+          {comments.data.map((c) => (
             <div key={c.id} className="bg-white rounded-lg shadow p-4">
               <div className="flex justify-between items-start mb-2">
                 <div>
@@ -208,6 +235,17 @@ export default function CommentsPage() {
             </div>
           ))}
         </div>
+        <Pagination
+          page={comments.page}
+          pageSize={pageSize}
+          total={comments.total}
+          totalPages={comments.totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+          pageSizeOptions={[10, 20, 50]}
+          disabled={loading}
+        />
+        </>
       )}
     </div>
   );

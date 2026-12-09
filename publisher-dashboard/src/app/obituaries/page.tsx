@@ -7,6 +7,10 @@ import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import ObituaryWizard, { type ObituaryDraft, type WizardPhase } from '@/components/ObituaryWizard';
 import ObituaryImage from '@/components/ObituaryImage';
 import { ToastContainer, useToast } from '@/components/Toast';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import { TableSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
@@ -114,15 +118,17 @@ export default function ObituariesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [counts, setCounts] = useState({ all: 0, pending: 0, approved: 0, rejected: 0 });
   const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null);
   const [imageLoadError, setImageLoadError] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Obituary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  const pageSize = 10;
 
   // Form state
   const [showForm, setShowForm] = useState(false);
@@ -155,16 +161,18 @@ export default function ObituariesPage() {
     try {
       const params: Record<string, unknown> = { page, pageSize };
       if (statusFilter) params.status = statusFilter;
+      if (search) params.search = search;
       const qs = toQueryString(params);
       const data = await adminFetch<PaginatedResponse>(`/obituaries${qs}`, { token });
       setObituaries(data.data);
+      setTotal(data.total);
       setTotalPages(data.totalPages);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'Failed to load');
     } finally {
       setLoading(false);
     }
-  }, [token, page, statusFilter]);
+  }, [token, page, pageSize, statusFilter, search]);
 
   useEffect(() => { if (token) fetchObituaries(); }, [fetchObituaries, token]);
   useEffect(() => { if (token) fetchCounts(); }, [fetchCounts, token]);
@@ -293,8 +301,12 @@ export default function ObituariesPage() {
 
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm">{error}</div>}
 
-      {/* Status filter tabs */}
-      <div className="flex gap-2 mb-4 flex-wrap">
+      {/* Search + status filter tabs */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="w-full sm:w-72">
+          <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name or submitter..." />
+        </div>
+        <div className="flex gap-2 flex-wrap">
         {[
           { key: '', label: 'All', count: counts.all },
           ...(canReview ? [
@@ -311,6 +323,7 @@ export default function ObituariesPage() {
             {tab.label} ({tab.count})
           </button>
         ))}
+        </div>
       </div>
 
       {/* Wizard: step 1 details → step 2 review & publish */}
@@ -334,7 +347,7 @@ export default function ObituariesPage() {
       )}
 
       {/* Table */}
-      {loading ? <p className="text-gray-500 text-sm">Loading…</p> : obituaries.length === 0 ? <p className="text-gray-500 text-sm">No obituaries found.</p> : (
+      {loading ? <TableSkeleton cols={6} rows={pageSize} /> : obituaries.length === 0 ? <EmptyState message={search ? 'No obituaries match your search.' : 'No obituaries found.'} /> : (
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-gray-100">
@@ -473,12 +486,16 @@ export default function ObituariesPage() {
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex justify-center gap-2 mt-4">
-          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="px-3 py-1 rounded border text-sm disabled:opacity-50">Previous</button>
-          <span className="px-3 py-1 text-sm text-gray-600">Page {page} of {totalPages}</span>
-          <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="px-3 py-1 rounded border text-sm disabled:opacity-50">Next</button>
-        </div>
+      {obituaries.length > 0 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+          pageSizeOptions={[10, 20, 50]}
+        />
       )}
 
       {deleteTarget && (

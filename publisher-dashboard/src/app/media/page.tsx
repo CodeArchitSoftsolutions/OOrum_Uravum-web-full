@@ -3,14 +3,20 @@
 import { useEffect, useState, useCallback, useRef, DragEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
-import { adminFetch, AdminApiError } from '@/lib/api';
+import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import { ToastContainer, useToast } from '@/components/Toast';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import { CardGridSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 
 // Base URL for serving uploaded files (backend origin, not the CMS origin)
 const UPLOADS_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/api$/, '');
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
 
 interface MediaItem {
   id: string;
@@ -46,8 +52,11 @@ export default function MediaPage() {
   const canUploadMedia = canAction('media', 'create');
   const canDeleteMedia = canAction('media', 'delete');
   const { toasts, showToast, dismiss } = useToast();
-  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [media, setMedia] = useState<Paginated<MediaItem> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -63,14 +72,15 @@ export default function MediaPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const data = await adminFetch<MediaItem[] | { data: MediaItem[] }>('/media', { token });
-      setMedia(Array.isArray(data) ? data : data.data ?? []);
+      const qs = toQueryString({ page, pageSize, search: search || undefined });
+      const data = await adminFetch<Paginated<MediaItem>>(`/media${qs}`, { token });
+      setMedia(data);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'Failed to load media');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, page, pageSize, search]);
 
   useEffect(() => {
     if (token) fetchMedia();
@@ -273,14 +283,25 @@ export default function MediaPage() {
       </div>
       )}
 
+      {/* Toolbar */}
+      <div className="mb-4">
+        <SearchInput
+          value={search}
+          onChange={(v) => { setSearch(v); setPage(1); }}
+          placeholder="Search by filename…"
+          className="w-72"
+        />
+      </div>
+
       {/* Grid */}
       {loading ? (
-        <p className="text-gray-500 text-sm">Loading…</p>
-      ) : media.length === 0 ? (
-        <p className="text-gray-500 text-sm">No media files yet.</p>
+        <CardGridSkeleton count={12} />
+      ) : !media || media.data.length === 0 ? (
+        <EmptyState message={search ? 'No media files match your search.' : 'No media files yet.'} />
       ) : (
+        <>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {media.map((m) => (
+          {media.data.map((m) => (
             <button
               key={m.id}
               type="button"
@@ -303,6 +324,17 @@ export default function MediaPage() {
             </button>
           ))}
         </div>
+        <Pagination
+          page={media.page}
+          pageSize={pageSize}
+          total={media.total}
+          totalPages={media.totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+          pageSizeOptions={[20, 40, 60, 100]}
+          disabled={loading}
+        />
+        </>
       )}
 
       {/* Detail Modal */}

@@ -6,6 +6,11 @@ import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError } from '@/lib/api';
 import { BUILT_IN_ROLES, type CustomRole } from '@/lib/permissions';
 import { ToastContainer, useToast } from '@/components/Toast';
+import Modal from '@/components/ui/Modal';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import { TableSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface CmsUser {
   id: string;
@@ -49,6 +54,10 @@ export default function UsersPage() {
   // CMS users state
   const [cmsUsers, setCmsUsers] = useState<Paginated<CmsUser> | null>(null);
   const [cmsPage, setCmsPage] = useState(1);
+  const [cmsPageSize, setCmsPageSize] = useState(20);
+  const [cmsSearch, setCmsSearch] = useState('');
+  const [cmsDeleteTarget, setCmsDeleteTarget] = useState<CmsUser | null>(null);
+  const [cmsDeleting, setCmsDeleting] = useState(false);
   const [cmsLoading, setCmsLoading] = useState(true);
   const [cmsError, setCmsError] = useState('');
 
@@ -65,6 +74,9 @@ export default function UsersPage() {
   // Frontend users state
   const [feUsers, setFeUsers] = useState<Paginated<FrontendUser> | null>(null);
   const [fePage, setFePage] = useState(1);
+  const [fePageSize, setFePageSize] = useState(20);
+  const [feDeleteTarget, setFeDeleteTarget] = useState<FrontendUser | null>(null);
+  const [feDeleting, setFeDeleting] = useState(false);
   const [feLoading, setFeLoading] = useState(true);
   const [feError, setFeError] = useState('');
   const [feSearch, setFeSearch] = useState('');
@@ -83,7 +95,7 @@ export default function UsersPage() {
     if (!token) return;
     setCmsLoading(true); setCmsError('');
     try {
-      const data = await adminFetch<Paginated<CmsUser>>(`/users?page=${cmsPage}&pageSize=10`, { token });
+      const data = await adminFetch<Paginated<CmsUser>>(`/users?page=${cmsPage}&pageSize=${cmsPageSize}${cmsSearch ? `&search=${encodeURIComponent(cmsSearch)}` : ''}`, { token });
       setCmsUsers(data);
       // Also load custom roles
       const settings = await adminFetch<Array<{ key: string; value: string }>>('/settings?keys=customRoles', { token });
@@ -91,20 +103,20 @@ export default function UsersPage() {
       if (rolesEntry?.value) setCustomRoles(JSON.parse(rolesEntry.value));
     } catch (err) { setCmsError(err instanceof AdminApiError ? err.message : 'Failed to load'); }
     finally { setCmsLoading(false); }
-  }, [token, cmsPage]);
+  }, [token, cmsPage, cmsPageSize, cmsSearch]);
 
   // Fetch frontend users
   const fetchFeUsers = useCallback(async () => {
     if (!token) return;
     setFeLoading(true); setFeError('');
     try {
-      const qs = `?page=${fePage}&pageSize=20${feSearch ? `&search=${encodeURIComponent(feSearch)}` : ''}`;
+      const qs = `?page=${fePage}&pageSize=${fePageSize}${feSearch ? `&search=${encodeURIComponent(feSearch)}` : ''}`;
       const data = await adminFetch<Paginated<FrontendUser>>(`/public-auth/admin/list${qs}`, { token });
       setFeUsers(data);
       return data;
     } catch (err) { setFeError(err instanceof AdminApiError ? err.message : 'Failed to load'); }
     finally { setFeLoading(false); }
-  }, [token, fePage, feSearch]);
+  }, [token, fePage, fePageSize, feSearch]);
 
   useEffect(() => { if (token && tab === 'cms') fetchCmsUsers(); }, [fetchCmsUsers, token, tab]);
   useEffect(() => { if (token && tab === 'frontend') fetchFeUsers(); }, [fetchFeUsers, token, tab]);
@@ -130,10 +142,13 @@ export default function UsersPage() {
     finally { setSubmitting(false); }
   };
 
-  const handleCmsDelete = async (id: string) => {
-    if (!confirm('Delete this CMS user?')) return;
-    try { await adminFetch(`/users/${id}`, { token: token!, method: 'DELETE' }); fetchCmsUsers(); showToast('User deleted'); }
+  const handleCmsDelete = async () => {
+    const u = cmsDeleteTarget;
+    if (!u) return;
+    setCmsDeleting(true);
+    try { await adminFetch(`/users/${u.id}`, { token: token!, method: 'DELETE' }); setCmsDeleteTarget(null); fetchCmsUsers(); showToast('User deleted'); }
     catch { setCmsError('Failed to delete'); }
+    finally { setCmsDeleting(false); }
   };
 
   // Frontend user actions
@@ -176,10 +191,13 @@ export default function UsersPage() {
     }
   };
 
-  const deleteFeUser = async (id: string) => {
-    if (!confirm('Delete this frontend user? This cannot be undone.')) return;
-    try { await adminFetch(`/public-auth/admin/${id}`, { token: token!, method: 'DELETE' }); fetchFeUsers(); setSelectedUser(null); showToast('User deleted'); }
+  const deleteFeUser = async () => {
+    const u = feDeleteTarget;
+    if (!u) return;
+    setFeDeleting(true);
+    try { await adminFetch(`/public-auth/admin/${u.id}`, { token: token!, method: 'DELETE' }); setFeDeleteTarget(null); fetchFeUsers(); setSelectedUser(null); showToast('User deleted'); }
     catch { setFeError('Failed to delete'); }
+    finally { setFeDeleting(false); }
   };
 
   // Live cooldown countdowns for the selected user's reset/temp-password actions
@@ -282,9 +300,13 @@ export default function UsersPage() {
         <>
           {cmsError && <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm">{cmsError}</div>}
 
+          <div className="mb-4">
+            <SearchInput value={cmsSearch} onChange={(v) => { setCmsSearch(v); setCmsPage(1); }} placeholder="Search by name or email..." />
+          </div>
+
           {showForm && (
-            <form onSubmit={handleCmsSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
-              <h2 className="font-semibold">{editingId ? 'Edit User' : 'New CMS User'}</h2>
+            <Modal title={editingId ? 'Edit User' : 'New CMS User'} onClose={resetForm} maxWidth="md">
+              <form onSubmit={handleCmsSubmit} className="space-y-3">
               {formError && <p className="text-red-600 text-sm">{formError}</p>}
               <input value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="Name" required className="w-full border rounded px-3 py-2 text-sm" />
               <input value={formEmail} onChange={(e) => setFormEmail(e.target.value)} placeholder="Email" type="email" required className="w-full border rounded px-3 py-2 text-sm" />
@@ -302,9 +324,10 @@ export default function UsersPage() {
                 <button type="button" onClick={resetForm} className="bg-gray-200 px-4 py-2 rounded text-sm">Cancel</button>
               </div>
             </form>
+            </Modal>
           )}
 
-          {cmsLoading ? <p className="text-gray-500 text-sm">Loading…</p> : !cmsUsers || cmsUsers.data.length === 0 ? <p className="text-gray-500 text-sm">No CMS users.</p> : (
+          {cmsLoading ? <TableSkeleton cols={5} rows={cmsPageSize} /> : !cmsUsers || cmsUsers.data.length === 0 ? <EmptyState message={cmsSearch ? 'No users match your search.' : 'No CMS users.'} /> : (
             <div className="bg-white rounded-lg shadow overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-gray-100">
@@ -330,7 +353,7 @@ export default function UsersPage() {
                       <td className="px-4 py-2 text-gray-500 text-xs">{formatDate(u.createdAt)}</td>
                       <td className="px-4 py-2 flex gap-2">
                         <button onClick={() => openEdit(u)} className="text-blue-600 hover:underline text-xs">Edit</button>
-                        <button onClick={() => handleCmsDelete(u.id)} className="text-red-600 hover:underline text-xs">Delete</button>
+                        <button onClick={() => setCmsDeleteTarget(u)} className="text-red-600 hover:underline text-xs">Delete</button>
                       </td>
                     </tr>
                   ))}
@@ -338,14 +361,30 @@ export default function UsersPage() {
               </table>
             </div>
           )}
-          {cmsUsers && cmsUsers.totalPages > 1 && (
-            <div className="flex justify-center gap-2 mt-4">
-              <button disabled={cmsPage <= 1} onClick={() => setCmsPage(cmsPage - 1)} className="px-3 py-1 rounded border text-sm disabled:opacity-50">Prev</button>
-              <span className="px-3 py-1 text-sm text-gray-600">Page {cmsPage} of {cmsUsers.totalPages}</span>
-              <button disabled={cmsPage >= cmsUsers.totalPages} onClick={() => setCmsPage(cmsPage + 1)} className="px-3 py-1 rounded border text-sm disabled:opacity-50">Next</button>
-            </div>
+          {cmsUsers && (
+            <Pagination
+              page={cmsUsers.page}
+              totalPages={cmsUsers.totalPages}
+              total={cmsUsers.total}
+              pageSize={cmsUsers.pageSize}
+              onPageChange={setCmsPage}
+              onPageSizeChange={(s) => { setCmsPageSize(s); setCmsPage(1); }}
+            />
           )}
         </>
+      )}
+
+      {/* CMS user delete confirmation */}
+      {cmsDeleteTarget && (
+        <Modal title="Delete CMS User" onClose={() => setCmsDeleteTarget(null)} maxWidth="sm">
+          <p className="text-sm text-gray-600 mb-5">
+            Delete <span className="font-medium text-gray-900">{cmsDeleteTarget.name}</span> ({cmsDeleteTarget.email})? This cannot be undone.
+          </p>
+          <div className="flex gap-3">
+            <button onClick={() => setCmsDeleteTarget(null)} className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200">Cancel</button>
+            <button onClick={handleCmsDelete} disabled={cmsDeleting} className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">{cmsDeleting ? 'Deleting…' : 'Delete'}</button>
+          </div>
+        </Modal>
       )}
 
       {/* ─── Frontend Users Tab ─────────────────────────────────────────── */}
@@ -355,16 +394,10 @@ export default function UsersPage() {
 
           {/* Search */}
           <div className="mb-4">
-            <input
-              type="text"
-              value={feSearch}
-              onChange={(e) => { setFeSearch(e.target.value); setFePage(1); }}
-              placeholder="Search by name, email, or phone..."
-              className="w-full max-w-md border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
+            <SearchInput value={feSearch} onChange={(v) => { setFeSearch(v); setFePage(1); }} placeholder="Search by name, email, or phone..." className="w-full max-w-md" />
           </div>
 
-          {feLoading ? <p className="text-gray-500 text-sm">Loading…</p> : !feUsers || feUsers.data.length === 0 ? <p className="text-gray-500 text-sm">No frontend users found.</p> : (
+          {feLoading ? <TableSkeleton cols={6} rows={fePageSize} /> : !feUsers || feUsers.data.length === 0 ? <EmptyState message={feSearch ? 'No users match your search.' : 'No frontend users found.'} /> : (
             <div className="bg-white rounded-lg shadow overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-gray-100">
@@ -407,14 +440,30 @@ export default function UsersPage() {
               </table>
             </div>
           )}
-          {feUsers && feUsers.totalPages > 1 && (
-            <div className="flex justify-center gap-2 mt-4">
-              <button disabled={fePage <= 1} onClick={() => setFePage(fePage - 1)} className="px-3 py-1 rounded border text-sm disabled:opacity-50">Prev</button>
-              <span className="px-3 py-1 text-sm text-gray-600">Page {fePage} of {feUsers.totalPages}</span>
-              <button disabled={fePage >= feUsers.totalPages} onClick={() => setFePage(fePage + 1)} className="px-3 py-1 rounded border text-sm disabled:opacity-50">Next</button>
-            </div>
+          {feUsers && (
+            <Pagination
+              page={feUsers.page}
+              totalPages={feUsers.totalPages}
+              total={feUsers.total}
+              pageSize={feUsers.pageSize}
+              onPageChange={setFePage}
+              onPageSizeChange={(s) => { setFePageSize(s); setFePage(1); }}
+            />
           )}
         </>
+      )}
+
+      {/* Frontend user delete confirmation */}
+      {feDeleteTarget && (
+        <Modal title="Delete Frontend User" onClose={() => setFeDeleteTarget(null)} maxWidth="sm">
+          <p className="text-sm text-gray-600 mb-5">
+            Permanently delete <span className="font-medium text-gray-900">{feDeleteTarget.name}</span> ({feDeleteTarget.email})? This cannot be undone.
+          </p>
+          <div className="flex gap-3">
+            <button onClick={() => setFeDeleteTarget(null)} className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200">Cancel</button>
+            <button onClick={deleteFeUser} disabled={feDeleting} className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">{feDeleting ? 'Deleting…' : 'Delete permanently'}</button>
+          </div>
+        </Modal>
       )}
 
       {/* Unlock confirmation modal */}
@@ -557,7 +606,7 @@ export default function UsersPage() {
 
               {/* Delete */}
               <button
-                onClick={() => deleteFeUser(selectedUser.id)}
+                onClick={() => setFeDeleteTarget(selectedUser)}
                 className="w-full py-2.5 rounded-lg text-sm font-medium bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-colors"
               >
                 🗑️ Delete Account Permanently

@@ -124,13 +124,26 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const where: Record<string, unknown> = {};
 
     if (cmsUser && typeof status === 'string' && status) {
-      if (!(ARTICLE_STATUSES as readonly string[]).includes(status)) {
-        res.status(400).json({
-          error: { code: 'VALIDATION_ERROR', message: 'Invalid status filter' },
-        });
-        return;
+      if (status === 'all') {
+        // CMS "All" tab — no status constraint
+      } else if (status.includes(',')) {
+        const statuses = status.split(',').map((s) => s.trim()).filter(Boolean);
+        if (!statuses.every((s) => (ARTICLE_STATUSES as readonly string[]).includes(s))) {
+          res.status(400).json({
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid status filter' },
+          });
+          return;
+        }
+        where.status = { in: statuses };
+      } else {
+        if (!(ARTICLE_STATUSES as readonly string[]).includes(status)) {
+          res.status(400).json({
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid status filter' },
+          });
+          return;
+        }
+        where.status = status;
       }
-      where.status = status;
     } else {
       where.status = 'PUBLISHED';
     }

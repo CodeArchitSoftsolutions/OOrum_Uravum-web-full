@@ -17,6 +17,7 @@ import { CATEGORY_ICON_KEYS, isCategoryIconKey } from '../lib/categoryIcons';
 import { storeCategoryIcon, isValidIconUrl } from '../lib/categoryIconUpload';
 import { isValidPath } from '../lib/path';
 import { audit } from '../lib/audit';
+import { parsePagination, paginatedResponse, parseSearch } from '../lib/pagination';
 
 const router = Router();
 
@@ -77,8 +78,41 @@ const updateCategorySchema = z.object({
 
 // ─── GET / — List all categories with hierarchy ───────────────────────────────
 
-router.get('/', async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const pagination = parsePagination(req);
+    const search = parseSearch(req);
+
+    // Paginated mode returns a flat list for CMS management tables —
+    // the default cached response keeps the full hierarchy for the public site.
+    if (pagination) {
+      const where = search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              { slug: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {};
+      const [categories, total] = await Promise.all([
+        prisma.category.findMany({
+          where,
+          select: {
+            id: true, name: true, slug: true, path: true, description: true,
+            parentId: true, iconUrl: true, iconKey: true,
+            parent: { select: { id: true, name: true } },
+            _count: { select: { articles: true } },
+          },
+          orderBy: [{ parentId: 'asc' }, { name: 'asc' }],
+          skip: pagination.skip,
+          take: pagination.take,
+        }),
+        prisma.category.count({ where }),
+      ]);
+      res.json(paginatedResponse(categories, total, pagination));
+      return;
+    }
+
     const cacheKey = 'categories:list:v2';
 
     const cached = await getCached<unknown>(cacheKey);

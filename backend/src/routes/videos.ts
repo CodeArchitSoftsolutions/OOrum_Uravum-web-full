@@ -7,6 +7,7 @@ import { invalidateByTags } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
 import { generateUniqueSlug } from '../lib/slug';
 import { audit } from '../lib/audit';
+import { parsePagination, paginatedResponse, parseSearch } from '../lib/pagination';
 
 const router = Router();
 
@@ -95,7 +96,39 @@ router.delete('/categories/:id', requireAuth, requirePermission('videos', 'delet
 router.get('/', async (req: Request, res: Response) => {
   try {
     const isAdmin = req.headers.authorization?.startsWith('Bearer ');
-    const where = isAdmin ? {} : { active: true };
+    const where: Record<string, unknown> = isAdmin ? {} : { active: true };
+
+    const pagination = parsePagination(req);
+    const search = parseSearch(req);
+    const categoryId = typeof req.query.categoryId === 'string' ? req.query.categoryId : undefined;
+    const activeParam = req.query.active;
+
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+    if (categoryId) where.categoryId = categoryId;
+    if (isAdmin && (activeParam === 'true' || activeParam === 'false')) {
+      where.active = activeParam === 'true';
+    }
+
+    if (pagination) {
+      const [videos, total] = await Promise.all([
+        prisma.videoPost.findMany({
+          where,
+          include: { category: true },
+          orderBy: [{ order: 'asc' }, { publishedAt: 'desc' }],
+          skip: pagination.skip,
+          take: pagination.take,
+        }),
+        prisma.videoPost.count({ where }),
+      ]);
+      res.json(paginatedResponse(videos, total, pagination));
+      return;
+    }
+
     const videos = await prisma.videoPost.findMany({
       where,
       include: { category: true },

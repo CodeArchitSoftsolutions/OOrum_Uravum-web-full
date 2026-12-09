@@ -13,6 +13,7 @@ import {
 import { generateUniqueSlug } from '../lib/slug';
 import { revalidateFrontend } from '../lib/revalidate';
 import { audit } from '../lib/audit';
+import { parsePagination, paginatedResponse, parseSearch } from '../lib/pagination';
 
 const router = Router();
 
@@ -28,8 +29,27 @@ const updateTagSchema = z.object({
 
 // ─── GET / — List all tags ───────────────────────────────────────────────────
 
-router.get('/', async (_req: AuthenticatedRequest, res: Response) => {
+router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const pagination = parsePagination(req);
+    const search = parseSearch(req);
+
+    if (pagination) {
+      const where = search ? { name: { contains: search, mode: 'insensitive' as const } } : {};
+      const [tags, total] = await Promise.all([
+        prisma.tag.findMany({
+          where,
+          include: { _count: { select: { articles: true } } },
+          orderBy: { name: 'asc' },
+          skip: pagination.skip,
+          take: pagination.take,
+        }),
+        prisma.tag.count({ where }),
+      ]);
+      res.json(paginatedResponse(tags, total, pagination));
+      return;
+    }
+
     const cacheKey = 'tags:list';
 
     const cached = await getCached<unknown>(cacheKey);

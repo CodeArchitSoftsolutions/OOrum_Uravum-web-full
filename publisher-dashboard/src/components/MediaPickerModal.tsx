@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef, DragEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { adminFetch, AdminApiError } from '@/lib/api';
+import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
+import SearchInput from '@/components/ui/SearchInput';
 
 export const UPLOADS_BASE = (
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'
@@ -84,9 +85,15 @@ interface Props {
   prefer?: 'medium' | 'large' | 'original' | 'thumbnail';
 }
 
+interface PaginatedMedia { data: MediaItem[]; total: number; page: number; pageSize: number; totalPages: number; }
+
+const PICKER_PAGE_SIZE = 30;
+
 export default function MediaPickerModal({ onSelect, onClose, prefer = 'medium' }: Props) {
   const { token } = useAuth();
-  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [media, setMedia] = useState<PaginatedMedia | null>(null);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -103,14 +110,15 @@ export default function MediaPickerModal({ onSelect, onClose, prefer = 'medium' 
     if (!token) return;
     setLoading(true);
     try {
-      const data = await adminFetch<MediaItem[]>('/media', { token });
-      setMedia(Array.isArray(data) ? data : []);
+      const qs = toQueryString({ page, pageSize: PICKER_PAGE_SIZE, search: search || undefined });
+      const data = await adminFetch<PaginatedMedia>(`/media${qs}`, { token });
+      setMedia(data);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'Failed to load media');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, page, search]);
 
   useEffect(() => { fetchMedia(); }, [fetchMedia]);
 
@@ -266,15 +274,24 @@ export default function MediaPickerModal({ onSelect, onClose, prefer = 'medium' 
 
           {/* Library grid */}
           <div>
-            <h3 className="text-sm font-medium text-gray-700 mb-3">Or select from library</h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-medium text-gray-700">Or select from library</h3>
+              <SearchInput
+                value={search}
+                onChange={(v) => { setSearch(v); setPage(1); }}
+                placeholder="Search files…"
+                className="w-48"
+              />
+            </div>
             {error && <p className="text-red-600 text-sm mb-3">{error}</p>}
             {loading ? (
               <p className="text-gray-500 text-sm">Loading…</p>
-            ) : media.length === 0 ? (
-              <p className="text-gray-500 text-sm">No images uploaded yet.</p>
+            ) : !media || media.data.length === 0 ? (
+              <p className="text-gray-500 text-sm">{search ? 'No files match your search.' : 'No images uploaded yet.'}</p>
             ) : (
+              <>
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                {media.map((item) => (
+                {media.data.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -296,6 +313,24 @@ export default function MediaPickerModal({ onSelect, onClose, prefer = 'medium' 
                   </button>
                 ))}
               </div>
+              {media.totalPages > 1 && (
+                <div className="flex items-center justify-between mt-3 text-xs text-gray-500">
+                  <span>Page {media.page} of {media.totalPages} ({media.total} files)</span>
+                  <div className="flex gap-2">
+                    <button
+                      disabled={page <= 1 || loading}
+                      onClick={() => setPage((p) => p - 1)}
+                      className="px-3 py-1 rounded border disabled:opacity-50 hover:bg-gray-50"
+                    >Prev</button>
+                    <button
+                      disabled={page >= media.totalPages || loading}
+                      onClick={() => setPage((p) => p + 1)}
+                      className="px-3 py-1 rounded border disabled:opacity-50 hover:bg-gray-50"
+                    >Next</button>
+                  </div>
+                </div>
+              )}
+              </>
             )}
           </div>
         </div>

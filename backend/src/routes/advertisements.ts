@@ -7,6 +7,7 @@ import { invalidateByTags } from '../lib/cache';
 import { revalidateFrontend } from '../lib/revalidate';
 import { sanitizeHtml } from '../lib/sanitize';
 import { audit } from '../lib/audit';
+import { parsePagination, paginatedResponse, parseSearch } from '../lib/pagination';
 
 const router = Router();
 
@@ -64,10 +65,39 @@ router.get('/', async (req: Request, res: Response) => {
       position = parsed.data;
     }
 
-    const where = {
+    const where: Record<string, unknown> = {
       ...(isAdmin ? {} : { active: true }),
       ...(position ? { position } : {}),
     };
+
+    const pagination = parsePagination(req);
+    const search = parseSearch(req);
+    const activeParam = req.query.active;
+
+    if (isAdmin && (activeParam === 'true' || activeParam === 'false')) {
+      where.active = activeParam === 'true';
+    }
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    if (pagination) {
+      const [ads, total] = await Promise.all([
+        prisma.advertisement.findMany({
+          where,
+          orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
+          skip: pagination.skip,
+          take: pagination.take,
+        }),
+        prisma.advertisement.count({ where }),
+      ]);
+      res.json(paginatedResponse(ads, total, pagination));
+      return;
+    }
+
     const ads = await prisma.advertisement.findMany({
       where,
       orderBy: { order: 'asc' },

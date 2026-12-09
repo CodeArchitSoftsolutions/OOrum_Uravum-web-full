@@ -3,7 +3,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
-import { adminFetch } from '@/lib/api';
+import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
+import Modal from '@/components/ui/Modal';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import { CardGridSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
+import { ToastContainer, useToast } from '@/components/Toast';
+
+interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
 
 interface VideoCat {
   id: string;
@@ -56,14 +64,21 @@ function toSlug(name: string): string {
 export default function VideosPage() {
   const { token } = useAuth();
   const { canAction } = usePermissions();
+  const { toasts, showToast, dismiss } = useToast();
   const canCreateVideo = canAction('videos', 'create');
   const canEditVideo = canAction('videos', 'edit');
   const canDeleteVideo = canAction('videos', 'delete');
-  const [videos, setVideos] = useState<VideoPost[]>([]);
+  const [videos, setVideos] = useState<Paginated<VideoPost> | null>(null);
   const [categories, setCategories] = useState<VideoCat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // List state
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState('');
 
   // Form state
   const [showForm, setShowForm] = useState(false);
@@ -88,23 +103,37 @@ export default function VideosPage() {
   // Filter
   const [filterCat, setFilterCat] = useState('');
 
-  const fetchData = useCallback(async () => {
+  const fetchVideos = useCallback(async () => {
     if (!token) return;
+    setLoading(true);
+    setError('');
     try {
-      const [vids, cats] = await Promise.all([
-        adminFetch<VideoPost[]>('/videos', { token, headers: { Authorization: `Bearer ${token}` } }),
-        adminFetch<VideoCat[]>('/videos/categories', { token }),
-      ]);
-      setVideos(vids);
-      setCategories(cats);
+      const qs = toQueryString({
+        page, pageSize, search: search || undefined,
+        categoryId: filterCat || undefined,
+        active: activeFilter || undefined,
+      });
+      const data = await adminFetch<Paginated<VideoPost>>(`/videos${qs}`, { token });
+      setVideos(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch data');
+      setError(err instanceof AdminApiError ? err.message : 'Failed to fetch videos');
     } finally {
       setLoading(false);
     }
+  }, [token, page, pageSize, search, filterCat, activeFilter]);
+
+  const fetchCategories = useCallback(async () => {
+    if (!token) return;
+    try {
+      const cats = await adminFetch<VideoCat[]>('/videos/categories', { token });
+      setCategories(cats);
+    } catch { /* categories optional */ }
   }, [token]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchVideos();
+    fetchCategories();
+  }, [fetchVideos, fetchCategories]);
 
   const resetForm = () => {
     setTitle(''); setDescription(''); setVideoUrl(''); setPlatform('youtube');
@@ -130,8 +159,8 @@ export default function VideosPage() {
         await adminFetch('/videos', { method: 'POST', token, body: JSON.stringify(body) });
         setSuccess('Video created');
       }
-      resetForm(); fetchData();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to save'); }
+      resetForm(); fetchVideos();
+    } catch (err) { setError(err instanceof AdminApiError ? err.message : 'Failed to save'); }
     finally { setSubmitting(false); }
   };
 
@@ -139,8 +168,8 @@ export default function VideosPage() {
     if (!token) return;
     try {
       await adminFetch(`/videos/${id}`, { method: 'DELETE', token });
-      setSuccess('Video deleted'); setDeleteId(null); fetchData();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete'); }
+      setSuccess('Video deleted'); setDeleteId(null); fetchVideos();
+    } catch (err) { setError(err instanceof AdminApiError ? err.message : 'Failed to delete'); }
   };
 
   const handleCreateCat = async (e: React.FormEvent) => {
@@ -151,24 +180,23 @@ export default function VideosPage() {
         method: 'POST', token,
         body: JSON.stringify({ name: newCatName.trim(), slug: toSlug(newCatName.trim()) }),
       });
-      setNewCatName(''); setShowCatForm(false); setSuccess('Category created'); fetchData();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create category'); }
+      setNewCatName(''); setShowCatForm(false); setSuccess('Category created'); fetchCategories(); fetchVideos();
+    } catch (err) { setError(err instanceof AdminApiError ? err.message : 'Failed to create category'); }
   };
 
   const handleDeleteCat = async (id: string) => {
     if (!token) return;
     try {
       await adminFetch(`/videos/categories/${id}`, { method: 'DELETE', token });
-      setSuccess('Category deleted'); fetchData();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete category'); }
+      setSuccess('Category deleted'); fetchCategories(); fetchVideos();
+    } catch (err) { setError(err instanceof AdminApiError ? err.message : 'Failed to delete category'); }
   };
 
-  const filteredVideos = filterCat ? videos.filter((v) => v.categoryId === filterCat) : videos;
-
-  if (loading) return <div className="p-6 text-gray-500">Loading videos…</div>;
+  const filteredVideos = videos?.data ?? [];
 
   return (
     <div className="max-w-6xl mx-auto">
+      <ToastContainer toasts={toasts} onDismiss={dismiss} />
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold">🎬 Video Posts</h1>
@@ -181,10 +209,37 @@ export default function VideosPage() {
           </button>
           )}
           {canCreateVideo && (
-          <button onClick={() => { resetForm(); setShowForm(!showForm); }} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
-            {showForm ? 'Cancel' : '+ Add Video'}
+          <button onClick={() => { resetForm(); setShowForm(true); }} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
+            + Add Video
           </button>
           )}
+        </div>
+      </div>
+
+      {/* Toolbar: search + filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <SearchInput
+          value={search}
+          onChange={(v) => { setSearch(v); setPage(1); }}
+          placeholder="Search videos…"
+          className="w-64"
+        />
+        <div className="flex gap-1">
+          {[
+            { value: '', label: 'All' },
+            { value: 'true', label: 'Active' },
+            { value: 'false', label: 'Inactive' },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => { setActiveFilter(opt.value); setPage(1); }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
+                activeFilter === opt.value ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -216,10 +271,13 @@ export default function VideosPage() {
         </div>
       )}
 
-      {/* Create/Edit Form */}
+      {/* Create/Edit Form modal */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="mb-6 bg-white rounded-xl shadow-sm border p-6 space-y-4">
-          <h2 className="text-lg font-semibold">{editingId ? 'Edit Video' : 'Add New Video'}</h2>
+        <Modal
+          title={editingId ? 'Edit Video' : 'Add New Video'}
+          onClose={resetForm}
+        >
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
             <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Video title" />
@@ -271,29 +329,26 @@ export default function VideosPage() {
             <button type="button" onClick={resetForm} className="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg text-sm font-medium hover:bg-gray-300">Cancel</button>
           </div>
         </form>
+        </Modal>
       )}
 
       {/* Filter by category */}
       {categories.length > 0 && (
         <div className="flex gap-2 mb-4 flex-wrap">
-          <button onClick={() => setFilterCat('')} className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${!filterCat ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>All ({videos.length})</button>
-          {categories.map((c) => {
-            const count = videos.filter((v) => v.categoryId === c.id).length;
-            return (
-              <button key={c.id} onClick={() => setFilterCat(c.id)} className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${filterCat === c.id ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-                {c.name} ({count})
-              </button>
-            );
-          })}
+          <button onClick={() => { setFilterCat(''); setPage(1); }} className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${!filterCat ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>All</button>
+          {categories.map((c) => (
+            <button key={c.id} onClick={() => { setFilterCat(c.id); setPage(1); }} className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${filterCat === c.id ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+              {c.name}
+            </button>
+          ))}
         </div>
       )}
 
       {/* Video List */}
-      {filteredVideos.length === 0 ? (
-        <div className="text-center py-16 bg-white rounded-xl shadow-sm border">
-          <span className="text-5xl mb-4 block">🎬</span>
-          <p className="text-gray-500 text-sm">{filterCat ? 'No videos in this category.' : 'No videos yet. Add your first video post.'}</p>
-        </div>
+      {loading ? (
+        <CardGridSkeleton count={pageSize > 20 ? 12 : 8} />
+      ) : filteredVideos.length === 0 ? (
+        <EmptyState message={filterCat || search || activeFilter ? 'No videos match your filters.' : 'No videos yet. Add your first video post.'} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredVideos.map((v) => {
@@ -339,18 +394,28 @@ export default function VideosPage() {
         </div>
       )}
 
+      {videos && videos.total > 0 && (
+        <Pagination
+          page={videos.page}
+          pageSize={pageSize}
+          total={videos.total}
+          totalPages={videos.totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+          pageSizeOptions={[10, 20, 50, 100]}
+          disabled={loading}
+        />
+      )}
+
       {/* Delete Modal */}
       {deleteId && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setDeleteId(null)}>
-          <div className="bg-white rounded-xl p-6 max-w-sm mx-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-bold mb-2">Delete Video?</h3>
-            <p className="text-sm text-gray-600 mb-4">This cannot be undone.</p>
-            <div className="flex gap-3">
-              <button onClick={() => handleDelete(deleteId)} className="flex-1 bg-red-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-red-700">Delete</button>
-              <button onClick={() => setDeleteId(null)} className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-300">Cancel</button>
-            </div>
+        <Modal title="Delete Video?" onClose={() => setDeleteId(null)} maxWidth="max-w-sm" hideClose>
+          <p className="text-sm text-gray-600 mb-4">This cannot be undone.</p>
+          <div className="flex gap-3">
+            <button onClick={() => handleDelete(deleteId)} className="flex-1 bg-red-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-red-700">Delete</button>
+            <button onClick={() => setDeleteId(null)} className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-300">Cancel</button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -251,10 +251,22 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     const canReview = await hasAction(req.user?.role ?? '', 'obituaries', 'publish');
     const isStaff = req.user ? await hasAccess(req.user.role, 'obituaries') : false;
     const statusFilter = req.query.status as string | undefined;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
 
-    const where = canReview
+    const where: Record<string, unknown> = canReview
       ? (statusFilter ? { status: statusFilter } : {})
       : { status: 'APPROVED' };
+
+    // Search is staff-only and limited to non-private fields so it cannot be
+    // used as an existence oracle for family/life-story data.
+    if (canReview && search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { otherNames: { contains: search, mode: 'insensitive' } },
+        { submitterName: { contains: search, mode: 'insensitive' } },
+        { submitterEmail: { contains: search, mode: 'insensitive' } },
+      ];
+    }
 
     const [data, total] = await Promise.all([
       prisma.obituary.findMany({

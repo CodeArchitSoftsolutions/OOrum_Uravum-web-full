@@ -7,6 +7,10 @@ import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import RichTextEditor from '@/components/RichTextEditor';
 import ImageUploadField from '@/components/ImageUploadField';
 import { ToastContainer, useToast } from '@/components/Toast';
+import Modal from '@/components/ui/Modal';
+import Pagination from '@/components/ui/Pagination';
+import { TableSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 
 const UPLOADS_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/api$/, '');
 
@@ -80,6 +84,7 @@ export default function ArticlesPage() {
   // List state
   const [articles, setArticles] = useState<PaginatedArticles | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -120,43 +125,18 @@ export default function ArticlesPage() {
     setLoading(true);
     setListError('');
     try {
-      const params: Record<string, unknown> = { page, pageSize: 10 };
-      if (statusFilter) {
-        params.status = statusFilter;
-      }
-
-      if (!statusFilter) {
-        // Fetch all statuses in parallel for "All" tab since backend defaults to PUBLISHED only
-        const [draft, published, archived] = await Promise.all([
-          adminFetch<PaginatedArticles>(`/articles${toQueryString({ page, pageSize: 10, status: 'DRAFT' })}`, { token }),
-          adminFetch<PaginatedArticles>(`/articles${toQueryString({ page, pageSize: 10, status: 'PUBLISHED' })}`, { token }),
-          adminFetch<PaginatedArticles>(`/articles${toQueryString({ page, pageSize: 10, status: 'ARCHIVED' })}`, { token }),
-        ]);
-        // Merge and sort by updatedAt desc
-        const allData = [...draft.data, ...published.data, ...archived.data]
-          .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-          .slice(0, 10);
-        const total = draft.total + published.total + archived.total;
-        setArticles({
-          data: allData,
-          total,
-          page,
-          pageSize: 10,
-          totalPages: Math.ceil(total / 10),
-        });
-      } else {
-        const data = await adminFetch<PaginatedArticles>(
-          `/articles${toQueryString(params)}`,
-          { token },
-        );
-        setArticles(data);
-      }
+      // '' (All tab) maps to status=all — single server-paginated request
+      const data = await adminFetch<PaginatedArticles>(
+        `/articles${toQueryString({ page, pageSize, status: statusFilter || 'all' })}`,
+        { token },
+      );
+      setArticles(data);
     } catch (err) {
       setListError(err instanceof AdminApiError ? err.message : 'Failed to load articles');
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, token]);
+  }, [page, pageSize, statusFilter, token]);
 
   // ─── Fetch categories and tags for dropdowns ─────────────────────────────
 
@@ -253,9 +233,9 @@ export default function ArticlesPage() {
         // Prepend new article to list
         setArticles(prev => prev ? {
           ...prev,
-          data: [created, ...prev.data].slice(0, 10),
+          data: [created, ...prev.data].slice(0, pageSize),
           total: prev.total + 1,
-          totalPages: Math.ceil((prev.total + 1) / 10),
+          totalPages: Math.ceil((prev.total + 1) / pageSize),
         } : null);
       }
       resetForm();
@@ -313,7 +293,7 @@ export default function ArticlesPage() {
       ...prev,
       data: prev.data.filter(a => a.id !== deleteId),
       total: prev.total - 1,
-      totalPages: Math.max(1, Math.ceil((prev.total - 1) / 10)),
+      totalPages: Math.max(1, Math.ceil((prev.total - 1) / pageSize)),
     } : null);
     const idToDelete = deleteId;
     setDeleteId(null);
@@ -418,10 +398,14 @@ export default function ArticlesPage() {
         ))}
       </div>
 
-      {/* Create/Edit form */}
+      {/* Create/Edit form modal */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
-          <h2 className="font-semibold">{editingId ? 'Edit Article' : 'New Article'}</h2>
+        <Modal
+          title={editingId ? 'Edit Article' : 'New Article'}
+          onClose={resetForm}
+          maxWidth="max-w-3xl"
+        >
+        <form onSubmit={handleSubmit} className="space-y-3">
 
           {formError && <p className="text-red-600 text-sm">{formError}</p>}
 
@@ -569,6 +553,7 @@ export default function ArticlesPage() {
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {/* List error */}
@@ -581,9 +566,9 @@ export default function ArticlesPage() {
 
       {/* Article list */}
       {loading ? (
-        <p className="text-gray-500 text-sm">Loading…</p>
+        <TableSkeleton rows={8} cols={6} />
       ) : !articles || articles.data.length === 0 ? (
-        <p className="text-gray-500 text-sm">No articles found.</p>
+        <EmptyState message="No articles found." />
       ) : (
         <>
           <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -650,28 +635,16 @@ export default function ArticlesPage() {
             </table>
           </div>
 
-          {/* Pagination */}
-          <div className="flex justify-between items-center mt-4 text-sm">
-            <span className="text-gray-500">
-              Page {articles.page} of {articles.totalPages} ({articles.total} total)
-            </span>
-            <div className="flex gap-2">
-              <button
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-                className="px-3 py-1 rounded bg-gray-200 disabled:opacity-50"
-              >
-                Prev
-              </button>
-              <button
-                disabled={page >= articles.totalPages}
-                onClick={() => setPage(page + 1)}
-                className="px-3 py-1 rounded bg-gray-200 disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={articles.page}
+            pageSize={pageSize}
+            total={articles.total}
+            totalPages={articles.totalPages}
+            onPageChange={setPage}
+            onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+            pageSizeOptions={[10, 20, 50, 100]}
+            disabled={loading}
+          />
         </>
       )}
 

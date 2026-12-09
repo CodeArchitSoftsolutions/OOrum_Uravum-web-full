@@ -135,9 +135,20 @@ async (req: AuthenticatedRequest, res: Response) => {
       const page = Math.max(1, parseInt(req.query.page as string) || 1);
       const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize as string) || 10));
       const skip = (page - 1) * pageSize;
+      const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+
+      const where = search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              { email: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {};
 
       const [data, total] = await Promise.all([
         prisma.user.findMany({
+          where,
           select: {
             id: true, email: true, name: true, slug: true, role: true,
             bio: true, profileImage: true, socialLinks: true, createdAt: true, updatedAt: true,
@@ -146,7 +157,7 @@ async (req: AuthenticatedRequest, res: Response) => {
           skip,
           take: pageSize,
         }),
-        prisma.user.count(),
+        prisma.user.count({ where }),
       ]);
 
       const totalPages = Math.ceil(total / pageSize);

@@ -3,8 +3,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
-import { adminFetch, AdminApiError } from '@/lib/api';
+import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import { ToastContainer, useToast } from '@/components/Toast';
+import Modal from '@/components/ui/Modal';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import { TableSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -12,7 +17,10 @@ interface Tag {
   id: string;
   name: string;
   slug: string;
+  _count?: { articles: number };
 }
+
+interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -20,8 +28,13 @@ export default function TagsPage() {
   const { token } = useAuth();
   const { canAction } = usePermissions();
   const { toasts, showToast, dismiss } = useToast();
-  const [tags, setTags] = useState<Tag[]>([]);
+  const [tags, setTags] = useState<Paginated<Tag> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [search, setSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Tag | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [listError, setListError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
@@ -49,14 +62,15 @@ export default function TagsPage() {
     setLoading(true);
     setListError('');
     try {
-      const data = await adminFetch<Tag[]>('/tags', { token });
+      const qs = toQueryString({ page, pageSize, search: search || undefined });
+      const data = await adminFetch<Paginated<Tag>>(`/tags${qs}`, { token });
       setTags(data);
     } catch (err) {
       setListError(err instanceof AdminApiError ? err.message : 'Failed to load tags');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, page, pageSize, search]);
 
   useEffect(() => {
     if (token) fetchTags();
@@ -130,18 +144,22 @@ export default function TagsPage() {
 
   // ─── Delete handler ────────────────────────────────────────────────────────
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this tag?')) return;
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setDeleteError('');
     try {
-      await adminFetch(`/tags/${id}`, {
+      await adminFetch(`/tags/${deleteTarget.id}`, {
         token: token!,
         method: 'DELETE',
       });
+      setDeleteTarget(null);
       fetchTags();
       showToast('Tag deleted');
     } catch (err) {
       setDeleteError(err instanceof AdminApiError ? err.message : 'Failed to delete tag');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -163,6 +181,16 @@ export default function TagsPage() {
         )}
       </div>
 
+      {/* Toolbar */}
+      <div className="mb-4">
+        <SearchInput
+          value={search}
+          onChange={(v) => { setSearch(v); setPage(1); }}
+          placeholder="Search tags…"
+          className="w-72"
+        />
+      </div>
+
       {/* Delete error banner */}
       {deleteError && (
         <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm flex justify-between items-center">
@@ -171,10 +199,10 @@ export default function TagsPage() {
         </div>
       )}
 
-      {/* Create form */}
+      {/* Create form modal */}
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
-          <h2 className="font-semibold">New Tag</h2>
+        <Modal title="New Tag" onClose={() => setShowForm(false)} maxWidth="max-w-md">
+        <form onSubmit={handleCreate} className="space-y-3">
           {formError && <p className="text-red-600 text-sm">{formError}</p>}
           <input
             value={name}
@@ -197,6 +225,7 @@ export default function TagsPage() {
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {/* List error */}
@@ -209,21 +238,23 @@ export default function TagsPage() {
 
       {/* Tag table */}
       {loading ? (
-        <p className="text-gray-500 text-sm">Loading…</p>
-      ) : tags.length === 0 ? (
-        <p className="text-gray-500 text-sm">No tags found.</p>
+        <TableSkeleton rows={8} cols={canEdit ? 4 : 3} />
+      ) : !tags || tags.data.length === 0 ? (
+        <EmptyState message="No tags found." />
       ) : (
+        <>
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-gray-100">
               <tr>
                 <th className="text-left px-4 py-2">Name</th>
                 <th className="text-left px-4 py-2">Slug</th>
+                <th className="text-left px-4 py-2">Articles</th>
                 {(canEditTag || canDeleteTag) && <th className="text-left px-4 py-2">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y">
-              {tags.map((t) => (
+              {tags.data.map((t) => (
                 <tr key={t.id}>
                   <td className="px-4 py-2">
                     {editingId === t.id ? (
@@ -266,11 +297,12 @@ export default function TagsPage() {
                     )}
                   </td>
                   <td className="px-4 py-2 text-gray-500">{t.slug}</td>
+                  <td className="px-4 py-2 text-gray-500">{t._count?.articles ?? 0}</td>
                   {(canEditTag || canDeleteTag) && (
                     <td className="px-4 py-2">
                       {canDeleteTag && (
                         <button
-                          onClick={() => handleDelete(t.id)}
+                          onClick={() => setDeleteTarget(t)}
                           className="text-red-600 hover:underline text-xs"
                         >
                           Delete
@@ -283,6 +315,31 @@ export default function TagsPage() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={tags.page}
+          pageSize={pageSize}
+          total={tags.total}
+          totalPages={tags.totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+          pageSizeOptions={[10, 20, 50, 100]}
+          disabled={loading}
+        />
+        </>
+      )}
+
+      {/* Delete confirmation modal */}
+      {deleteTarget && (
+        <Modal title="Delete Tag?" onClose={() => !deleting && setDeleteTarget(null)} maxWidth="max-w-sm" hideClose>
+          <p className="text-sm text-gray-600 mb-1">Delete &ldquo;{deleteTarget.name}&rdquo;?</p>
+          <p className="text-xs text-red-600 mb-4 bg-red-50 rounded p-2">This cannot be undone.</p>
+          <div className="flex gap-3">
+            <button onClick={() => setDeleteTarget(null)} disabled={deleting} className="flex-1 bg-gray-200 px-4 py-2 rounded text-sm disabled:opacity-50">Cancel</button>
+            <button onClick={handleDelete} disabled={deleting} className="flex-1 bg-red-600 text-white px-4 py-2 rounded text-sm hover:bg-red-700 disabled:opacity-50">
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );

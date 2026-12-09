@@ -3,11 +3,18 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
-import { adminFetch, AdminApiError } from '@/lib/api';
+import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import ImageUploadField from '@/components/ImageUploadField';
 import { ToastContainer, useToast } from '@/components/Toast';
+import Modal from '@/components/ui/Modal';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import { TableSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 
 const UPLOADS_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/api$/, '');
+
+interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
 
 interface Ad {
   id: string;
@@ -157,9 +164,16 @@ export default function AdvertisementsPage() {
   const canEditAd = canAction('advertisements', 'edit');
   const canDeleteAd = canAction('advertisements', 'delete');
   const { toasts, showToast, dismiss } = useToast();
-  const [ads, setAds] = useState<Ad[]>([]);
+  const [ads, setAds] = useState<Paginated<Ad> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState('');
+  const [positionFilter, setPositionFilter] = useState('');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -182,11 +196,17 @@ export default function AdvertisementsPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const data = await adminFetch<Ad[]>('/ads', { token });
+      const qs = toQueryString({
+        page, pageSize,
+        search: search || undefined,
+        active: activeFilter || undefined,
+        position: positionFilter || undefined,
+      });
+      const data = await adminFetch<Paginated<Ad>>(`/ads${qs}`, { token });
       setAds(data);
     } catch { setError('Failed to load ads'); }
     finally { setLoading(false); }
-  }, [token]);
+  }, [token, page, pageSize, search, activeFilter, positionFilter]);
 
   useEffect(() => { if (token) fetchAds(); }, [fetchAds, token]);
 
@@ -238,10 +258,18 @@ export default function AdvertisementsPage() {
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this advertisement?')) return;
-    try { await adminFetch(`/ads/${id}`, { token: token!, method: 'DELETE' }); fetchAds(); showToast('Ad deleted'); }
-    catch { setError('Failed to delete'); }
+  const confirmDelete = (id: string) => setDeleteId(id);
+
+  const handleDelete = async () => {
+    if (!deleteId || !token) return;
+    setDeleting(true);
+    try {
+      await adminFetch(`/ads/${deleteId}`, { token, method: 'DELETE' });
+      setDeleteId(null);
+      fetchAds();
+      showToast('Ad deleted');
+    } catch { setError('Failed to delete'); }
+    finally { setDeleting(false); }
   };
 
   const toggleActive = async (ad: Ad) => {
@@ -261,9 +289,44 @@ export default function AdvertisementsPage() {
 
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm">{error}</div>}
 
+      {/* Toolbar: search + filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <SearchInput
+          value={search}
+          onChange={(v) => { setSearch(v); setPage(1); }}
+          placeholder="Search ads…"
+          className="w-64"
+        />
+        <select
+          value={activeFilter}
+          onChange={(e) => { setActiveFilter(e.target.value); setPage(1); }}
+          className="border rounded-lg px-3 py-2 text-sm"
+          aria-label="Filter by status"
+        >
+          <option value="">All statuses</option>
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+        <select
+          value={positionFilter}
+          onChange={(e) => { setPositionFilter(e.target.value); setPage(1); }}
+          className="border rounded-lg px-3 py-2 text-sm"
+          aria-label="Filter by position"
+        >
+          <option value="">All positions</option>
+          <option value="sidebar">Sidebar</option>
+          <option value="banner">Banner</option>
+          <option value="header">Header</option>
+        </select>
+      </div>
+
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white p-5 rounded-lg shadow mb-6 space-y-4">
-          <h2 className="font-semibold text-lg">{editingId ? 'Edit Ad' : 'New Ad'}</h2>
+        <Modal
+          title={editingId ? 'Edit Ad' : 'New Ad'}
+          onClose={resetForm}
+          maxWidth="max-w-3xl"
+        >
+        <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="text-red-600 text-sm">{formError}</p>}
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required className="w-full border rounded px-3 py-2 text-sm" />
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (shown in popup)" rows={3} className="w-full border rounded px-3 py-2 text-sm" />
@@ -418,9 +481,28 @@ export default function AdvertisementsPage() {
             <button type="button" onClick={resetForm} className="bg-gray-200 px-4 py-2 rounded text-sm">Cancel</button>
           </div>
         </form>
+        </Modal>
       )}
 
-      {loading ? <p className="text-gray-500 text-sm">Loading…</p> : ads.length === 0 ? <p className="text-gray-500 text-sm">No advertisements yet.</p> : (
+      {/* Delete confirmation modal */}
+      {deleteId && (
+        <Modal title="Delete Advertisement?" onClose={() => !deleting && setDeleteId(null)} maxWidth="max-w-sm" hideClose>
+          <p className="text-sm text-gray-600 mb-4">This cannot be undone.</p>
+          <div className="flex gap-3">
+            <button onClick={() => setDeleteId(null)} disabled={deleting} className="flex-1 bg-gray-200 px-4 py-2 rounded text-sm disabled:opacity-50">Cancel</button>
+            <button onClick={handleDelete} disabled={deleting} className="flex-1 bg-red-600 text-white px-4 py-2 rounded text-sm hover:bg-red-700 disabled:opacity-50">
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {loading ? (
+        <TableSkeleton rows={8} cols={6} />
+      ) : !ads || ads.data.length === 0 ? (
+        <EmptyState message="No advertisements found." />
+      ) : (
+        <>
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-gray-100">
@@ -434,7 +516,7 @@ export default function AdvertisementsPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {ads.map((ad) => (
+              {ads.data.map((ad) => (
                 <tr key={ad.id}>
                   <td className="px-4 py-2">
                     {ad.imageUrl ? (
@@ -467,13 +549,24 @@ export default function AdvertisementsPage() {
                   </td>
                   <td className="px-4 py-2 flex gap-2">
                     {canEditAd && <button onClick={() => openEdit(ad)} className="text-blue-600 hover:underline text-xs">Edit</button>}
-                    {canDeleteAd && <button onClick={() => handleDelete(ad.id)} className="text-red-600 hover:underline text-xs">Delete</button>}
+                    {canDeleteAd && <button onClick={() => confirmDelete(ad.id)} className="text-red-600 hover:underline text-xs">Delete</button>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={ads.page}
+          pageSize={pageSize}
+          total={ads.total}
+          totalPages={ads.totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+          pageSizeOptions={[10, 20, 50, 100]}
+          disabled={loading}
+        />
+        </>
       )}
     </div>
   );

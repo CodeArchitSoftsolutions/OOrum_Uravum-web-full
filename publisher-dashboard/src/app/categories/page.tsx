@@ -3,10 +3,21 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
-import { adminFetch, AdminApiError } from '@/lib/api';
+import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import { ToastContainer, useToast } from '@/components/Toast';
 import CategoryIconField, { CategoryIconSvg, resolveCategoryIconUrl, type CategoryIconKey } from '@/components/CategoryIconField';
+import Modal from '@/components/ui/Modal';
+import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
+import { TableSkeleton } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 // ─── Types ───────────────────────────────────────────────────────────────────
+
+interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
+
+interface TreeCategory extends Category {
+  children?: { id: string; name: string; slug: string }[];
+}
 
 interface ParentCategory {
   id: string;
@@ -33,8 +44,14 @@ export default function CategoriesPage() {
   const { token } = useAuth();
   const { canAction } = usePermissions();
   const { toasts, showToast, dismiss } = useToast();
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<Paginated<Category> | null>(null);
+  const [allCategories, setAllCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [search, setSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [listError, setListError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -60,18 +77,41 @@ export default function CategoriesPage() {
     setLoading(true);
     setListError('');
     try {
-      const data = await adminFetch<Category[]>('/categories', { token });
+      const qs = toQueryString({ page, pageSize, search: search || undefined });
+      const data = await adminFetch<Paginated<Category>>(`/categories${qs}`, { token });
       setCategories(data);
     } catch (err) {
       setListError(err instanceof AdminApiError ? err.message : 'Failed to load categories');
     } finally {
       setLoading(false);
     }
+  }, [token, page, pageSize, search]);
+
+  // Full flat list for the parent-category dropdown (cached endpoint)
+  const fetchAllCategories = useCallback(async () => {
+    if (!token) return;
+    try {
+      const tree = await adminFetch<TreeCategory[]>('/categories', { token });
+      const flat: Category[] = [];
+      const walk = (nodes: TreeCategory[]) => {
+        for (const n of nodes) {
+          flat.push(n);
+          if (n.children?.length) {
+            walk(n.children as unknown as TreeCategory[]);
+          }
+        }
+      };
+      walk(tree);
+      setAllCategories(flat);
+    } catch { /* dropdown stays empty */ }
   }, [token]);
 
   useEffect(() => {
-    if (token) fetchCategories();
-  }, [fetchCategories, token]);
+    if (token) {
+      fetchCategories();
+      fetchAllCategories();
+    }
+  }, [fetchCategories, fetchAllCategories, token]);
 
   // ─── Form helpers ──────────────────────────────────────────────────────────
 
@@ -129,6 +169,7 @@ export default function CategoriesPage() {
       }
       resetForm();
       fetchCategories();
+      fetchAllCategories();
       showToast(editingId ? 'Category updated' : 'Category created');
     } catch (err) {
       if (err instanceof AdminApiError) {
@@ -143,15 +184,18 @@ export default function CategoriesPage() {
 
   // ─── Delete handler ────────────────────────────────────────────────────────
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this category?')) return;
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setDeleteError('');
     try {
-      await adminFetch(`/categories/${id}`, {
+      await adminFetch(`/categories/${deleteTarget.id}`, {
         token: token!,
         method: 'DELETE',
       });
+      setDeleteTarget(null);
       fetchCategories();
+      fetchAllCategories();
       showToast('Category deleted');
     } catch (err) {
       if (err instanceof AdminApiError && err.code === 'HAS_ARTICLES') {
@@ -161,6 +205,8 @@ export default function CategoriesPage() {
       } else {
         setDeleteError('Failed to delete category');
       }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -182,6 +228,16 @@ export default function CategoriesPage() {
         )}
       </div>
 
+      {/* Toolbar */}
+      <div className="mb-4">
+        <SearchInput
+          value={search}
+          onChange={(v) => { setSearch(v); setPage(1); }}
+          placeholder="Search categories…"
+          className="w-72"
+        />
+      </div>
+
       {/* Delete error banner */}
       {deleteError && (
         <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm flex justify-between items-center">
@@ -190,10 +246,13 @@ export default function CategoriesPage() {
         </div>
       )}
 
-      {/* Create/Edit form */}
+      {/* Create/Edit form modal */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6 space-y-3">
-          <h2 className="font-semibold">{editingId ? 'Edit Category' : 'New Category'}</h2>
+        <Modal
+          title={editingId ? 'Edit Category' : 'New Category'}
+          onClose={resetForm}
+        >
+        <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="text-red-600 text-sm">{formError}</p>}
           <input
             value={name}
@@ -217,7 +276,7 @@ export default function CategoriesPage() {
             aria-label="Parent category"
           >
             <option value="">No parent</option>
-            {categories
+            {allCategories
               .filter((c) => c.id !== editingId)
               .map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
@@ -243,6 +302,7 @@ export default function CategoriesPage() {
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {/* List error */}
@@ -255,10 +315,11 @@ export default function CategoriesPage() {
 
       {/* Category table */}
       {loading ? (
-        <p className="text-gray-500 text-sm">Loading…</p>
-      ) : categories.length === 0 ? (
-        <p className="text-gray-500 text-sm">No categories found.</p>
+        <TableSkeleton rows={8} cols={canEdit ? 7 : 6} />
+      ) : !categories || categories.data.length === 0 ? (
+        <EmptyState message="No categories found." />
       ) : (
+        <>
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-gray-100">
@@ -273,7 +334,7 @@ export default function CategoriesPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {categories.map((c) => (
+              {categories.data.map((c) => (
                 <tr key={c.id}>
                   <td className="px-4 py-2">
                     <span className="flex h-8 w-8 items-center justify-center rounded border bg-gray-50 overflow-hidden">
@@ -304,7 +365,7 @@ export default function CategoriesPage() {
                       )}
                       {canDeleteCat && (
                         <button
-                          onClick={() => handleDelete(c.id)}
+                          onClick={() => setDeleteTarget(c)}
                           className="text-red-600 hover:underline text-xs"
                         >
                           Delete
@@ -317,6 +378,31 @@ export default function CategoriesPage() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={categories.page}
+          pageSize={pageSize}
+          total={categories.total}
+          totalPages={categories.totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+          pageSizeOptions={[10, 20, 50, 100]}
+          disabled={loading}
+        />
+        </>
+      )}
+
+      {/* Delete confirmation modal */}
+      {deleteTarget && (
+        <Modal title="Delete Category?" onClose={() => !deleting && setDeleteTarget(null)} maxWidth="max-w-sm" hideClose>
+          <p className="text-sm text-gray-600 mb-1">Delete &ldquo;{deleteTarget.name}&rdquo;?</p>
+          <p className="text-xs text-red-600 mb-4 bg-red-50 rounded p-2">This cannot be undone. Categories with articles cannot be deleted.</p>
+          <div className="flex gap-3">
+            <button onClick={() => setDeleteTarget(null)} disabled={deleting} className="flex-1 bg-gray-200 px-4 py-2 rounded text-sm disabled:opacity-50">Cancel</button>
+            <button onClick={handleDelete} disabled={deleting} className="flex-1 bg-red-600 text-white px-4 py-2 rounded text-sm hover:bg-red-700 disabled:opacity-50">
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );
