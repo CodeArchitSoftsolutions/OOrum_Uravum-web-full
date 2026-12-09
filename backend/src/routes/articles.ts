@@ -95,7 +95,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize as string) || 10));
     const skip = (page - 1) * pageSize;
 
-    const { category, tag, author, status, dateFrom, dateTo } = req.query;
+    const { category, tag, author, status, dateFrom, dateTo, search, categoryId, authorId } = req.query;
 
     // Verified CMS identity — a bare Authorization header proves nothing.
     const cmsUser = cmsUserFrom(req);
@@ -103,6 +103,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     // Build cache key (only anonymous/PUBLISHED queries are cached)
     const cacheKey = buildCacheKey('articles:list', {
       page, pageSize, category, tag, author, status: cmsUser ? status : undefined, dateFrom, dateTo,
+      search, categoryId, authorId,
     });
 
     if (!cmsUser) {
@@ -161,6 +162,17 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     if (author && typeof author === 'string') {
       where.author = { slug: author };
+    }
+
+    // CMS column filters — exact id matches, validated below.
+    if (typeof categoryId === 'string' && categoryId) {
+      where.categoryId = categoryId.slice(0, 30);
+    }
+    if (typeof authorId === 'string' && authorId) {
+      where.authorId = authorId.slice(0, 30);
+    }
+    if (typeof search === 'string' && search.trim()) {
+      where.title = { contains: search.trim().slice(0, 100) };
     }
 
     if (tag && typeof tag === 'string') {

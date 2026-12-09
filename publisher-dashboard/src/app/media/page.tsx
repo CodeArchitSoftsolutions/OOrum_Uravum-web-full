@@ -57,6 +57,7 @@ export default function MediaPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState('');
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -72,7 +73,7 @@ export default function MediaPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const qs = toQueryString({ page, pageSize, search: search || undefined });
+      const qs = toQueryString({ page, pageSize, search: search || undefined, kind: kindFilter || undefined });
       const data = await adminFetch<Paginated<MediaItem>>(`/media${qs}`, { token });
       setMedia(data);
     } catch (err) {
@@ -80,7 +81,7 @@ export default function MediaPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, search]);
+  }, [token, page, pageSize, search, kindFilter]);
 
   useEffect(() => {
     if (token) fetchMedia();
@@ -284,13 +285,27 @@ export default function MediaPage() {
       )}
 
       {/* Toolbar */}
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchInput
           value={search}
           onChange={(v) => { setSearch(v); setPage(1); }}
-          placeholder="Search by filename…"
+          placeholder="Search by filename or type…"
           className="w-72"
         />
+        <select
+          value={kindFilter}
+          onChange={(e) => { setKindFilter(e.target.value); setPage(1); }}
+          className="border rounded px-3 py-2 text-sm bg-white"
+          aria-label="Filter by file type"
+        >
+          <option value="">All types</option>
+          <option value="image">Images</option>
+          <option value="video">Videos</option>
+          <option value="audio">Audio</option>
+          <option value="pdf">PDF</option>
+          <option value="text">Text</option>
+          <option value="other">Other</option>
+        </select>
       </div>
 
       {/* Grid */}

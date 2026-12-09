@@ -11,6 +11,7 @@ import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import ColumnFilter from '@/components/ui/ColumnFilter';
 
 interface CmsUser {
   id: string;
@@ -56,6 +57,7 @@ export default function UsersPage() {
   const [cmsPage, setCmsPage] = useState(1);
   const [cmsPageSize, setCmsPageSize] = useState(20);
   const [cmsSearch, setCmsSearch] = useState('');
+  const [cmsRoleFilter, setCmsRoleFilter] = useState('');
   const [cmsDeleteTarget, setCmsDeleteTarget] = useState<CmsUser | null>(null);
   const [cmsDeleting, setCmsDeleting] = useState(false);
   const [cmsLoading, setCmsLoading] = useState(true);
@@ -80,6 +82,7 @@ export default function UsersPage() {
   const [feLoading, setFeLoading] = useState(true);
   const [feError, setFeError] = useState('');
   const [feSearch, setFeSearch] = useState('');
+  const [feActiveFilter, setFeActiveFilter] = useState('');
   const [feResetLoading, setFeResetLoading] = useState<string | null>(null);
   const [feTempLoading, setFeTempLoading] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<FrontendUser | null>(null);
@@ -95,7 +98,7 @@ export default function UsersPage() {
     if (!token) return;
     setCmsLoading(true); setCmsError('');
     try {
-      const data = await adminFetch<Paginated<CmsUser>>(`/users?page=${cmsPage}&pageSize=${cmsPageSize}${cmsSearch ? `&search=${encodeURIComponent(cmsSearch)}` : ''}`, { token });
+      const data = await adminFetch<Paginated<CmsUser>>(`/users?page=${cmsPage}&pageSize=${cmsPageSize}${cmsSearch ? `&search=${encodeURIComponent(cmsSearch)}` : ''}${cmsRoleFilter ? `&role=${encodeURIComponent(cmsRoleFilter)}` : ''}`, { token });
       setCmsUsers(data);
       // Also load custom roles
       const settings = await adminFetch<Array<{ key: string; value: string }>>('/settings?keys=customRoles', { token });
@@ -103,20 +106,20 @@ export default function UsersPage() {
       if (rolesEntry?.value) setCustomRoles(JSON.parse(rolesEntry.value));
     } catch (err) { setCmsError(err instanceof AdminApiError ? err.message : 'Failed to load'); }
     finally { setCmsLoading(false); }
-  }, [token, cmsPage, cmsPageSize, cmsSearch]);
+  }, [token, cmsPage, cmsPageSize, cmsSearch, cmsRoleFilter]);
 
   // Fetch frontend users
   const fetchFeUsers = useCallback(async () => {
     if (!token) return;
     setFeLoading(true); setFeError('');
     try {
-      const qs = `?page=${fePage}&pageSize=${fePageSize}${feSearch ? `&search=${encodeURIComponent(feSearch)}` : ''}`;
+      const qs = `?page=${fePage}&pageSize=${fePageSize}${feSearch ? `&search=${encodeURIComponent(feSearch)}` : ''}${feActiveFilter ? `&active=${feActiveFilter}` : ''}`;
       const data = await adminFetch<Paginated<FrontendUser>>(`/public-auth/admin/list${qs}`, { token });
       setFeUsers(data);
       return data;
     } catch (err) { setFeError(err instanceof AdminApiError ? err.message : 'Failed to load'); }
     finally { setFeLoading(false); }
-  }, [token, fePage, fePageSize, feSearch]);
+  }, [token, fePage, fePageSize, feSearch, feActiveFilter]);
 
   useEffect(() => { if (token && tab === 'cms') fetchCmsUsers(); }, [fetchCmsUsers, token, tab]);
   useEffect(() => { if (token && tab === 'frontend') fetchFeUsers(); }, [fetchFeUsers, token, tab]);
@@ -334,7 +337,18 @@ export default function UsersPage() {
                   <tr>
                     <th className="text-left px-4 py-2">Name</th>
                     <th className="text-left px-4 py-2">Email</th>
-                    <th className="text-left px-4 py-2">Role</th>
+                    <th className="text-left px-4 py-2">
+                      Role
+                      <div className="mt-1">
+                        <ColumnFilter kind="select" value={cmsRoleFilter} onChange={(v) => { setCmsRoleFilter(v); setCmsPage(1); }} placeholder="All roles"
+                          options={[
+                            { value: 'ADMIN', label: 'Admin' },
+                            { value: 'EDITOR', label: 'Editor' },
+                            { value: 'AUTHOR', label: 'Author' },
+                            ...customRoles.map((r: CustomRole) => ({ value: r.name, label: r.label })),
+                          ]} />
+                      </div>
+                    </th>
                     <th className="text-left px-4 py-2">Created</th>
                     <th className="text-left px-4 py-2">Actions</th>
                   </tr>
@@ -405,7 +419,13 @@ export default function UsersPage() {
                     <th className="text-left px-4 py-2">Name</th>
                     <th className="text-left px-4 py-2">Email</th>
                     <th className="text-left px-4 py-2">Phone</th>
-                    <th className="text-left px-4 py-2">Status</th>
+                    <th className="text-left px-4 py-2">
+                      Status
+                      <div className="mt-1">
+                        <ColumnFilter kind="select" value={feActiveFilter} onChange={(v) => { setFeActiveFilter(v); setFePage(1); }} placeholder="All statuses"
+                          options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Disabled' }]} />
+                      </div>
+                    </th>
                     <th className="text-left px-4 py-2">Joined</th>
                     <th className="text-left px-4 py-2">Actions</th>
                   </tr>

@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import Pagination from '@/components/ui/Pagination';
+import SearchInput from '@/components/ui/SearchInput';
 import { Skeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 
@@ -49,6 +50,7 @@ export default function CommentsPage() {
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('PENDING');
+  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [actionError, setActionError] = useState('');
@@ -60,7 +62,7 @@ export default function CommentsPage() {
     setLoading(true);
     setListError('');
     try {
-      const qs = toQueryString({ status: filter, page, pageSize });
+      const qs = toQueryString({ status: filter, search: search || undefined, page, pageSize });
       const data = await adminFetch<PaginatedComments>(
         `/comments/admin/all${qs}`,
         { token },
@@ -73,7 +75,7 @@ export default function CommentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, filter, page, pageSize]);
+  }, [token, filter, search, page, pageSize]);
 
   useEffect(() => {
     if (token) fetchComments();
@@ -137,8 +139,8 @@ export default function CommentsPage() {
     <div>
       <h1 className="text-2xl font-bold mb-6">Comment Moderation</h1>
 
-      {/* Status filter tabs */}
-      <div className="flex gap-3 mb-4 flex-wrap">
+      {/* Status filter tabs + search */}
+      <div className="flex gap-3 mb-4 flex-wrap items-center">
         {STATUS_FILTERS.map((f) => (
           <button
             key={f.value}
@@ -152,6 +154,9 @@ export default function CommentsPage() {
             {f.label}
           </button>
         ))}
+        <div className="ml-auto">
+          <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search name, content, or article…" className="w-72" />
+        </div>
       </div>
 
       {/* Action error banner */}

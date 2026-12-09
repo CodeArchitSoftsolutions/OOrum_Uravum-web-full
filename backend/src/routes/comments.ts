@@ -113,7 +113,16 @@ router.get(
 
       const status = req.query.status as string | undefined;
       const validStatuses = ['PENDING', 'FLAGGED', 'APPROVED', 'REJECTED'];
-      const where = status && validStatuses.includes(status) ? { status: status as any } : {};
+      const where: Record<string, unknown> = status && validStatuses.includes(status) ? { status: status as any } : {};
+
+      const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+      if (search) {
+        where.OR = [
+          { displayName: { contains: search } },
+          { content: { contains: search } },
+          { article: { title: { contains: search } } },
+        ];
+      }
 
       const [data, total] = await Promise.all([
         prisma.comment.findMany({

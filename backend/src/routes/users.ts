@@ -136,15 +136,16 @@ async (req: AuthenticatedRequest, res: Response) => {
       const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize as string) || 10));
       const skip = (page - 1) * pageSize;
       const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+      const role = typeof req.query.role === 'string' ? req.query.role.trim().slice(0, 50) : '';
 
-      const where = search
-        ? {
-            OR: [
-              { name: { contains: search } },
-              { email: { contains: search } },
-            ],
-          }
-        : {};
+      const where: Record<string, unknown> = {};
+      if (search) {
+        where.OR = [
+          { name: { contains: search } },
+          { email: { contains: search } },
+        ];
+      }
+      if (role) where.role = role;
 
       const [data, total] = await Promise.all([
         prisma.user.findMany({

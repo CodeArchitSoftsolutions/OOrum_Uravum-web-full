@@ -252,10 +252,26 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     const isStaff = req.user ? await hasAccess(req.user.role, 'obituaries') : false;
     const statusFilter = req.query.status as string | undefined;
     const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+    const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom : '';
+    const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo : '';
 
     const where: Record<string, unknown> = canReview
       ? (statusFilter ? { status: statusFilter } : {})
       : { status: 'APPROVED' };
+
+    // Staff-only column filter: death-date range (indexed column).
+    if (canReview && (dateFrom || dateTo)) {
+      const dod: Record<string, Date> = {};
+      const from = dateFrom ? new Date(dateFrom) : null;
+      const to = dateTo ? new Date(dateTo) : null;
+      if (from && !isNaN(from.getTime())) dod.gte = from;
+      if (to && !isNaN(to.getTime())) {
+        // Inclusive end-of-day for date-only inputs.
+        to.setHours(23, 59, 59, 999);
+        dod.lte = to;
+      }
+      if (Object.keys(dod).length) where.dateOfDeath = dod;
+    }
 
     // Search is staff-only and limited to non-private fields so it cannot be
     // used as an existence oracle for family/life-story data.

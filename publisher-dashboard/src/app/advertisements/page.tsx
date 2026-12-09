@@ -8,9 +8,9 @@ import ImageUploadField from '@/components/ImageUploadField';
 import { ToastContainer, useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import Pagination from '@/components/ui/Pagination';
-import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import ColumnFilter from '@/components/ui/ColumnFilter';
 
 const UPLOADS_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/api$/, '');
 
@@ -172,6 +172,7 @@ export default function AdvertisementsPage() {
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
   const [positionFilter, setPositionFilter] = useState('');
+  const [variantFilter, setVariantFilter] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -201,12 +202,13 @@ export default function AdvertisementsPage() {
         search: search || undefined,
         active: activeFilter || undefined,
         position: positionFilter || undefined,
+        variant: variantFilter || undefined,
       });
       const data = await adminFetch<Paginated<Ad>>(`/ads${qs}`, { token });
       setAds(data);
     } catch { setError('Failed to load ads'); }
     finally { setLoading(false); }
-  }, [token, page, pageSize, search, activeFilter, positionFilter]);
+  }, [token, page, pageSize, search, activeFilter, positionFilter, variantFilter]);
 
   useEffect(() => { if (token) fetchAds(); }, [fetchAds, token]);
 
@@ -288,37 +290,6 @@ export default function AdvertisementsPage() {
       </div>
 
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm">{error}</div>}
-
-      {/* Toolbar: search + filters */}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <SearchInput
-          value={search}
-          onChange={(v) => { setSearch(v); setPage(1); }}
-          placeholder="Search ads…"
-          className="w-64"
-        />
-        <select
-          value={activeFilter}
-          onChange={(e) => { setActiveFilter(e.target.value); setPage(1); }}
-          className="border rounded-lg px-3 py-2 text-sm"
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          <option value="true">Active</option>
-          <option value="false">Inactive</option>
-        </select>
-        <select
-          value={positionFilter}
-          onChange={(e) => { setPositionFilter(e.target.value); setPage(1); }}
-          className="border rounded-lg px-3 py-2 text-sm"
-          aria-label="Filter by position"
-        >
-          <option value="">All positions</option>
-          <option value="sidebar">Sidebar</option>
-          <option value="banner">Banner</option>
-          <option value="header">Header</option>
-        </select>
-      </div>
 
       {showForm && (
         <Modal
@@ -508,10 +479,31 @@ export default function AdvertisementsPage() {
             <thead className="bg-gray-100">
               <tr>
                 <th className="text-left px-4 py-2">Media</th>
-                <th className="text-left px-4 py-2">Title</th>
-                <th className="text-left px-4 py-2">Style</th>
-                <th className="text-left px-4 py-2">Position</th>
-                <th className="text-left px-4 py-2">Status</th>
+                <th className="text-left px-4 py-2">
+                  Title
+                  <div className="mt-1"><ColumnFilter value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Filter title…" /></div>
+                </th>
+                <th className="text-left px-4 py-2">
+                  Style
+                  <div className="mt-1">
+                    <ColumnFilter kind="select" value={variantFilter} onChange={(v) => { setVariantFilter(v); setPage(1); }} placeholder="All styles"
+                      options={[{ value: 'default', label: 'Default' }, { value: 'event', label: 'Event' }, { value: 'book', label: 'Book' }]} />
+                  </div>
+                </th>
+                <th className="text-left px-4 py-2">
+                  Position
+                  <div className="mt-1">
+                    <ColumnFilter kind="select" value={positionFilter} onChange={(v) => { setPositionFilter(v); setPage(1); }} placeholder="All positions"
+                      options={[{ value: 'sidebar', label: 'Sidebar' }, { value: 'banner', label: 'Banner' }, { value: 'header', label: 'Header' }]} />
+                  </div>
+                </th>
+                <th className="text-left px-4 py-2">
+                  Status
+                  <div className="mt-1">
+                    <ColumnFilter kind="select" value={activeFilter} onChange={(v) => { setActiveFilter(v); setPage(1); }} placeholder="All statuses"
+                      options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]} />
+                  </div>
+                </th>
                 <th className="text-left px-4 py-2">Actions</th>
               </tr>
             </thead>

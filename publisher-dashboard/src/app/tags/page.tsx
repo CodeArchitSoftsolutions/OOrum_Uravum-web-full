@@ -10,6 +10,7 @@ import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import ColumnFilter from '@/components/ui/ColumnFilter';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -33,6 +34,7 @@ export default function TagsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
+  const [hasArticlesFilter, setHasArticlesFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Tag | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [listError, setListError] = useState('');
@@ -62,7 +64,7 @@ export default function TagsPage() {
     setLoading(true);
     setListError('');
     try {
-      const qs = toQueryString({ page, pageSize, search: search || undefined });
+      const qs = toQueryString({ page, pageSize, search: search || undefined, hasArticles: hasArticlesFilter || undefined });
       const data = await adminFetch<Paginated<Tag>>(`/tags${qs}`, { token });
       setTags(data);
     } catch (err) {
@@ -70,7 +72,7 @@ export default function TagsPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, search]);
+  }, [token, page, pageSize, search, hasArticlesFilter]);
 
   useEffect(() => {
     if (token) fetchTags();
@@ -249,7 +251,13 @@ export default function TagsPage() {
               <tr>
                 <th className="text-left px-4 py-2">Name</th>
                 <th className="text-left px-4 py-2">Slug</th>
-                <th className="text-left px-4 py-2">Articles</th>
+                <th className="text-left px-4 py-2">
+                  Articles
+                  <div className="mt-1">
+                    <ColumnFilter kind="select" value={hasArticlesFilter} onChange={(v) => { setHasArticlesFilter(v); setPage(1); }} placeholder="All"
+                      options={[{ value: 'true', label: 'Has articles' }, { value: 'false', label: 'No articles' }]} />
+                  </div>
+                </th>
                 {(canEditTag || canDeleteTag) && <th className="text-left px-4 py-2">Actions</th>}
               </tr>
             </thead>

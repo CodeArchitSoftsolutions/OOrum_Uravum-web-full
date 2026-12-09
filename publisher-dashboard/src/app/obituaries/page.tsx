@@ -11,6 +11,7 @@ import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import ColumnFilter from '@/components/ui/ColumnFilter';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
@@ -123,6 +124,8 @@ export default function ObituariesPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [counts, setCounts] = useState({ all: 0, pending: 0, approved: 0, rejected: 0 });
   const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null);
   const [imageLoadError, setImageLoadError] = useState(false);
@@ -162,6 +165,8 @@ export default function ObituariesPage() {
       const params: Record<string, unknown> = { page, pageSize };
       if (statusFilter) params.status = statusFilter;
       if (search) params.search = search;
+      if (dateFrom) params.dateFrom = dateFrom;
+      if (dateTo) params.dateTo = dateTo;
       const qs = toQueryString(params);
       const data = await adminFetch<PaginatedResponse>(`/obituaries${qs}`, { token });
       setObituaries(data.data);
@@ -172,7 +177,7 @@ export default function ObituariesPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, statusFilter, search]);
+  }, [token, page, pageSize, statusFilter, search, dateFrom, dateTo]);
 
   useEffect(() => { if (token) fetchObituaries(); }, [fetchObituaries, token]);
   useEffect(() => { if (token) fetchCounts(); }, [fetchCounts, token]);
@@ -356,7 +361,13 @@ export default function ObituariesPage() {
                 <th className="text-left px-4 py-2">Name</th>
                 <th className="text-left px-4 py-2">Submitted By</th>
                 <th className="text-left px-4 py-2">Status</th>
-                <th className="text-left px-4 py-2">Death / Publish Date</th>
+                <th className="text-left px-4 py-2">
+                  Death / Publish Date
+                  <div className="mt-1 flex gap-1">
+                    <ColumnFilter kind="date" value={dateFrom} onChange={(v) => { setDateFrom(v); setPage(1); }} placeholder="From" className="w-[7.5rem]" />
+                    <ColumnFilter kind="date" value={dateTo} onChange={(v) => { setDateTo(v); setPage(1); }} placeholder="To" className="w-[7.5rem]" />
+                  </div>
+                </th>
                 <th className="text-left px-4 py-2">Actions</th>
               </tr>
             </thead>

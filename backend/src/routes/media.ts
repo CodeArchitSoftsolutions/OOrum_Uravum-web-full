@@ -82,9 +82,33 @@ router.get(
       } as const;
 
       if (pagination) {
-        const where = search
-          ? { filename: { contains: search } }
-          : {};
+        const where: Record<string, unknown> = {};
+        if (search) {
+          where.OR = [
+            { filename: { contains: search } },
+            { mimeType: { contains: search } },
+          ];
+        }
+        // `kind` filters by MIME family: image, video, audio, text, pdf, other.
+        const kind = typeof req.query.kind === 'string' ? req.query.kind : '';
+        const mimePrefixes: Record<string, string> = {
+          image: 'image/', video: 'video/', audio: 'audio/', text: 'text/', pdf: 'application/pdf',
+        };
+        if (kind === 'other') {
+          where.AND = [{
+            NOT: {
+              OR: [
+                { mimeType: { startsWith: 'image/' } },
+                { mimeType: { startsWith: 'video/' } },
+                { mimeType: { startsWith: 'audio/' } },
+                { mimeType: { startsWith: 'text/' } },
+                { mimeType: 'application/pdf' },
+              ],
+            },
+          }];
+        } else if (mimePrefixes[kind]) {
+          where.mimeType = { startsWith: mimePrefixes[kind] };
+        }
         const [media, total] = await Promise.all([
           prisma.media.findMany({
             where,

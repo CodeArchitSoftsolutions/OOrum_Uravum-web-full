@@ -1088,15 +1088,20 @@ router.get('/admin/list', requireAuth, requirePermission('users', 'view'), async
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const pageSize = Math.min(50, Math.max(1, parseInt(req.query.pageSize as string) || 20));
     const search = (req.query.search as string || '').trim();
+    const activeParam = req.query.active;
     const offset = (page - 1) * pageSize;
 
-    const where = search ? {
-      OR: [
+    const where: Record<string, unknown> = {};
+    if (search) {
+      where.OR = [
         { name: { contains: search } },
         { email: { contains: search } },
         { phone: { contains: search } },
-      ],
-    } : {};
+      ];
+    }
+    if (activeParam === 'true' || activeParam === 'false') {
+      where.active = activeParam === 'true';
+    }
 
     const [data, total] = await Promise.all([
       prisma.frontendUser.findMany({

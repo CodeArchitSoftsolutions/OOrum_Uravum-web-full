@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
@@ -12,6 +12,7 @@ import Pagination from '@/components/ui/Pagination';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import CategoryCascadeSelect, { flattenCategoryTree, type CategoryNode } from '@/components/CategoryCascadeSelect';
+import ColumnFilter from '@/components/ui/ColumnFilter';
 
 const UPLOADS_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/api$/, '');
 
@@ -117,6 +118,12 @@ export default function ArticlesPage() {
   // Dropdown data
   const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [authors, setAuthors] = useState<Author[]>([]);
+
+  // Column filters (server-side)
+  const [filterSearch, setFilterSearch] = useState('');
+  const [filterAuthorId, setFilterAuthorId] = useState('');
+  const [filterCategoryId, setFilterCategoryId] = useState('');
 
   const isAuthor = user?.role === 'AUTHOR';
 
@@ -129,7 +136,12 @@ export default function ArticlesPage() {
     try {
       // '' (All tab) maps to status=all — single server-paginated request
       const data = await adminFetch<PaginatedArticles>(
-        `/articles${toQueryString({ page, pageSize, status: statusFilter || 'all' })}`,
+        `/articles${toQueryString({
+          page, pageSize, status: statusFilter || 'all',
+          search: filterSearch || undefined,
+          authorId: filterAuthorId || undefined,
+          categoryId: filterCategoryId || undefined,
+        })}`,
         { token },
       );
       setArticles(data);
@@ -138,19 +150,21 @@ export default function ArticlesPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, statusFilter, token]);
+  }, [page, pageSize, statusFilter, filterSearch, filterAuthorId, filterCategoryId, token]);
 
   // ─── Fetch categories and tags for dropdowns ─────────────────────────────
 
   const fetchDropdownData = useCallback(async () => {
     if (!token) return;
     try {
-      const [cats, tgs] = await Promise.all([
+      const [cats, tgs, auths] = await Promise.all([
         adminFetch<CategoryNode[]>('/categories', { token }),
         adminFetch<Tag[]>('/tags', { token }),
+        adminFetch<Author[]>('/authors', { token }),
       ]);
       setCategories(flattenCategoryTree(cats));
       setTags(tgs);
+      setAuthors(auths);
     } catch {
       // Silently fail — dropdowns will be empty
     }
@@ -331,6 +345,26 @@ export default function ArticlesPage() {
     if (!isAuthor) return true; // ADMIN and EDITOR can edit any
     return article.author?.id === user?.id;
   };
+
+  // Category filter options indented by hierarchy depth for readability.
+  const categoryFilterOptions = useMemo(() => {
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    return categories
+      .map((c) => {
+        let depth = 0;
+        let cur: CategoryNode | undefined = c;
+        const seen = new Set<string>();
+        while (cur?.parentId) {
+          const p = byId.get(cur.parentId);
+          if (!p || seen.has(p.id)) break;
+          seen.add(p.id);
+          depth++;
+          cur = p;
+        }
+        return { value: c.id, label: `${'   '.repeat(depth)}${c.name}` };
+      })
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [categories]);
 
   // ─── Status badge ────────────────────────────────────────────────────────
 
@@ -572,9 +606,24 @@ export default function ArticlesPage() {
             <table className="w-full text-sm">
               <thead className="bg-gray-100">
                 <tr>
-                  <th className="text-left px-4 py-2">Title</th>
-                  <th className="text-left px-4 py-2">Author</th>
-                  <th className="text-left px-4 py-2">Category</th>
+                  <th className="text-left px-4 py-2">
+                    Title
+                    <div className="mt-1"><ColumnFilter value={filterSearch} onChange={(v) => { setFilterSearch(v); setPage(1); }} placeholder="Filter title…" /></div>
+                  </th>
+                  <th className="text-left px-4 py-2">
+                    Author
+                    <div className="mt-1">
+                      <ColumnFilter kind="select" value={filterAuthorId} onChange={(v) => { setFilterAuthorId(v); setPage(1); }} placeholder="All authors"
+                        options={authors.map((a) => ({ value: a.id, label: a.name }))} />
+                    </div>
+                  </th>
+                  <th className="text-left px-4 py-2">
+                    Category
+                    <div className="mt-1">
+                      <ColumnFilter kind="select" value={filterCategoryId} onChange={(v) => { setFilterCategoryId(v); setPage(1); }} placeholder="All categories"
+                        options={categoryFilterOptions} />
+                    </div>
+                  </th>
                   <th className="text-left px-4 py-2">Status</th>
                   <th className="text-left px-4 py-2">Updated</th>
                   <th className="text-left px-4 py-2">Actions</th>

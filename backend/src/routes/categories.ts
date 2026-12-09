@@ -101,6 +101,10 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       if (parentIdParam) {
         filters.push({ OR: [{ id: parentIdParam }, { parentId: parentIdParam }] });
       }
+      const hasArticlesParam = req.query.hasArticles;
+      if (hasArticlesParam === 'true' || hasArticlesParam === 'false') {
+        filters.push(hasArticlesParam === 'true' ? { articles: { some: {} } } : { articles: { none: {} } });
+      }
       const where = filters.length === 0 ? {} : filters.length === 1 ? filters[0] : { AND: filters };
       const [categories, total] = await Promise.all([
         prisma.category.findMany({

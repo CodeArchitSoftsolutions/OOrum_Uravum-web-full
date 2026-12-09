@@ -11,6 +11,7 @@ import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import ColumnFilter from '@/components/ui/ColumnFilter';
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
@@ -54,6 +55,7 @@ export default function CategoriesPage() {
   // Level 0 lists parent categories; each deeper level lists the children
   // of the previous selection and only renders when it has children.
   const [selPath, setSelPath] = useState<string[]>([]);
+  const [hasArticlesFilter, setHasArticlesFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [listError, setListError] = useState('');
@@ -86,6 +88,7 @@ export default function CategoriesPage() {
         page, pageSize,
         search: search || undefined,
         parentId: deepest || undefined,
+        hasArticles: hasArticlesFilter || undefined,
       });
       const data = await adminFetch<Paginated<Category>>(`/categories${qs}`, { token });
       setCategories(data);
@@ -94,7 +97,7 @@ export default function CategoriesPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, search, selPath]);
+  }, [token, page, pageSize, search, selPath, hasArticlesFilter]);
 
   // Full flat list for the parent-category dropdown (cached endpoint)
   const fetchAllCategories = useCallback(async () => {
@@ -396,7 +399,13 @@ export default function CategoriesPage() {
                 <th className="text-left px-4 py-2">Slug</th>
                 <th className="text-left px-4 py-2">Description</th>
                 <th className="text-left px-4 py-2">Parent</th>
-                <th className="text-left px-4 py-2">Articles</th>
+                <th className="text-left px-4 py-2">
+                  Articles
+                  <div className="mt-1">
+                    <ColumnFilter kind="select" value={hasArticlesFilter} onChange={(v) => { setHasArticlesFilter(v); setPage(1); }} placeholder="All"
+                      options={[{ value: 'true', label: 'Has articles' }, { value: 'false', label: 'No articles' }]} />
+                  </div>
+                </th>
                 {canEdit && <th className="text-left px-4 py-2">Actions</th>}
               </tr>
             </thead>

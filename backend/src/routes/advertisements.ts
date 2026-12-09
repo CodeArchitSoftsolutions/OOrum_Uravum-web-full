@@ -65,9 +65,20 @@ router.get('/', async (req: Request, res: Response) => {
       position = parsed.data;
     }
 
+    let variant: string | undefined;
+    if (req.query.variant !== undefined) {
+      const parsed = variantSchema.safeParse(req.query.variant);
+      if (!parsed.success) {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid variant', details: parsed.error.flatten().fieldErrors } });
+        return;
+      }
+      variant = parsed.data;
+    }
+
     const where: Record<string, unknown> = {
       ...(isAdmin ? {} : { active: true }),
       ...(position ? { position } : {}),
+      ...(variant ? { variant } : {}),
     };
 
     const pagination = parsePagination(req);
