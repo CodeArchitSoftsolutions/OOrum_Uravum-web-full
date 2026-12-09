@@ -101,9 +101,14 @@ export default function CategoriesPage() {
     if (!token) return;
     try {
       const tree = await adminFetch<TreeCategory[]>('/categories', { token });
+      // The endpoint returns every category at top level AND nested under its
+      // parent — dedupe by id so each category appears exactly once.
+      const seen = new Set<string>();
       const flat: Category[] = [];
       const walk = (nodes: TreeCategory[]) => {
         for (const n of nodes) {
+          if (seen.has(n.id)) continue;
+          seen.add(n.id);
           flat.push(n);
           if (n.children?.length) {
             walk(n.children as unknown as TreeCategory[]);
