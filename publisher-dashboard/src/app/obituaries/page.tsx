@@ -6,6 +6,7 @@ import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import ObituaryWizard, { type ObituaryDraft, type WizardPhase } from '@/components/ObituaryWizard';
 import ObituaryImage from '@/components/ObituaryImage';
+import ObituaryTributesModal from '@/components/ObituaryTributesModal';
 import { ToastContainer, useToast } from '@/components/Toast';
 import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
@@ -129,6 +130,7 @@ export default function ObituariesPage() {
   const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null);
   const [imageLoadError, setImageLoadError] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Obituary | null>(null);
+  const [tributeTarget, setTributeTarget] = useState<Obituary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
@@ -429,6 +431,13 @@ export default function ObituariesPage() {
                       >
                         {expandedReviewId === o.id ? 'Hide details' : 'Review details'}
                       </button>
+                      <button
+                        onClick={() => setTributeTarget(o)}
+                        className="text-purple-600 hover:underline text-xs px-1"
+                        title="View and moderate tributes"
+                      >
+                        Tribute
+                      </button>
                       {canDeleteObit && (
                       <button
                         onClick={() => {
@@ -508,6 +517,16 @@ export default function ObituariesPage() {
           onPageChange={setPage}
           onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
           pageSizeOptions={[10, 20, 50]}
+        />
+      )}
+
+      {tributeTarget && token && (
+        <ObituaryTributesModal
+          token={token}
+          obituary={tributeTarget}
+          canEdit={canEditObit}
+          canDelete={canDeleteObit}
+          onClose={() => setTributeTarget(null)}
         />
       )}
 

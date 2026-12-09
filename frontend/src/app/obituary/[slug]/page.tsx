@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import { getObituaryBySlug, getObituaryImageUrl, ApiRequestError } from "@/services/api";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ObituaryPhoto from "@/components/ui/ObituaryPhoto";
+import ShareButtons from "@/components/ui/ShareButtons";
+import TributesSection from "@/components/obituary/TributesSection";
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const revalidate = 10;
 
@@ -83,6 +87,18 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
           ))}
         </div>
       </article>
+
+      {/* Share buttons */}
+      <div className="mt-8 pt-6 border-t border-gray-200">
+        <ShareButtons
+          url={`${SITE_URL}/obituary/${obit.slug}`}
+          title={`${obit.name} - அஞ்சலி (Obituary)`}
+          description={obit.content?.slice(0, 160) || undefined}
+        />
+      </div>
+
+      {/* Tributes */}
+      <TributesSection obituaryId={obit.id} />
     </main>
   );
 }

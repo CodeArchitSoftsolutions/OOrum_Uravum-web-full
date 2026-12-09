@@ -1,0 +1,308 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useUserAuth } from "@/contexts/UserAuthContext";
+import AuthModal from "@/components/ui/AuthModal";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+
+// Must match TRIBUTE_STICKERS in backend/src/routes/tributes.ts
+const STICKERS = ["🕯️", "🌹", "🪷", "🙏", "❤️", "🕊️", "😢", "🌷"] as const;
+const STICKER_LABELS: Record<string, string> = {
+  "🕯️": "மெழுகுவர்த்தி",
+  "🌹": "ரோஜா",
+  "🪷": "தாமரை",
+  "🙏": "பிரார்த்தனை",
+  "❤️": "இதயம்",
+  "🕊️": "புறா",
+  "😢": "கண்ணீர்",
+  "🌷": "வெள்ளை மலர்",
+};
+
+// Quick emoji row for the tribute text — memorial-appropriate set
+const QUICK_EMOJIS = ["🕯️", "🌹", "🙏", "❤️", "🕊️", "😢", "🌷", "✝️", "🕉️", "☮️"];
+
+interface Tribute {
+  id: string;
+  displayName: string;
+  content: string;
+  sticker: string | null;
+  createdAt: string;
+}
+
+interface PaginatedTributes {
+  data: Tribute[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+interface TributesSectionProps {
+  obituaryId: string;
+}
+
+function formatTributeDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString("ta-IN", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+export default function TributesSection({ obituaryId }: TributesSectionProps) {
+  const { user, token, loading: authLoading } = useUserAuth();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [tributes, setTributes] = useState<Tribute[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  // Form state
+  const [content, setContent] = useState("");
+  const [sticker, setSticker] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  async function fetchTributes(p: number) {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/tributes/obituary/${obituaryId}?page=${p}`);
+      if (res.ok) {
+        const data: PaginatedTributes = await res.json();
+        setTributes(data.data);
+        setTotalPages(data.totalPages);
+        setTotal(data.total);
+        setPage(data.page);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchTributes(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [obituaryId]);
+
+  function insertEmoji(emoji: string) {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? content.length;
+    const end = el?.selectionEnd ?? content.length;
+    const next = content.slice(0, start) + emoji + content.slice(end);
+    setContent(next);
+    requestAnimationFrame(() => {
+      if (el) {
+        el.focus();
+        el.setSelectionRange(start + emoji.length, start + emoji.length);
+      }
+    });
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!user || !token) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!content.trim() && !sticker) {
+      setSubmitError("ஒரு அஞ்சலி செய்தி அல்லது ஸ்டிக்கரைத் தேர்ந்தெடுக்கவும்.");
+      return;
+    }
+    setSubmitting(true);
+    setSubmitMessage(null);
+    setSubmitError(null);
+
+    try {
+      const res = await fetch(`${API_URL}/tributes`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          obituaryId,
+          content: content.trim(),
+          ...(sticker ? { sticker } : {}),
+        }),
+      });
+
+      if (res.ok) {
+        setSubmitMessage("அஞ்சலி சமர்ப்பிக்கப்பட்டது. நிர்வாகி ஒப்புதல் அளித்த பிறகு காண்பிக்கப்படும்.");
+        setContent("");
+        setSticker(null);
+      } else if (res.status === 401) {
+        setSubmitError("உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.");
+      } else {
+        const body = await res.json().catch(() => null);
+        setSubmitError(body?.error?.message || "அஞ்சலியை சமர்ப்பிக்க முடியவில்லை.");
+      }
+    } catch {
+      setSubmitError("அஞ்சலியை சமர்ப்பிக்க முடியவில்லை.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="mt-10 border-t border-foreground/10 pt-8">
+      <h2 className="text-2xl font-bold">
+        அஞ்சலிகள் {total > 0 && <span className="text-base font-normal text-foreground/50">({total})</span>}
+      </h2>
+
+      {/* Tribute list */}
+      {loading ? (
+        <p className="mt-4 text-sm text-foreground/50">ஏற்றுகிறது...</p>
+      ) : tributes.length === 0 ? (
+        <p className="mt-4 text-sm text-foreground/50">இன்னும் அஞ்சலிகள் இல்லை. முதல் அஞ்சலியாக இருங்கள்.</p>
+      ) : (
+        <div className="mt-4 space-y-4">
+          {tributes.map((t) => (
+            <div key={t.id} className="rounded-lg border border-foreground/10 p-4">
+              <div className="flex items-start gap-3">
+                {t.sticker && (
+                  <span className="text-3xl leading-none shrink-0" role="img" aria-label="sticker">
+                    {t.sticker}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="font-semibold">{t.displayName}</span>
+                    <span className="text-foreground/40">·</span>
+                    <time className="text-foreground/50" dateTime={t.createdAt}>
+                      {formatTributeDate(t.createdAt)}
+                    </time>
+                  </div>
+                  {t.content && (
+                    <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap break-words">{t.content}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="mt-4 flex items-center gap-2">
+          <button
+            onClick={() => fetchTributes(page - 1)}
+            disabled={page <= 1}
+            className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
+          >
+            முந்தைய
+          </button>
+          <span className="text-sm text-foreground/60">
+            {page} / {totalPages}
+          </span>
+          <button
+            onClick={() => fetchTributes(page + 1)}
+            disabled={page >= totalPages}
+            className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
+          >
+            அடுத்த
+          </button>
+        </div>
+      )}
+
+      {/* Tribute submission */}
+      <div className="mt-8">
+        <h3 className="text-lg font-semibold">அஞ்சலி விடு</h3>
+
+        {authLoading ? (
+          <p className="mt-3 text-sm text-foreground/50">ஏற்றுகிறது...</p>
+        ) : user ? (
+          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            <p className="text-sm text-foreground/60">
+              <span className="font-medium text-foreground">{user.name}</span> என உள்நுழைந்துள்ளனர்
+            </p>
+
+            {/* Sticker picker */}
+            <div>
+              <p className="text-xs font-semibold text-foreground/50 mb-2">ஸ்டிக்கரைத் தேர்ந்தெடுக்கவும் (விருப்பம்)</p>
+              <div className="flex flex-wrap gap-2">
+                {STICKERS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSticker(sticker === s ? null : s)}
+                    title={STICKER_LABELS[s]}
+                    aria-label={STICKER_LABELS[s]}
+                    aria-pressed={sticker === s}
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-lg transition-colors ${
+                      sticker === s
+                        ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500"
+                        : "border-foreground/15 bg-white hover:border-foreground/30"
+                    }`}
+                  >
+                    <span>{s}</span>
+                    <span className="text-[10px] text-foreground/50">{STICKER_LABELS[s]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Quick emoji row */}
+            <div className="flex items-center gap-1">
+              {QUICK_EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => insertEmoji(e)}
+                  className="rounded px-1.5 py-1 text-base hover:bg-foreground/5 transition-colors"
+                  aria-label={`Insert ${e}`}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              ref={textareaRef}
+              placeholder="உங்கள் அஞ்சலி செய்தி (விருப்பம் — ஸ்டிக்கர் மட்டும் கூட போதும்)"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows={4}
+              maxLength={2000}
+              className="w-full rounded border border-foreground/20 bg-background px-3 py-2 text-sm"
+            />
+            <p className="text-xs text-foreground/40 text-right">{content.length}/2000</p>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {submitting ? "சமர்ப்பிக்கிறது..." : "அஞ்சலியை சமர்ப்பி"}
+            </button>
+
+            {submitMessage && <p className="text-sm text-green-600">{submitMessage}</p>}
+            {submitError && <p className="text-sm text-red-600">{submitError}</p>}
+          </form>
+        ) : (
+          <div className="mt-4 rounded-lg border border-foreground/15 bg-foreground/[0.03] p-5">
+            <p className="text-sm text-foreground/70">
+              அஞ்சலி அனுப்ப உள்நுழையவும் அல்லது பதிவு செய்யவும்.
+            </p>
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="mt-3 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              உள்நுழைய / பதிவு செய்க
+            </button>
+          </div>
+        )}
+      </div>
+
+      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+    </section>
+  );
+}
