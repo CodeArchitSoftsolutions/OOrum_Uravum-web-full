@@ -386,7 +386,7 @@ export default function CategoriesPage() {
       {/* Category table */}
       {loading ? (
         <TableSkeleton rows={8} cols={canEdit ? 7 : 6} />
-      ) : !categories || categories.data.length === 0 ? (
+      ) : !categories ? (
         <EmptyState message="No categories found." />
       ) : (
         <>
@@ -410,6 +410,9 @@ export default function CategoriesPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
+              {categories.data.length === 0 && (
+                <tr><td colSpan={canEdit ? 7 : 6} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+              )}
               {categories.data.map((c) => (
                 <tr key={c.id}>
                   <td className="px-4 py-2">

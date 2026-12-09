@@ -470,7 +470,7 @@ export default function AdvertisementsPage() {
 
       {loading ? (
         <TableSkeleton rows={8} cols={6} />
-      ) : !ads || ads.data.length === 0 ? (
+      ) : !ads ? (
         <EmptyState message="No advertisements found." />
       ) : (
         <>
@@ -508,6 +508,9 @@ export default function AdvertisementsPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
+              {ads.data.length === 0 && (
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+              )}
               {ads.data.map((ad) => (
                 <tr key={ad.id}>
                   <td className="px-4 py-2">

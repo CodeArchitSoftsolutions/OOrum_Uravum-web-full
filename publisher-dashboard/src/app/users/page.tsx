@@ -330,7 +330,7 @@ export default function UsersPage() {
             </Modal>
           )}
 
-          {cmsLoading ? <TableSkeleton cols={5} rows={cmsPageSize} /> : !cmsUsers || cmsUsers.data.length === 0 ? <EmptyState message={cmsSearch ? 'No users match your search.' : 'No CMS users.'} /> : (
+          {cmsLoading ? <TableSkeleton cols={5} rows={cmsPageSize} /> : !cmsUsers ? <EmptyState message="No CMS users." /> : (
             <div className="bg-white rounded-lg shadow overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-gray-100">
@@ -354,6 +354,9 @@ export default function UsersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
+                  {cmsUsers.data.length === 0 && (
+                    <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+                  )}
                   {cmsUsers.data.map((u) => (
                     <tr key={u.id}>
                       <td className="px-4 py-2 font-medium">{u.name}</td>
@@ -411,7 +414,7 @@ export default function UsersPage() {
             <SearchInput value={feSearch} onChange={(v) => { setFeSearch(v); setFePage(1); }} placeholder="Search by name, email, or phone..." className="w-full max-w-md" />
           </div>
 
-          {feLoading ? <TableSkeleton cols={6} rows={fePageSize} /> : !feUsers || feUsers.data.length === 0 ? <EmptyState message={feSearch ? 'No users match your search.' : 'No frontend users found.'} /> : (
+          {feLoading ? <TableSkeleton cols={6} rows={fePageSize} /> : !feUsers ? <EmptyState message="No frontend users found." /> : (
             <div className="bg-white rounded-lg shadow overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-gray-100">
@@ -431,6 +434,9 @@ export default function UsersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
+                  {feUsers.data.length === 0 && (
+                    <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+                  )}
                   {feUsers.data.map((u) => (
                     <tr key={u.id} className={!u.active ? 'bg-red-50/30' : isLocked(u) ? 'bg-yellow-50/30' : ''}>
                       <td className="px-4 py-2">

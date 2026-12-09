@@ -10,7 +10,6 @@ import { ToastContainer, useToast } from '@/components/Toast';
 import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
-import EmptyState from '@/components/ui/EmptyState';
 import ColumnFilter from '@/components/ui/ColumnFilter';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -352,7 +351,7 @@ export default function ObituariesPage() {
       )}
 
       {/* Table */}
-      {loading ? <TableSkeleton cols={6} rows={pageSize} /> : obituaries.length === 0 ? <EmptyState message={search ? 'No obituaries match your search.' : 'No obituaries found.'} /> : (
+      {loading ? <TableSkeleton cols={6} rows={pageSize} /> : (
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-gray-100">
@@ -372,6 +371,9 @@ export default function ObituariesPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
+              {obituaries.length === 0 && (
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+              )}
               {obituaries.map((o) => (
                 <Fragment key={o.id}>
                 <tr key={o.id} className={o.status === 'PENDING' ? 'bg-yellow-50/50' : ''}>

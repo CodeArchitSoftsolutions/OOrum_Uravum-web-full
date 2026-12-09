@@ -241,7 +241,7 @@ export default function TagsPage() {
       {/* Tag table */}
       {loading ? (
         <TableSkeleton rows={8} cols={canEdit ? 4 : 3} />
-      ) : !tags || tags.data.length === 0 ? (
+      ) : !tags ? (
         <EmptyState message="No tags found." />
       ) : (
         <>
@@ -262,6 +262,9 @@ export default function TagsPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
+              {tags.data.length === 0 && (
+                <tr><td colSpan={(canEditTag || canDeleteTag) ? 4 : 3} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+              )}
               {tags.data.map((t) => (
                 <tr key={t.id}>
                   <td className="px-4 py-2">

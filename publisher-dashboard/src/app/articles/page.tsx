@@ -595,10 +595,11 @@ export default function ArticlesPage() {
         </div>
       )}
 
-      {/* Article list */}
+      {/* Article list — table stays mounted so column filters remain usable
+          even when the current filter set returns zero rows. */}
       {loading ? (
         <TableSkeleton rows={8} cols={6} />
-      ) : !articles || articles.data.length === 0 ? (
+      ) : !articles ? (
         <EmptyState message="No articles found." />
       ) : (
         <>
@@ -630,6 +631,9 @@ export default function ArticlesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
+                {articles.data.length === 0 && (
+                  <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+                )}
                 {articles.data.map((a) => (
                   <tr key={a.id}>
                     <td className="px-4 py-2 max-w-xs truncate">{a.title}</td>
