@@ -35,7 +35,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const search = parseSearch(req);
 
     if (pagination) {
-      const where = search ? { name: { contains: search, mode: 'insensitive' as const } } : {};
+      const where = search ? { name: { contains: search } } : {};
       const [tags, total] = await Promise.all([
         prisma.tag.findMany({
           where,

@@ -83,7 +83,7 @@ router.get(
 
       if (pagination) {
         const where = search
-          ? { filename: { contains: search, mode: 'insensitive' as const } }
+          ? { filename: { contains: search } }
           : {};
         const [media, total] = await Promise.all([
           prisma.media.findMany({

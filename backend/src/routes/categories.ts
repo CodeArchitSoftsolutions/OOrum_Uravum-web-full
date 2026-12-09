@@ -89,8 +89,8 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       const where = search
         ? {
             OR: [
-              { name: { contains: search, mode: 'insensitive' as const } },
-              { slug: { contains: search, mode: 'insensitive' as const } },
+              { name: { contains: search } },
+              { slug: { contains: search } },
             ],
           }
         : {};

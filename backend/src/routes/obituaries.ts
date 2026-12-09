@@ -261,10 +261,10 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     // used as an existence oracle for family/life-story data.
     if (canReview && search) {
       where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { otherNames: { contains: search, mode: 'insensitive' } },
-        { submitterName: { contains: search, mode: 'insensitive' } },
-        { submitterEmail: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search } },
+        { otherNames: { contains: search } },
+        { submitterName: { contains: search } },
+        { submitterEmail: { contains: search } },
       ];
     }
 
