@@ -19,12 +19,16 @@ const PLATFORM_STYLES: Record<string, string> = {
   dailymotion: 'bg-blue-700',
 };
 
-/** Shared video card — links to /videos/[slug]; shows site-category + tag badges. */
+/**
+ * Shared video card. The thumbnail and title link to /videos/[slug];
+ * category/tag badges are separate links (no nested anchors — invalid HTML
+ * that crashes SSR, and event handlers can't cross the server boundary).
+ */
 export default function VideoCard({ video }: { video: VideoPost }) {
   const thumb = getVideoThumbnail(video);
   return (
-    <Link href={`/videos/${video.slug}`} className="group rounded-2xl bg-card-bg shadow-sm overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
-      <div className="relative aspect-video w-full overflow-hidden bg-gray-900">
+    <div className="group rounded-2xl bg-card-bg shadow-sm overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
+      <Link href={`/videos/${video.slug}`} className="block relative aspect-video w-full overflow-hidden bg-gray-900">
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={thumb} alt={video.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
@@ -38,25 +42,28 @@ export default function VideoCard({ video }: { video: VideoPost }) {
             <svg className="w-6 h-6 text-white ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
           </div>
         </div>
-        <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
+        <div className="absolute top-2 left-2">
           <span className={`px-2 py-0.5 rounded text-[10px] font-bold text-white ${PLATFORM_STYLES[video.platform] ?? 'bg-gray-600'}`}>
             {video.platform.toUpperCase()}
           </span>
-          {video.articleCategory ? (
-            <Link
-              href={`/category/${video.articleCategory.slug}`}
-              onClick={(e) => e.stopPropagation()}
-              className="px-2 py-0.5 rounded text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-            >
-              {video.articleCategory.name}
-            </Link>
-          ) : video.category ? (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold text-white bg-purple-600">{video.category.name}</span>
-          ) : null}
         </div>
+      </Link>
+      <div className="px-4 pt-3 flex gap-1 flex-wrap">
+        {video.articleCategory ? (
+          <Link
+            href={`/category/${video.articleCategory.slug}`}
+            className="px-2 py-0.5 rounded text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+          >
+            {video.articleCategory.name.trim()}
+          </Link>
+        ) : video.category ? (
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold text-white bg-purple-600">{video.category.name}</span>
+        ) : null}
       </div>
-      <div className="p-4">
-        <h3 className="text-base font-bold leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-accent-red transition-colors">{video.title}</h3>
+      <div className="p-4 pt-2">
+        <Link href={`/videos/${video.slug}`} className="block">
+          <h3 className="text-base font-bold leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-accent-red transition-colors">{video.title}</h3>
+        </Link>
         {video.description && <p className="mt-1.5 text-xs text-foreground/50 line-clamp-2">{video.description}</p>}
         {video.tags?.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
@@ -64,7 +71,6 @@ export default function VideoCard({ video }: { video: VideoPost }) {
               <Link
                 key={t.tag.id}
                 href={`/tag/${t.tag.slug}`}
-                onClick={(e) => e.stopPropagation()}
                 className="px-1.5 py-0.5 rounded text-[10px] bg-gray-100 text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition-colors"
               >
                 #{t.tag.name}
@@ -76,6 +82,6 @@ export default function VideoCard({ video }: { video: VideoPost }) {
           {fmtVideoDate(video.publishedAt)}
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
