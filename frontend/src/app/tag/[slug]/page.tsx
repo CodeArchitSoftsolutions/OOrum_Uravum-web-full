@@ -14,9 +14,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   try {
     const tags = await getTags();
     const tag = tags.find((t) => t.slug === slug);
-    if (!tag) return { title: "குறிச்சொல்" };
-    return { title: `#${tag.name} - ஊரும் உறவும்`, alternates: { canonical: `${SITE_URL}/tag/${slug}` } };
-  } catch { return { title: "குறிச்சொல்" }; }
+    if (!tag) return { title: "Tag (குறிச்சொல்)" };
+    return { title: `#${tag.name} - Oorum Uravum (ஊரும் உறவும்)`, alternates: { canonical: `${SITE_URL}/tag/${slug}` } };
+  } catch { return { title: "Tag (குறிச்சொல்)" }; }
 }
 
 export default async function TagPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }) {
@@ -46,7 +46,7 @@ export default async function TagPage({ params, searchParams }: { params: Promis
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <Breadcrumb items={[
-        { label: 'முகப்பு', href: '/' },
+        { label: 'Home (முகப்பு)', href: '/' },
         { label: `#${tag?.name || slug}` },
       ]} />
       <h1 className="mb-6 text-2xl font-bold border-b-2 border-primary-dark pb-2">#{tag?.name || slug}</h1>
@@ -57,14 +57,14 @@ export default async function TagPage({ params, searchParams }: { params: Promis
       )}
       {videos.length > 0 && (
         <div className={result.data.length > 0 ? "mt-8" : ""}>
-          <h2 className="text-lg font-semibold mb-4 text-foreground/80">வீடியோக்கள்</h2>
+          <h2 className="text-lg font-semibold mb-4 text-foreground/80">Videos (வீடியோக்கள்)</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {videos.map((v) => <VideoCard key={v.id} video={v} />)}
           </div>
         </div>
       )}
       {!hasContent && (
-        <p className="py-12 text-center text-foreground/60">இந்த குறிச்சொல்லில் செய்திகள் இல்லை</p>
+        <p className="py-12 text-center text-foreground/60">No news under this tag (இந்த குறிச்சொல்லில் செய்திகள் இல்லை)</p>
       )}
       <Pagination currentPage={page} totalPages={result.totalPages} basePath={`/tag/${slug}`} />
     </main>

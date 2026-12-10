@@ -15,9 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   try {
     const cats = await getCategories();
     const cat = cats.find((c) => c.slug === slug);
-    if (!cat) return { title: "பிரிவு" };
-    return { title: `${cat.name} - ஊரும் உறவும்`, description: cat.description || `${cat.name} பிரிவு செய்திகள்`, alternates: { canonical: `${SITE_URL}/category/${slug}` } };
-  } catch { return { title: "பிரிவு" }; }
+    if (!cat) return { title: "Category (பிரிவு)" };
+    return { title: `${cat.name} - Oorum Uravum (ஊரும் உறவும்)`, description: cat.description || `${cat.name} news (${cat.name} செய்திகள்)`, alternates: { canonical: `${SITE_URL}/category/${slug}` } };
+  } catch { return { title: "Category (பிரிவு)" }; }
 }
 
 export default async function CategoryPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }) {
@@ -113,7 +113,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
 
   // Build breadcrumb with full hierarchy
   const breadcrumbItems: Array<{ label: string; href?: string }> = [
-    { label: 'முகப்பு', href: '/' },
+    { label: 'Home (முகப்பு)', href: '/' },
   ];
 
   if (ancestors.length > 0) {
@@ -136,7 +136,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           nested underneath so deep trees (Places > Puloly) stay reachable */}
       {subcategories.length > 0 && (
         <div className="mb-8">
-          <h2 className="text-lg font-semibold mb-4 text-foreground/80">Subcategories</h2>
+          <h2 className="text-lg font-semibold mb-4 text-foreground/80">Subcategories (துணைப் பிரிவுகள்)</h2>
           <div className="flex flex-wrap gap-3">
             {subcategories.map((sub) => {
               const grandkids = descendantsOf(sub.id);
@@ -186,7 +186,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       {/* Articles from subcategories */}
       {subcategoryArticles && subcategoryArticles.data.length > 0 && (
         <div className="mb-8">
-          <h2 className="text-lg font-semibold mb-4 text-foreground/80">Articles from Subcategories</h2>
+          <h2 className="text-lg font-semibold mb-4 text-foreground/80">Articles from Subcategories (துணைப் பிரிவுகளின் கட்டுரைகள்)</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {subcategoryArticles.data.map((a) => <ArticleCard key={a.id} article={a} />)}
           </div>
@@ -196,7 +196,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       {/* Videos in this category (incl. subcategories) */}
       {videos.length > 0 && (
         <div className="mb-8">
-          <h2 className="text-lg font-semibold mb-4 text-foreground/80">வீடியோக்கள்</h2>
+          <h2 className="text-lg font-semibold mb-4 text-foreground/80">Videos (வீடியோக்கள்)</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {videos.map((v) => <VideoCard key={v.id} video={v} />)}
           </div>
@@ -234,7 +234,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       )}
 
       {!hasContent && (
-        <p className="py-12 text-center text-foreground/60">இந்த பிரிவில் செய்திகள் இல்லை</p>
+        <p className="py-12 text-center text-foreground/60">No news in this category (இந்த பிரிவில் செய்திகள் இல்லை)</p>
       )}
     </main>
   );

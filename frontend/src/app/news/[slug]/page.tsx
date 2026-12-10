@@ -55,7 +55,7 @@ export async function generateMetadata({
       },
     };
   } catch {
-    return { title: "செய்தி" };
+    return { title: "News (செய்தி)" };
   }
 }
 
@@ -91,7 +91,7 @@ export default async function ArticleDetailPage({
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <JsonLd article={article} siteUrl={SITE_URL} />
       <Breadcrumb items={[
-        { label: 'முகப்பு', href: '/' },
+        { label: 'Home (முகப்பு)', href: '/' },
         { label: article.category.name, href: `/category/${article.category.slug}` },
         { label: article.title },
       ]} />

@@ -23,7 +23,7 @@ export default function ArchiveSidebar() {
   return (
     <div className="rounded-xl bg-card-bg shadow-sm overflow-hidden">
       <div className="bg-accent-red px-4 py-2.5">
-        <h3 className="text-sm font-bold text-white">Archive</h3>
+        <h3 className="text-sm font-bold text-white">Archive (காப்பகம்)</h3>
       </div>
       <ul className="p-3 space-y-1">
         {months.map((m) => (

@@ -59,7 +59,7 @@ function Ticker({ articles }: { articles: Article[] }) {
   return (
     <div className="border-b border-foreground/10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex items-center gap-3 py-2">
-        <span className="shrink-0 bg-accent-red text-white px-3 py-1 rounded text-xs font-bold whitespace-nowrap animate-pulse">🔴 தலையங்கம்</span>
+        <span className="shrink-0 bg-accent-red text-white px-3 py-1 rounded text-xs font-bold whitespace-nowrap animate-pulse">🔴 Featured (தலையங்கம்)</span>
         <div className="overflow-hidden flex-1 h-[1.3rem]">
           <div className="animate-ticker flex gap-10 whitespace-nowrap">
             {[...articles, ...articles].map((a, i) => (
@@ -88,7 +88,7 @@ function SectionHeading({ title, sub, href }: { title: string; sub?: string; hre
       </div>
       {href && (
         <Link href={href} className="flex items-center gap-1 text-[12px] font-bold text-accent-red hover:underline shrink-0">
-          அனைத்தும்
+          All (அனைத்தும்)
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
@@ -173,7 +173,7 @@ function ObitCard({ item }: { item: ObitItem }) {
 /* ── Latest news grid ──────────────────────────────────────────────────────── */
 function LatestSection({ articles, page, totalPages }: { articles: Article[]; page: number; totalPages: number }) {
   if (!articles.length) return (
-    <p className="py-12 text-center text-sm text-foreground/40">இன்னும் செய்திகள் வெளியிடப்படவில்லை.</p>
+    <p className="py-12 text-center text-sm text-foreground/40">No news published yet. (இன்னும் செய்திகள் வெளியிடப்படவில்லை.)</p>
   );
   return (
     <>
@@ -200,9 +200,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       safe(() => getCategories(), [] as Category[]),
       safe(() => getObituaries({ pageSize: 8 }), emptyObits),
       safe(() => getHomeLayout(), [] as HomeLayoutSection[]),
-      safe(() => getHeroConfig(), { categorySlugs: [], infoRowTitle: 'தகவல் கண்ணோட்டம்' } as HeroConfig),
+      safe(() => getHeroConfig(), { categorySlugs: [], infoRowTitle: 'Information (தகவல் கண்ணோட்டம்)' } as HeroConfig),
       safe(() => getVideoPosts(), [] as VideoPost[]),
-      safe(() => getVideoHeroConfig(), { categorySlugs: [], infoRowTitle: 'அனைத்து வீடியோக்கள்' } as VideoHeroConfig),
+      safe(() => getVideoHeroConfig(), { categorySlugs: [], infoRowTitle: 'All Videos (அனைத்து வீடியோக்கள்)' } as VideoHeroConfig),
       safe(() => getAdvertisements('sidebar'), [] as Advertisement[]),
       safe(() => getCategoriesWithLatest(), [] as CategoryWithLatest[]),
     ]);
@@ -269,7 +269,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       description: a.excerpt || '',
       href: `/news/${a.slug}`,
       image: a.featuredImage,
-      categoryName: a.category?.name || 'செய்தி',
+      categoryName: a.category?.name || 'News (செய்தி)',
       publishedAt: a.publishedAt || a.createdAt,
       youtubeId: null,
     })),
@@ -280,7 +280,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       description: v.description || '',
       href: `/videos/${v.slug}`,
       image: videoThumb(v),
-      categoryName: v.category?.name || 'வீடியோ',
+      categoryName: v.category?.name || 'Video (வீடியோ)',
       publishedAt: v.publishedAt,
       youtubeId: youTubeId(v.videoUrl),
     })),
@@ -403,7 +403,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         if (!allObits.length) return null;
         return (
           <section key="obituary" className="mb-10">
-            <SectionHeading title="இரங்கல் / அஞ்சலி" sub="Obituary · Tributes"
+            <SectionHeading title="Obituary (இரங்கல் / அஞ்சலி)" sub="Obituary · Tributes (இரங்கல் · அஞ்சலிகள்)"
               href={obituaryCat ? `/category/${obituaryCat.slug}` : '/obituary'} />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
               {allObits.map((item) => <ObitCard key={item.id} item={item} />)}
@@ -414,7 +414,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       case 'latestNews':
         return (
           <div key="latestNews">
-            <SectionHeading title="சமீபத்திய செய்திகள்" sub="Latest News" />
+            <SectionHeading title="Latest News (சமீபத்திய செய்திகள்)" sub="Latest News (சமீபத்திய செய்திகள்)" />
             <LatestSection articles={latestArticles} page={page} totalPages={latestRes.totalPages} />
           </div>
         );
@@ -432,8 +432,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         {showWelcome && (
           <>
             <Breadcrumb items={[
-              { label: 'முகப்பு', href: '/' },
-              { label: 'Overview' },
+              { label: 'Home (முகப்பு)', href: '/' },
+              { label: 'Overview (கண்ணோட்டம்)' },
               { label: 'Welcome to Oorum Uravum (ஊரும் உறவும்)' },
             ]} />
 
@@ -443,7 +443,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <h1 className="text-xl font-bold sm:text-2xl">Welcome to Oorum Uravum (ஊரும் உறவும்)</h1>
               </div>
               <p className="text-sm text-foreground/60">
-                A Portal for Tamil Cultural Heritage, Historical Archives, Obituaries, and Community Documentation
+                A Portal for Tamil Cultural Heritage, Historical Archives, Obituaries, and Community Documentation (தமிழர் கலாச்சார மரபு, வரலாற்றுக் காப்பகங்கள், இரங்கல் அறிவிப்புகள் மற்றும் சமூக ஆவணப்படுத்தலுக்கான தளம்)
               </p>
             </header>
 
@@ -452,7 +452,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         )}
 
         {(showFeaturedHub || showSponsoredSidebar || showCategoryCards) && (
-          <section aria-label="Featured homepage content" className="mb-8">
+          <section aria-label="Featured homepage content (முகப்புப் பக்கத்தின் சிறப்புப் பதிவுகள்)" className="mb-8">
             {(showFeaturedHub || showSponsoredSidebar) && (
               <div className="grid items-start gap-6 lg:grid-cols-3 lg:gap-10">
                 {showFeaturedHub && (
@@ -504,7 +504,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </svg>
               </div>
               <h1 className="text-2xl font-extrabold">OORUM URAVUM</h1>
-              <p className="text-sm text-foreground/50">செய்திகள் விரைவில் வரும்</p>
+              <p className="text-sm text-foreground/50">News coming soon (செய்திகள் விரைவில் வரும்)</p>
             </div>
           </div>
         )}

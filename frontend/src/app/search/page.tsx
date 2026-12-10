@@ -21,11 +21,11 @@ function getResultHref(result: SearchResult): string {
 function getResultTypeLabel(type: SearchResult["type"]): string {
   switch (type) {
     case "article":
-      return "செய்தி";
+      return "News (செய்தி)";
     case "obituary":
-      return "அஞ்சலி";
+      return "Obituary (அஞ்சலி)";
     case "video":
-      return "வீடியோ";
+      return "Video (வீடியோ)";
   }
 }
 
@@ -133,8 +133,8 @@ function SearchContent() {
         const message = cause instanceof ApiRequestError
           && cause.status === 400
           && cause.body.error.code === "INVALID_QUERY"
-          ? "அதிகபட்சம் 8 சொற்கள் மற்றும் 120 எழுத்துகள் வரை தேடலாம்."
-          : "தேடலில் பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.";
+          ? "You can search up to 8 words and 120 characters. (அதிகபட்சம் 8 சொற்கள் மற்றும் 120 எழுத்துகள்)"
+          : "Search failed. Please try again. (தேடலில் பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.)";
         setSearchState({ key: searchKey, error: message });
       });
 
@@ -158,10 +158,10 @@ function SearchContent() {
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <Breadcrumb items={[
-        { label: "முகப்பு", href: "/" },
-        { label: "தேடல்" },
+        { label: "Home (முகப்பு)", href: "/" },
+        { label: "Search (தேடல்)" },
       ]} />
-      <h1 className="mb-6 text-3xl font-bold">தேடல்</h1>
+      <h1 className="mb-6 text-3xl font-bold">Search (தேடல்)</h1>
 
       <form onSubmit={handleSubmit} className="mb-2 flex gap-2">
         <input
@@ -170,24 +170,24 @@ function SearchContent() {
           type="search"
           defaultValue={query}
           maxLength={120}
-          aria-label="தேடல்"
-          placeholder="செய்திகள், அஞ்சலிகள், வீடியோக்களைத் தேடுங்கள்..."
+          aria-label="Search (தேடல்)"
+          placeholder="Search news, obituaries, videos... (செய்திகள், அஞ்சலிகள், வீடியோக்களைத் தேடுங்கள்...)"
           className="min-w-0 flex-1 rounded border border-foreground/20 bg-background px-4 py-2 text-base focus:border-blue-500 focus:outline-none"
         />
         <button
           type="submit"
           className="rounded bg-accent-red px-6 py-2 text-sm font-medium text-white hover:bg-accent-red/90"
         >
-          தேடு
+          Search (தேடு)
         </button>
       </form>
       <p className="mb-8 text-xs text-foreground/45">
-        செய்திகள், அஞ்சலிகள் மற்றும் வீடியோக்களில் தேடலாம் (அதிகபட்சம் 8 சொற்கள்).
+        Search news, obituaries and videos (up to 8 words). (செய்திகள், அஞ்சலிகள் மற்றும் வீடியோக்களில் தேடலாம்)
       </p>
 
       {isLoading && (
         <p role="status" aria-live="polite" className="py-8 text-center text-foreground/60">
-          தேடுகிறது...
+          Searching... (தேடுகிறது...)
         </p>
       )}
 
@@ -198,7 +198,7 @@ function SearchContent() {
       {!isLoading && !error && hasQuery && results && (
         <>
           <p className="mb-4 break-words text-sm text-foreground/60">
-            &quot;{query}&quot; — {results.total} முடிவுகள்
+            &quot;{query}&quot; — {results.total} results (முடிவுகள்)
           </p>
 
           {results.data.length > 0 ? (
@@ -208,28 +208,28 @@ function SearchContent() {
               ))}
             </div>
           ) : (
-            <p className="py-12 text-center text-foreground/60">முடிவுகள் இல்லை</p>
+            <p className="py-12 text-center text-foreground/60">No results (முடிவுகள் இல்லை)</p>
           )}
 
           {results.totalPages > 1 && (
-            <nav aria-label="தேடல் முடிவுகள் பக்கங்கள்" className="mt-8 flex items-center justify-center gap-4">
+            <nav aria-label="Search results pages (தேடல் முடிவுகளின் பக்கங்கள்)" className="mt-8 flex items-center justify-center gap-4">
               {page > 1 && (
                 <button
                   onClick={() => goToPage(page - 1)}
                   className="rounded bg-foreground/10 px-4 py-2 text-sm hover:bg-foreground/20"
                 >
-                  முந்தைய
+                  Previous (முந்தைய)
                 </button>
               )}
               <span className="text-sm text-foreground/60">
-                பக்கம் {page} / {results.totalPages}
+                Page {page} / {results.totalPages} (பக்கம்)
               </span>
               {page < results.totalPages && (
                 <button
                   onClick={() => goToPage(page + 1)}
                   className="rounded bg-foreground/10 px-4 py-2 text-sm hover:bg-foreground/20"
                 >
-                  அடுத்த
+                  Next (அடுத்த)
                 </button>
               )}
             </nav>
@@ -239,7 +239,7 @@ function SearchContent() {
 
       {!isLoading && !error && !hasQuery && (
         <p className="py-12 text-center text-foreground/60">
-          தேட மேலே உள்ள பெட்டியில் ஒரு தலைப்பு, பெயர் அல்லது முக்கிய சொல்லை உள்ளிடவும்.
+          Type a title, name or keyword in the box above to search. (தேட மேலே உள்ள பெட்டியில் ஒரு தலைப்பு, பெயர் அல்லது முக்கிய சொல்லை உள்ளிடவும்.)
         </p>
       )}
     </main>
@@ -253,7 +253,7 @@ export default function SearchPage() {
     <Suspense
       fallback={
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <p className="py-8 text-center text-foreground/60">ஏற்றுகிறது...</p>
+          <p className="py-8 text-center text-foreground/60">Loading... (ஏற்றுகிறது...)</p>
         </main>
       }
     >

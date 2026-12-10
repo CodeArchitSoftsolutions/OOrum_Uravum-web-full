@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ year: str
   const { year, month } = await params;
   const m = parseInt(month, 10);
   const mn = m >= 1 && m <= 12 ? MONTHS[m - 1] : month;
-  return { title: `${mn} ${year} காப்பகம் - ஊரும் உறவும்`, alternates: { canonical: `${SITE_URL}/archive/${year}/${month}` } };
+  return { title: `${mn} ${year} — Archive (காப்பகம்) - Oorum Uravum (ஊரும் உறவும்)`, alternates: { canonical: `${SITE_URL}/archive/${year}/${month}` } };
 }
 
 export default async function ArchivePage({ params, searchParams }: { params: Promise<{ year: string; month: string }>; searchParams: Promise<{ page?: string }> }) {
@@ -34,17 +34,17 @@ export default async function ArchivePage({ params, searchParams }: { params: Pr
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <Breadcrumb items={[
-        { label: 'முகப்பு', href: '/' },
-        { label: 'காப்பகம்', href: '/archive' },
+        { label: 'Home (முகப்பு)', href: '/' },
+        { label: 'Archive (காப்பகம்)', href: '/archive' },
         { label: `${MONTHS[month - 1]} ${year}` },
       ]} />
-      <h1 className="mb-6 text-2xl font-bold border-b-2 border-primary-dark pb-2">{MONTHS[month - 1]} {year} — காப்பகம்</h1>
+      <h1 className="mb-6 text-2xl font-bold border-b-2 border-primary-dark pb-2">{MONTHS[month - 1]} {year} — Archive (காப்பகம்)</h1>
       {result.data.length > 0 ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {result.data.map((a) => <ArticleCard key={a.id} article={a} />)}
         </div>
       ) : (
-        <p className="py-12 text-center text-foreground/60">இந்த மாதத்தில் செய்திகள் இல்லை</p>
+        <p className="py-12 text-center text-foreground/60">No news in this month (இந்த மாதத்தில் செய்திகள் இல்லை)</p>
       )}
       <Pagination currentPage={page} totalPages={result.totalPages} basePath={`/archive/${year}/${month}`} />
     </main>

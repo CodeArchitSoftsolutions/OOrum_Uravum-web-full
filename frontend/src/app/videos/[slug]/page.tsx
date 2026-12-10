@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   try {
     const video = await getVideoBySlug(slug);
     return {
-      title: `${video.title} - ஊரும் உறவும்`,
+      title: `${video.title} - Oorum Uravum (ஊரும் உறவும்)`,
       description: video.description || video.title,
       openGraph: {
         title: video.title,
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       },
     };
   } catch {
-    return { title: 'வீடியோ' };
+    return { title: 'Video (வீடியோ)' };
   }
 }
 
@@ -108,14 +108,14 @@ export default async function VideoDetailPage({ params }: { params: Promise<{ sl
       <Breadcrumb items={
         video.category
           ? [
-              { label: 'முகப்பு', href: '/' },
-              { label: 'வீடியோக்கள்', href: '/videos' },
+              { label: 'Home (முகப்பு)', href: '/' },
+              { label: 'Videos (வீடியோக்கள்)', href: '/videos' },
               { label: video.category.name, href: `/videos?category=${video.category.slug}` },
               { label: video.title },
             ]
           : [
-              { label: 'முகப்பு', href: '/' },
-              { label: 'வீடியோக்கள்', href: '/videos' },
+              { label: 'Home (முகப்பு)', href: '/' },
+              { label: 'Videos (வீடியோக்கள்)', href: '/videos' },
               { label: video.title },
             ]
       } />
@@ -179,17 +179,17 @@ export default async function VideoDetailPage({ params }: { params: Promise<{ sl
           <div className="bg-card-bg rounded-xl shadow-sm p-4">
             <h3 className="text-sm font-bold mb-3 flex items-center gap-1.5">
               <span className="w-1 h-4 bg-accent-red rounded-full" />
-              தொடர்புடைய வீடியோக்கள்
+              Related Videos (தொடர்புடைய வீடியோக்கள்)
             </h3>
             {related.length > 0 ? (
               <div className="flex flex-col">
                 {related.map((v) => <RelatedVideoCard key={v.id} video={v} />)}
               </div>
             ) : (
-              <p className="text-xs text-foreground/40 text-center py-4">வேறு வீடியோக்கள் இல்லை</p>
+              <p className="text-xs text-foreground/40 text-center py-4">No other videos (வேறு வீடியோக்கள் இல்லை)</p>
             )}
             <Link href="/videos" className="block mt-3 text-center text-xs text-accent-red hover:underline font-medium">
-              அனைத்து வீடியோக்களையும் காண →
+              View all videos → (அனைத்து வீடியோக்களையும் காண)
             </Link>
           </div>
         </aside>

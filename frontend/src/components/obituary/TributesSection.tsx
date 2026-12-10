@@ -9,14 +9,14 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 // Must match TRIBUTE_STICKERS in backend/src/routes/tributes.ts
 const STICKERS = ["🕯️", "🌹", "🪷", "🙏", "❤️", "🕊️", "😢", "🌷"] as const;
 const STICKER_LABELS: Record<string, string> = {
-  "🕯️": "மெழுகுவர்த்தி",
-  "🌹": "ரோஜா",
-  "🪷": "தாமரை",
-  "🙏": "பிரார்த்தனை",
-  "❤️": "இதயம்",
-  "🕊️": "புறா",
-  "😢": "கண்ணீர்",
-  "🌷": "வெள்ளை மலர்",
+  "🕯️": "Candle (மெழுகுவர்த்தி)",
+  "🌹": "Rose (ரோஜா)",
+  "🪷": "Lotus (தாமரை)",
+  "🙏": "Prayer (பிரார்த்தனை)",
+  "❤️": "Heart (இதயம்)",
+  "🕊️": "Dove (புறா)",
+  "😢": "Tears (கண்ணீர்)",
+  "🌷": "White Flower (வெள்ளை மலர்)",
 };
 
 // Quick emoji row for the tribute text — memorial-appropriate set
@@ -28,6 +28,10 @@ interface Tribute {
   content: string;
   sticker: string | null;
   createdAt: string;
+}
+
+interface SubmittedTribute extends Tribute {
+  status: "APPROVED" | "FLAGGED";
 }
 
 interface PaginatedTributes {
@@ -112,7 +116,7 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
       return;
     }
     if (!content.trim() && !sticker) {
-      setSubmitError("ஒரு அஞ்சலி செய்தி அல்லது ஸ்டிக்கரைத் தேர்ந்தெடுக்கவும்.");
+      setSubmitError("Please write a tribute or pick a sticker. (ஒரு அஞ்சலி செய்தி அல்லது ஸ்டிக்கரைத் தேர்ந்தெடுக்கவும்.)");
       return;
     }
     setSubmitting(true);
@@ -134,17 +138,27 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
       });
 
       if (res.ok) {
-        setSubmitMessage("அஞ்சலி சமர்ப்பிக்கப்பட்டது. நிர்வாகி ஒப்புதல் அளித்த பிறகு காண்பிக்கப்படும்.");
+        const submitted: SubmittedTribute = await res.json();
         setContent("");
         setSticker(null);
+        if (submitted.status === "APPROVED") {
+          const nextTotal = total + 1;
+          setTributes((current) => page === 1 ? [submitted, ...current].slice(0, 20) : [submitted]);
+          setPage(1);
+          setTotal(nextTotal);
+          setTotalPages(Math.max(1, Math.ceil(nextTotal / 20)));
+          setSubmitMessage("Tribute submitted and is now visible. (அஞ்சலி சமர்ப்பிக்கப்பட்டு இப்போது காணப்படுகிறது.)");
+        } else {
+          setSubmitMessage("Tribute was held by automatic content screening and is not public. (தானியங்கிக் உள்ளடக்கச் சோதனையால் அஞ்சலி நிறுத்தப்பட்டுள்ளது; இது பொதுவில் காட்டப்படாது.)");
+        }
       } else if (res.status === 401) {
-        setSubmitError("உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.");
+        setSubmitError("Session expired. Please log in again. (உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.)");
       } else {
         const body = await res.json().catch(() => null);
-        setSubmitError(body?.error?.message || "அஞ்சலியை சமர்ப்பிக்க முடியவில்லை.");
+        setSubmitError(body?.error?.message || "Could not submit tribute. (அஞ்சலியை சமர்ப்பிக்க முடியவில்லை.)");
       }
     } catch {
-      setSubmitError("அஞ்சலியை சமர்ப்பிக்க முடியவில்லை.");
+      setSubmitError("Could not submit tribute. (அஞ்சலியை சமர்ப்பிக்க முடியவில்லை.)");
     } finally {
       setSubmitting(false);
     }
@@ -153,21 +167,21 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
   return (
     <section className="mt-10 border-t border-foreground/10 pt-8">
       <h2 className="text-2xl font-bold">
-        அஞ்சலிகள் {total > 0 && <span className="text-base font-normal text-foreground/50">({total})</span>}
+        Tributes (அஞ்சலிகள்) {total > 0 && <span className="text-base font-normal text-foreground/50">({total})</span>}
       </h2>
 
       {/* Tribute list */}
       {loading ? (
-        <p className="mt-4 text-sm text-foreground/50">ஏற்றுகிறது...</p>
+        <p className="mt-4 text-sm text-foreground/50">Loading... (ஏற்றுகிறது...)</p>
       ) : tributes.length === 0 ? (
-        <p className="mt-4 text-sm text-foreground/50">இன்னும் அஞ்சலிகள் இல்லை. முதல் அஞ்சலியாக இருங்கள்.</p>
+        <p className="mt-4 text-sm text-foreground/50">No tributes yet. Be the first to pay tribute. (இன்னும் அஞ்சலிகள் இல்லை. முதல் அஞ்சலியாக இருங்கள்.)</p>
       ) : (
         <div className="mt-4 space-y-4">
           {tributes.map((t) => (
             <div key={t.id} className="rounded-lg border border-foreground/10 p-4">
               <div className="flex items-start gap-3">
                 {t.sticker && (
-                  <span className="text-3xl leading-none shrink-0" role="img" aria-label="sticker">
+                  <span className="text-3xl leading-none shrink-0" role="img" aria-label="sticker (ஸ்டிக்கர்)">
                     {t.sticker}
                   </span>
                 )}
@@ -197,7 +211,7 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
             disabled={page <= 1}
             className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
           >
-            முந்தைய
+            Previous (முந்தைய)
           </button>
           <span className="text-sm text-foreground/60">
             {page} / {totalPages}
@@ -207,26 +221,26 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
             disabled={page >= totalPages}
             className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
           >
-            அடுத்த
+            Next (அடுத்த)
           </button>
         </div>
       )}
 
       {/* Tribute submission */}
       <div className="mt-8">
-        <h3 className="text-lg font-semibold">அஞ்சலி விடு</h3>
+        <h3 className="text-lg font-semibold">Pay Tribute (அஞ்சலி விடு)</h3>
 
         {authLoading ? (
-          <p className="mt-3 text-sm text-foreground/50">ஏற்றுகிறது...</p>
+          <p className="mt-3 text-sm text-foreground/50">Loading... (ஏற்றுகிறது...)</p>
         ) : user ? (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <p className="text-sm text-foreground/60">
-              <span className="font-medium text-foreground">{user.name}</span> என உள்நுழைந்துள்ளனர்
+              <span className="font-medium text-foreground">{user.name}</span> logged in (உள்நுழைந்துள்ளார்)
             </p>
 
             {/* Sticker picker */}
             <div>
-              <p className="text-xs font-semibold text-foreground/50 mb-2">ஸ்டிக்கரைத் தேர்ந்தெடுக்கவும் (விருப்பம்)</p>
+              <p className="text-xs font-semibold text-foreground/50 mb-2">Pick a sticker (optional) (ஸ்டிக்கரைத் தேர்ந்தெடுக்கவும் — விருப்பம்)</p>
               <div className="flex flex-wrap gap-2">
                 {STICKERS.map((s) => (
                   <button
@@ -257,7 +271,7 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
                   type="button"
                   onClick={() => insertEmoji(e)}
                   className="rounded px-1.5 py-1 text-base hover:bg-foreground/5 transition-colors"
-                  aria-label={`Insert ${e}`}
+                  aria-label={`Insert ${e} (சேர்க்கவும்)`}
                 >
                   {e}
                 </button>
@@ -266,7 +280,7 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
 
             <textarea
               ref={textareaRef}
-              placeholder="உங்கள் அஞ்சலி செய்தி (விருப்பம் — ஸ்டிக்கர் மட்டும் கூட போதும்)"
+              placeholder="Your tribute message (optional — sticker alone is fine) (உங்கள் அஞ்சலி செய்தி)"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={4}
@@ -280,7 +294,7 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
               disabled={submitting}
               className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {submitting ? "சமர்ப்பிக்கிறது..." : "அஞ்சலியை சமர்ப்பி"}
+              {submitting ? "Submitting... (சமர்ப்பிக்கிறது...)" : "Submit Tribute (அஞ்சலியை சமர்ப்பி)"}
             </button>
 
             {submitMessage && <p className="text-sm text-green-600">{submitMessage}</p>}
@@ -289,14 +303,14 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
         ) : (
           <div className="mt-4 rounded-lg border border-foreground/15 bg-foreground/[0.03] p-5">
             <p className="text-sm text-foreground/70">
-              அஞ்சலி அனுப்ப உள்நுழையவும் அல்லது பதிவு செய்யவும்.
+              Log in or sign up to send a tribute. (அஞ்சலி அனுப்ப உள்நுழையவும் அல்லது பதிவு செய்யவும்.)
             </p>
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
               className="mt-3 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
             >
-              உள்நுழைய / பதிவு செய்க
+              Log In / Sign Up (உள்நுழைய / பதிவு செய்க)
             </button>
           </div>
         )}

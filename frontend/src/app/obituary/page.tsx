@@ -13,7 +13,7 @@ const PAGE_SIZE = 12;
 
 export const metadata: Metadata = {
   title: "Obituary (அஞ்சலி) - ஊரும் உறவும்",
-  description: "அனைத்து இரங்கல் மற்றும் அஞ்சலி குறிப்புகள்",
+  description: "All condolences and obituary notes (அனைத்து இரங்கல் மற்றும் அஞ்சலி குறிப்புகள்)",
 };
 
 function fmtDate(d: string | null): string {
@@ -77,7 +77,7 @@ export default async function ObituaryListPage({
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <Breadcrumb items={[
-        { label: "முகப்பு", href: "/" },
+        { label: "Home (முகப்பு)", href: "/" },
         { label: "Obituary (அஞ்சலி)" },
       ]} />
 
@@ -89,9 +89,9 @@ export default async function ObituaryListPage({
           <div className="flex items-center gap-2 mb-2">
             <span className="w-1 h-6 bg-accent-red rounded-full" />
             <h1 className="text-2xl font-bold">Obituary (அஞ்சலி)</h1>
-            <span className="hidden text-xs text-foreground/40 uppercase tracking-wider ml-1 sm:inline">Obituary · Tributes</span>
+            <span className="hidden text-xs text-foreground/40 uppercase tracking-wider ml-1 sm:inline">Obituary · Tributes (இரங்கல் · அஞ்சலி)</span>
           </div>
-          <p className="text-sm text-foreground/60">நினைவு, நெரும்பு மற்றும் அஞ்சலி குறிப்புகள்</p>
+          <p className="text-sm text-foreground/60">Memorials, remembrances and obituary notes (நினைவு, நெரும்பு மற்றும் அஞ்சலி குறிப்புகள்)</p>
         </div>
         <Link
           href="/submit-obituary"
@@ -120,7 +120,7 @@ export default async function ObituaryListPage({
             <div className="w-16 h-16 overflow-hidden rounded-full">
               <ObituaryPlaceholder />
             </div>
-            <p className="text-sm text-foreground/50">இரங்கல் குறிப்புகள் இன்னும் வெளியிடப்படவில்லை.</p>
+            <p className="text-sm text-foreground/50">No obituaries published yet. (இரங்கல் குறிப்புகள் இன்னும் வெளியிடப்படவில்லை.)</p>
             <Link
               href="/submit-obituary"
               className="bg-accent-red text-white px-5 py-2 rounded-full text-xs font-bold hover:bg-accent-red/85 transition-colors"

@@ -201,6 +201,43 @@ describe('GET /api/obituaries', () => {
     );
   });
 
+  it('lets reviewers list only obituaries submitted by frontend users', async () => {
+    mockObituaryFindMany.mockResolvedValue([]);
+    mockObituaryCount.mockResolvedValue(0);
+
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/obituaries?source=frontend&status=PENDING')
+      .set('Authorization', 'Bearer test')
+      .set('x-test-user', adminUser);
+
+    expect(res.status).toBe(200);
+    expect(mockObituaryFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          status: 'PENDING',
+          AND: [{
+            OR: [
+              { frontendUserId: { not: null } },
+              { createdById: null, submitterEmail: { not: null } },
+            ],
+          }],
+        },
+      }),
+    );
+    expect(mockObituaryCount).toHaveBeenCalledWith({
+      where: {
+        status: 'PENDING',
+        AND: [{
+          OR: [
+            { frontendUserId: { not: null } },
+            { createdById: null, submitterEmail: { not: null } },
+          ],
+        }],
+      },
+    });
+  });
+
   it('does not expose pending submissions to Authors', async () => {
     mockObituaryFindMany.mockResolvedValue([]);
     mockObituaryCount.mockResolvedValue(0);
@@ -208,6 +245,22 @@ describe('GET /api/obituaries', () => {
     const app = createApp();
     const res = await request(app)
       .get('/api/obituaries?status=PENDING')
+      .set('Authorization', 'Bearer test')
+      .set('x-test-user', authorUser);
+
+    expect(res.status).toBe(200);
+    expect(mockObituaryFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: 'APPROVED' } }),
+    );
+  });
+
+  it('does not expose frontend submission filters to users without review permission', async () => {
+    mockObituaryFindMany.mockResolvedValue([]);
+    mockObituaryCount.mockResolvedValue(0);
+
+    const app = createApp();
+    const res = await request(app)
+      .get('/api/obituaries?source=frontend&status=PENDING')
       .set('Authorization', 'Bearer test')
       .set('x-test-user', authorUser);
 

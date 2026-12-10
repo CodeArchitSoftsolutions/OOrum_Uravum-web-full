@@ -8,8 +8,8 @@ import VideoCard from "@/components/video/VideoCard";
 export const revalidate = 10;
 
 export const metadata: Metadata = {
-  title: "வீடியோக்கள் - ஊரும் உறவும்",
-  description: "அனைத்து வீடியோ செய்திகள்",
+  title: "Videos (வீடியோக்கள்) - Oorum Uravum (ஊரும் உறவும்)",
+  description: "All video news (அனைத்து வீடியோ செய்திகள்)",
 };
 
 export default async function VideosPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
@@ -31,21 +31,21 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
       <Breadcrumb items={
         activeCat
           ? [
-              { label: 'முகப்பு', href: '/' },
-              { label: 'வீடியோக்கள்', href: '/videos' },
+              { label: 'Home (முகப்பு)', href: '/' },
+              { label: 'Videos (வீடியோக்கள்)', href: '/videos' },
               { label: activeCat.name },
             ]
           : [
-              { label: 'முகப்பு', href: '/' },
-              { label: 'வீடியோக்கள்' },
+              { label: 'Home (முகப்பு)', href: '/' },
+              { label: 'Videos (வீடியோக்கள்)' },
             ]
       } />
       {/* Header */}
       <div className="flex items-center gap-2 mb-2">
         <span className="w-1 h-6 bg-accent-red rounded-full" />
-        <h1 className="text-2xl font-bold">{activeCat ? activeCat.name : 'வீடியோக்கள்'}</h1>
+        <h1 className="text-2xl font-bold">{activeCat ? activeCat.name : 'Videos (வீடியோக்கள்)'}</h1>
         <span className="text-xs text-foreground/40 uppercase tracking-wider ml-1">
-          {activeCat ? 'Video Category' : 'All Videos'}
+          {activeCat ? 'Video Category (காணொளிப் பிரிவு)' : 'All Videos (அனைத்துக் காணொளிகள்)'}
         </span>
       </div>
 
@@ -56,7 +56,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
             href="/videos"
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${!catSlug ? 'bg-accent-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
           >
-            அனைத்தும் ({videos.length})
+            All ({videos.length}) (அனைத்தும்)
           </Link>
           {videoCategories.map((c) => {
             const count = videos.filter((v) => v.category?.slug === c.slug).length;
@@ -81,7 +81,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
           ))}
         </div>
       ) : (
-        <p className="py-12 text-center text-foreground/60">வீடியோக்கள் இல்லை</p>
+        <p className="py-12 text-center text-foreground/60">No videos (வீடியோக்கள் இல்லை)</p>
       )}
     </main>
   );

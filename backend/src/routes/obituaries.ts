@@ -251,6 +251,7 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     const canReview = await hasAction(req.user?.role ?? '', 'obituaries', 'publish');
     const isStaff = req.user ? await hasAccess(req.user.role, 'obituaries') : false;
     const statusFilter = req.query.status as string | undefined;
+    const sourceFilter = req.query.source as string | undefined;
     const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
     const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom : '';
     const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo : '';
@@ -258,6 +259,15 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     const where: Record<string, unknown> = canReview
       ? (statusFilter ? { status: statusFilter } : {})
       : { status: 'APPROVED' };
+    const queryFilters: Record<string, unknown>[] = [];
+    if (canReview && sourceFilter === 'frontend') {
+      queryFilters.push({
+        OR: [
+          { frontendUserId: { not: null } },
+          { createdById: null, submitterEmail: { not: null } },
+        ],
+      });
+    }
 
     // Staff-only column filter: death-date range (indexed column).
     if (canReview && (dateFrom || dateTo)) {
@@ -276,13 +286,16 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
     // Search is staff-only and limited to non-private fields so it cannot be
     // used as an existence oracle for family/life-story data.
     if (canReview && search) {
-      where.OR = [
-        { name: { contains: search } },
-        { otherNames: { contains: search } },
-        { submitterName: { contains: search } },
-        { submitterEmail: { contains: search } },
-      ];
+      queryFilters.push({
+        OR: [
+          { name: { contains: search } },
+          { otherNames: { contains: search } },
+          { submitterName: { contains: search } },
+          { submitterEmail: { contains: search } },
+        ],
+      });
     }
+    if (queryFilters.length) where.AND = queryFilters;
 
     const [data, total] = await Promise.all([
       prisma.obituary.findMany({

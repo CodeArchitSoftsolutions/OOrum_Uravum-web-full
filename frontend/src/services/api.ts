@@ -422,7 +422,7 @@ export interface HeroConfig {
 
 export async function getHeroConfig(): Promise<HeroConfig> {
   const settings = await getSiteSettings();
-  const defaults: HeroConfig = { categorySlugs: [], infoRowTitle: 'தகவல் கண்ணோட்டம்' };
+  const defaults: HeroConfig = { categorySlugs: [], infoRowTitle: 'Information (தகவல் கண்ணோட்டம்)' };
   if (!settings.heroConfig) return defaults;
   try {
     return { ...defaults, ...JSON.parse(settings.heroConfig) };
@@ -576,7 +576,7 @@ export interface VideoHeroConfig {
 
 export async function getVideoHeroConfig(): Promise<VideoHeroConfig> {
   const settings = await getSiteSettings();
-  const defaults: VideoHeroConfig = { categorySlugs: [], infoRowTitle: 'அனைத்து வீடியோக்கள்' };
+  const defaults: VideoHeroConfig = { categorySlugs: [], infoRowTitle: 'All Videos (அனைத்து வீடியோக்கள்)' };
   if (!settings.videoHeroConfig) return defaults;
   try {
     return { ...defaults, ...JSON.parse(settings.videoHeroConfig) };

@@ -105,21 +105,30 @@ describe('POST /api/tributes', () => {
   const validBody = { obituaryId: 'obit-1', content: 'Rest in peace', sticker: '🕯️' };
   const auth = (r: request.Test) => r.set('Authorization', 'Bearer user-token');
 
-  it('creates tribute with PENDING status using the signed-in identity', async () => {
+  it('publishes a clean tribute immediately with the signed-in identity', async () => {
     mockObituaryFindFirst.mockResolvedValue({ id: 'obit-1' });
-    mockTributeCreate.mockResolvedValue({ id: 'trb-1', status: 'PENDING' });
+    mockTributeCreate.mockResolvedValue({
+      id: 'trb-1',
+      displayName: 'Site Visitor',
+      content: 'Rest in peace',
+      sticker: '🕯️',
+      createdAt: now,
+      status: 'APPROVED',
+    });
 
     const app = createApp();
     const res = await auth(request(app).post('/api/tributes')).send(validBody);
 
     expect(res.status).toBe(201);
+    expect(res.body.status).toBe('APPROVED');
+    expect(res.body.displayName).toBe('Site Visitor');
     expect(mockObituaryFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'obit-1', status: 'APPROVED' } }),
     );
     expect(mockTributeCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          status: 'PENDING',
+          status: 'APPROVED',
           displayName: 'Site Visitor',
           frontendUserId: 'fu-1',
           obituaryId: 'obit-1',
@@ -130,7 +139,7 @@ describe('POST /api/tributes', () => {
 
   it('allows a sticker-only tribute', async () => {
     mockObituaryFindFirst.mockResolvedValue({ id: 'obit-1' });
-    mockTributeCreate.mockResolvedValue({ id: 'trb-1', status: 'PENDING' });
+    mockTributeCreate.mockResolvedValue({ id: 'trb-1', status: 'APPROVED' });
 
     const app = createApp();
     const res = await auth(request(app).post('/api/tributes'))
@@ -215,7 +224,7 @@ describe('GET /api/tributes/obituary/:obituaryId', () => {
     expect(mockTributeFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { obituaryId: 'obit-1', status: 'APPROVED' },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: 'desc' },
       }),
     );
     // Public payload must not leak status/frontendUserId

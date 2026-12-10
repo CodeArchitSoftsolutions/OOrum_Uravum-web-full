@@ -120,6 +120,7 @@ export function hasActionAccess(role: string, pageId: PageId, action: Action, pe
  */
 export function getPageIdFromPath(pathname: string): PageId | null {
   if (pathname === '/') return 'dashboard';
+  if (pathname === '/tributes' || pathname.startsWith('/tributes/')) return 'obituaries';
   const page = ALL_PAGES.find((p) => p.href !== '/' && pathname.startsWith(p.href));
   return page ? page.id : null;
 }

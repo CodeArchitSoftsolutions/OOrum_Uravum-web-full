@@ -116,7 +116,7 @@ export default function ArticleCard({ article, featured, compact, small }: Props
           <ArticleImage featuredImage={article.featuredImage} title={article.title} categoryName={article.category.name} className="transition-transform duration-500 group-hover:scale-105" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
           {article.isBreaking && (
-            <span className="absolute top-4 left-4 rounded-full bg-accent-red px-3 py-1 text-xs font-bold text-white shadow-lg animate-pulse">🔴 முக்கிய செய்தி</span>
+            <span className="absolute top-4 left-4 rounded-full bg-accent-red px-3 py-1 text-xs font-bold text-white shadow-lg animate-pulse">🔴 Top Story (முக்கிய செய்தி)</span>
           )}
           <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6">
             <Link href={`/category/${article.category.slug}`} className="inline-block rounded-full bg-white/20 backdrop-blur-sm px-3 py-1 text-xs font-semibold text-white border border-white/30">{article.category.name}</Link>
@@ -144,7 +144,7 @@ export default function ArticleCard({ article, featured, compact, small }: Props
           <Link href={`/category/${article.category.slug}`} className="rounded-full bg-white/90 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-gray-800 shadow-sm hover:bg-white transition-colors">{article.category.name}</Link>
         </div>
         {article.isBreaking && (
-          <span className="absolute top-3 right-3 rounded-full bg-accent-red px-2 py-0.5 text-[10px] font-bold text-white">LIVE</span>
+          <span className="absolute top-3 right-3 rounded-full bg-accent-red px-2 py-0.5 text-[10px] font-bold text-white">LIVE (நேரலை)</span>
         )}
       </div>
       <div className="p-4">

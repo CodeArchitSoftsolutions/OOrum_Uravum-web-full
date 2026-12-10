@@ -78,7 +78,7 @@ export default function FamilyMembersInput({ id, label, value, onChange, placeho
             }
           }}
           onBlur={commitDraft}
-          placeholder={placeholder ?? 'Type a name and press Enter or comma'}
+          placeholder={placeholder ?? 'Type a name and press Enter or comma (பெயரைத் தட்டச்சு செய்து Enter அழுத்தவும்)'}
           className="flex-1 border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
         />
         <button
@@ -86,26 +86,26 @@ export default function FamilyMembersInput({ id, label, value, onChange, placeho
           onClick={commitDraft}
           className="px-4 py-2.5 bg-yellow-100 text-yellow-800 border border-yellow-300 rounded-lg text-sm font-medium hover:bg-yellow-200 transition-colors"
         >
-          Add
+          Add (சேர்)
         </button>
       </div>
-      <p className="text-xs text-foreground/50 mt-1">Separate multiple names with commas. Mark each person Alive or Deceased.</p>
+      <p className="text-xs text-foreground/50 mt-1">Separate multiple names with commas. Mark each person Alive or Deceased. (பல பெயர்களை காற்புள்ளியால் பிரிக்கவும். ஒவ்வொருவரையும் உயிருடன் அல்லது காலமானவர் எனக் குறிக்கவும்.)</p>
       {value.length > 0 && (
-        <ul className="mt-3 space-y-2" aria-label={`${label} entries`}>
+        <ul className="mt-3 space-y-2" aria-label={`${label} entries (உறுப்பினர்கள்)`}>
           {value.map((person, i) => (
             <li
               key={`${person.name}-${i}`}
               className="flex items-center gap-2 flex-wrap rounded-lg border border-yellow-200 bg-yellow-50/50 px-3 py-2"
             >
               <span className="text-sm font-medium flex-1 min-w-[120px] break-words">{person.name}</span>
-              <div className="flex rounded-full overflow-hidden border border-yellow-300 text-xs font-bold" role="group" aria-label={`Alive status for ${person.name}`}>
+              <div className="flex rounded-full overflow-hidden border border-yellow-300 text-xs font-bold" role="group" aria-label={`Alive status for ${person.name} (உயிர்நிலை)`}>
                 <button
                   type="button"
                   onClick={() => toggleAlive(i)}
                   aria-pressed={person.alive}
                   className={`px-3 py-1 transition-colors ${person.alive ? 'bg-green-600 text-white' : 'bg-white text-foreground/50 hover:bg-green-50'}`}
                 >
-                  Alive
+                  Alive (உயிருடன்)
                 </button>
                 <button
                   type="button"
@@ -113,13 +113,13 @@ export default function FamilyMembersInput({ id, label, value, onChange, placeho
                   aria-pressed={!person.alive}
                   className={`px-3 py-1 transition-colors ${!person.alive ? 'bg-gray-600 text-white' : 'bg-white text-foreground/50 hover:bg-gray-50'}`}
                 >
-                  Deceased
+                  Deceased (காலமானவர்)
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() => removePerson(i)}
-                aria-label={`Remove ${person.name}`}
+                aria-label={`Remove ${person.name} (நீக்கு)`}
                 className="text-red-500 hover:text-red-700 p-1"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

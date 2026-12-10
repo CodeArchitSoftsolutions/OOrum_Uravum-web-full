@@ -138,7 +138,7 @@ export default function SubmitObituaryPage() {
             return;
           }
           if (!res.ok) {
-            setError('இந்த இரங்கலைத் திருத்த அல்லது அணுக முடியவில்லை.');
+            setError('You cannot edit or access this obituary. (இந்த இரங்கலைத் திருத்த அல்லது அணுக முடியவில்லை.)');
             return;
           }
           const obit = await res.json();
@@ -154,7 +154,7 @@ export default function SubmitObituaryPage() {
               .catch(() => { /* preview stays empty */ });
           }
         })
-        .catch(() => { if (!cancelled) setError('இரங்கலை ஏற்ற முடியவில்லை.'); })
+        .catch(() => { if (!cancelled) setError('Could not load obituary. (இரங்கலை ஏற்ற முடியவில்லை.)'); })
         .finally(() => { if (!cancelled) setEditLoading(false); });
     }
 
@@ -192,14 +192,14 @@ export default function SubmitObituaryPage() {
     // Validate file type
     const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
-      setError('Only PNG, JPG, JPEG, or WEBP images are allowed');
+      setError('Only PNG, JPG, JPEG, or WEBP images are allowed (PNG, JPG, JPEG அல்லது WEBP மட்டுமே அனுமதிக்கப்படும்)');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
     // Validate file size (5MB)
     if (file.size > 5 * 1024 * 1024) {
-      setError('Image must be less than 5MB');
+      setError('Image must be less than 5MB (படம் 5MB-க்கும் குறைவாக இருக்க வேண்டும்)');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -332,7 +332,7 @@ export default function SubmitObituaryPage() {
       if (res.status === 401) {
         logout();
         setAuthModalOpen(true);
-        throw new Error('உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.');
+        throw new Error('Session expired. Please log in again. (உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.)');
       }
 
       if (!res.ok) {
@@ -342,9 +342,9 @@ export default function SubmitObituaryPage() {
           setFieldErrors(Object.fromEntries(
             Object.entries(details).map(([field, messages]) => [field, messages[0] ?? 'Invalid value']),
           ));
-          throw new Error('Please fix the errors above');
+          throw new Error('Please fix the errors above (மேலே உள்ள பிழைகளைச் சரிசெய்யவும்)');
         }
-        throw new Error(data.error?.message || 'Submission failed');
+        throw new Error(data.error?.message || 'Submission failed (சமர்ப்பிப்பு தோல்வியடைந்தது)');
       }
 
       if (mode === 'draft') {
@@ -358,7 +358,7 @@ export default function SubmitObituaryPage() {
         setSuccess(true);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Submission failed. Please try again.');
+      setError(err instanceof Error ? err.message : 'Submission failed. Please try again. (சமர்ப்பிப்பு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.)');
     } finally {
       setSubmitting(false);
     }
@@ -368,9 +368,9 @@ export default function SubmitObituaryPage() {
     return (
       <main className="mx-auto max-w-4xl px-4 py-12 text-center">
         <Breadcrumb items={[
-          { label: 'முகப்பு', href: '/' },
+          { label: 'Home (முகப்பு)', href: '/' },
           { label: 'Obituary (அஞ்சலி)', href: '/obituary' },
-          { label: 'Obituary Information Form' },
+          { label: 'Obituary Information Form (இரங்கல் தகவல் படிவம்)' },
         ]} />
         <div className="mt-6 bg-green-50 rounded-2xl p-8 border border-green-200">
           <div className="text-5xl mb-4">✅</div>
@@ -379,16 +379,16 @@ export default function SubmitObituaryPage() {
           </h1>
           <p className="text-sm text-green-700 mb-4">
             {editingObituary
-              ? 'உங்கள் இரங்கல் புதுப்பிக்கப்பட்டது. மாற்றங்கள் நிர்வாக அங்கீகாரத்திற்காக மறு மதிப்பாய்வுக்கு அனுப்பப்படும்.'
+              ? 'Your obituary was updated. Changes were sent back for admin review. (உங்கள் இரங்கல் புதுப்பிக்கப்பட்டது. மாற்றங்கள் நிர்வாக அங்கீகாரத்திற்காக மறு மதிப்பாய்வுக்கு அனுப்பப்படும்.)'
               : 'Your obituary has been submitted successfully. It will be published after admin approval.'}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link href={editingObituary ? '/profile' : '/'} className="inline-block bg-accent-red text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-accent-red/90">
-              {editingObituary ? 'சுயவிவரத்திற்குச் செல்' : 'Return to Home'}
+              {editingObituary ? 'Go to Profile (சுயவிவரத்திற்குச் செல்)' : 'Return to Home (முகப்புக்குத் திரும்பு)'}
             </Link>
             {!editingObituary && (
               <Link href="/submit-obituary" className="inline-block border border-accent-red text-accent-red px-6 py-2 rounded-lg text-sm font-medium hover:bg-accent-red/5">
-                புதிய இரங்கல்
+                New Obituary (புதிய இரங்கல்)
               </Link>
             )}
           </div>
@@ -401,21 +401,21 @@ export default function SubmitObituaryPage() {
     return (
       <main className="mx-auto max-w-4xl px-4 py-12">
         <Breadcrumb items={[
-          { label: 'முகப்பு', href: '/' },
+          { label: 'Home (முகப்பு)', href: '/' },
           { label: 'Obituary (அஞ்சலி)', href: '/obituary' },
           { label: 'Obituary Information Form' },
         ]} />
         <div className="mt-6 bg-card-bg rounded-2xl shadow-sm p-8 border border-yellow-200/50 text-center">
-          <h1 className="text-2xl font-bold text-accent-red mb-3">Obituary Information Form</h1>
+          <h1 className="text-2xl font-bold text-accent-red mb-3">Obituary Information Form (இரங்கல் தகவல் படிவம்)</h1>
           <p className="text-sm text-foreground/70 mb-6">
-            இரங்கல் படிவத்தை சமர்ப்பிக்க உள்நுழையவும் அல்லது பதிவு செய்யவும்.
+            Log in or sign up to submit the obituary form. (இரங்கல் படிவத்தை சமர்ப்பிக்க உள்நுழையவும் அல்லது பதிவு செய்யவும்.)
           </p>
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
             className="inline-block bg-accent-red text-white px-6 py-2.5 rounded-lg text-sm font-bold hover:bg-accent-red/90"
           >
-            உள்நுழைய / பதிவு செய்க
+            Log In / Sign Up (உள்நுழைய / பதிவு செய்க)
           </button>
         </div>
         <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
@@ -426,19 +426,19 @@ export default function SubmitObituaryPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
       <Breadcrumb items={[
-        { label: 'முகப்பு', href: '/' },
+        { label: 'Home (முகப்பு)', href: '/' },
         { label: 'Obituary (அஞ்சலி)', href: '/obituary' },
-        { label: 'Obituary Information Form' },
+        { label: 'Obituary Information Form (இரங்கல் தகவல் படிவம்)' },
       ]} />
 
       <div className="bg-card-bg rounded-2xl shadow-sm p-6 sm:p-8 md:p-10 border border-yellow-200/50">
         {/* Header */}
         <div className="mb-6">
           <span className="inline-block px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded-full mb-3">
-            OBITUARY FORM
+            OBITUARY FORM (இரங்கல் படிவம்)
           </span>
-          <h1 className="text-3xl font-bold text-accent-red mb-2">Obituary Information Form</h1>
-          <p className="text-sm text-foreground/60">Complete information required to prepare an obituary notice</p>
+          <h1 className="text-3xl font-bold text-accent-red mb-2">Obituary Information Form (இரங்கல் தகவல் படிவம்)</h1>
+          <p className="text-sm text-foreground/60">Complete information required to prepare an obituary notice (இரங்கல் அறிவிப்பைத் தயாரிக்கத் தேவையான முழுத் தகவல்களையும் நிரப்பவும்.)</p>
           <div className="w-full h-px bg-yellow-200 mt-4" />
         </div>
 
@@ -447,15 +447,15 @@ export default function SubmitObituaryPage() {
         )}
         {user && (
           <p className="mb-4 text-sm text-foreground/60" role="status">
-            {user.name} ({user.email}) கணக்கில் சமர்ப்பிக்கப்படுகிறது.
+            Submitting as {user.name} ({user.email}) (சமர்ப்பிப்பவர்: {user.name} ({user.email}))
           </p>
         )}
 
         {editingObituary && editingObituary.status === 'DRAFT' && (
           <div className="mb-6 rounded-xl border border-yellow-300 bg-yellow-50 p-4">
-            <h3 className="text-sm font-bold text-yellow-900">வரைவு (Draft) — yours only</h3>
+            <h3 className="text-sm font-bold text-yellow-900">Draft (வரைவு) — visible only to you (உங்களுக்கு மட்டுமே தெரியும்)</h3>
             <p className="text-xs text-yellow-800/80 mt-0.5">
-              This draft is private and will not appear on the site. Click &quot;Submit&quot; below to send it for admin review.
+              This draft is private and will not appear on the site. Click &quot;Submit&quot; below to send it for admin review. (வரைவு உங்களுக்கு மட்டும் தெரியும். கீழே உள்ள &quot;சமர்ப்பி&quot; பொத்தானை அழுத்தி நிர்வாக மதிப்பாய்வுக்கு அனுப்பவும்.)
             </p>
           </div>
         )}
@@ -467,17 +467,17 @@ export default function SubmitObituaryPage() {
         {editingObituary && editingObituary.status !== 'DRAFT' && (
           <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-blue-900">இரங்கலைத் திருத்துகிறது (Edit mode)</h3>
+              <h3 className="text-sm font-bold text-blue-900">Editing Obituary (இரங்கலைத் திருத்துகிறது)</h3>
               <p className="text-xs text-blue-800/70 mt-0.5">
-                Status: {editingObituary.status} — click Update below to resubmit; edits go back for admin review.
+                Status: {editingObituary.status} — click Update below to resubmit; edits go back for admin review. (நிலை: திருத்தங்களைப் புதுப்பிக்க கீழே உள்ள Update ஐ அழுத்தவும்; மாற்றங்கள் மீண்டும் நிர்வாக மதிப்பாய்வுக்கு செல்லும்.)
               </p>
             </div>
-            <Link href="/profile" className="text-xs text-blue-700 underline shrink-0">ரத்துசெய் / Cancel edit</Link>
+            <Link href="/profile" className="text-xs text-blue-700 underline shrink-0">Cancel edit (ரத்துசெய் / திருத்தத்தை ரத்து செய்)</Link>
           </div>
         )}
         {editLoading && (
           <div className="mb-6 rounded-xl border border-foreground/10 bg-foreground/5 p-4 text-sm text-foreground/60">
-            இரங்கல் விவரங்கள் ஏற்றப்படுகின்றன...
+            Loading obituary details... (இரங்கல் விவரங்கள் ஏற்றப்படுகின்றன...)
           </div>
         )}
 
@@ -485,7 +485,7 @@ export default function SubmitObituaryPage() {
           {/* SECTION 1: Deceased Photo Upload */}
           <div>
             <h2 className="text-lg font-bold text-accent-red mb-4 border-b border-yellow-200 pb-2">
-              Deceased Photo Upload
+              Deceased Photo (இறந்தவரின் புகைப்படம்)
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Upload Zone */}
@@ -502,8 +502,8 @@ export default function SubmitObituaryPage() {
                 <svg className="w-10 h-10 text-accent-red mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                 </svg>
-                <p className="text-sm text-foreground mb-1">Click to upload photo or drag & drop</p>
-                <p className="text-xs text-foreground/50">PNG, JPG, JPEG or WEBP (Max: 5MB)</p>
+                <p className="text-sm text-foreground mb-1">Click to upload photo or drag & drop (புகைப்படத்தை பதிவேற்ற கிளிக் செய்யவும் அல்லது இழுத்து விடவும்)</p>
+                <p className="text-xs text-foreground/50">PNG, JPG, JPEG or WEBP (Max: 5MB) (அதிகபட்சம் 5MB)</p>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -518,7 +518,7 @@ export default function SubmitObituaryPage() {
                 {imagePreview ? (
                   <div className="relative w-full">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={imagePreview} alt="Preview" className="w-full h-auto rounded-lg" />
+                    <img src={imagePreview} alt="Preview (முன்னோட்டம்)" className="w-full h-auto rounded-lg" />
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); handleFileChange(null); }}
@@ -534,7 +534,7 @@ export default function SubmitObituaryPage() {
                     <svg className="w-12 h-12 text-foreground/30 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
-                    <p className="text-sm text-foreground/50">No image selected</p>
+                    <p className="text-sm text-foreground/50">No image selected (படம் தேர்ந்தெடுக்கப்படவில்லை)</p>
                   </div>
                 )}
               </div>
@@ -544,12 +544,12 @@ export default function SubmitObituaryPage() {
           {/* SECTION 2: Personal Details */}
           <div>
             <h2 className="text-lg font-bold text-accent-red mb-4 border-b border-yellow-200 pb-2">
-              Personal Details
+              Personal Details (தனிப்பட்ட விவரங்கள்)
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="firstName" className="block text-sm font-medium mb-1">
-                  First Name <span className="text-red-500">*</span>
+                  First Name (பெயர்) <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="firstName"
@@ -557,7 +557,7 @@ export default function SubmitObituaryPage() {
                   value={formData.firstName}
                   onChange={(e) => handleInputChange('firstName', e.target.value)}
                   required
-                  placeholder="First name"
+                  placeholder="First name (முதல் பெயர்)"
                   className={`w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red ${fieldErrors.firstName ? 'border-red-500' : ''}`}
                   aria-invalid={!!fieldErrors.firstName}
                   aria-describedby={fieldErrors.firstName ? 'firstName-error' : undefined}
@@ -567,40 +567,40 @@ export default function SubmitObituaryPage() {
                 )}
               </div>
               <div>
-                <label htmlFor="middleName" className="block text-sm font-medium mb-1">Middle Name</label>
+                <label htmlFor="middleName" className="block text-sm font-medium mb-1">Middle Name (இடைப் பெயர்)</label>
                 <input
                   id="middleName"
                   type="text"
                   value={formData.middleName}
                   onChange={(e) => handleInputChange('middleName', e.target.value)}
-                  placeholder="Middle name"
+                  placeholder="Middle name (இடைப் பெயர்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                 />
               </div>
               <div>
-                <label htmlFor="surname" className="block text-sm font-medium mb-1">Surname</label>
+                <label htmlFor="surname" className="block text-sm font-medium mb-1">Surname (குடும்பப் பெயர்)</label>
                 <input
                   id="surname"
                   type="text"
                   value={formData.surname}
                   onChange={(e) => handleInputChange('surname', e.target.value)}
-                  placeholder="Surname"
+                  placeholder="Surname (குடும்பப் பெயர்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                 />
               </div>
               <div>
-                <label htmlFor="otherNames" className="block text-sm font-medium mb-1">Any Other Names / Known As</label>
+                <label htmlFor="otherNames" className="block text-sm font-medium mb-1">Any Other Names / Known As (மற்ற பெயர்கள் / அழைக்கப்படும் பெயர்)</label>
                 <input
                   id="otherNames"
                   type="text"
                   value={formData.otherNames}
                   onChange={(e) => handleInputChange('otherNames', e.target.value)}
-                  placeholder="Other names"
+                  placeholder="Other names (மற்ற பெயர்கள்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                 />
               </div>
               <div>
-                <label htmlFor="dateOfBirth" className="block text-sm font-medium mb-1">Date of Birth</label>
+                <label htmlFor="dateOfBirth" className="block text-sm font-medium mb-1">Date of Birth (பிறந்த தேதி)</label>
                 <input
                   id="dateOfBirth"
                   type="date"
@@ -618,7 +618,7 @@ export default function SubmitObituaryPage() {
               </div>
               <div>
                 <label htmlFor="dateOfDeath" className="block text-sm font-medium mb-1">
-                  Date of Death <span className="text-red-500">*</span>
+                  Date of Death (இறந்த தேதி) <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="dateOfDeath"
@@ -637,24 +637,24 @@ export default function SubmitObituaryPage() {
                 )}
               </div>
               <div className="md:col-span-2">
-                <label htmlFor="placeOfBirth" className="block text-sm font-medium mb-1">Place / Address of Birth</label>
+                <label htmlFor="placeOfBirth" className="block text-sm font-medium mb-1">Place / Address of Birth (பிறந்த இடம் / முகவரி)</label>
                 <input
                   id="placeOfBirth"
                   type="text"
                   value={formData.placeOfBirth}
                   onChange={(e) => handleInputChange('placeOfBirth', e.target.value)}
-                  placeholder="Place of birth"
+                  placeholder="Place of birth (பிறந்த இடம்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                 />
               </div>
               <div className="md:col-span-2">
-                <label htmlFor="lastResidentialAddress" className="block text-sm font-medium mb-1">Last Residential Address</label>
+                <label htmlFor="lastResidentialAddress" className="block text-sm font-medium mb-1">Last Residential Address (கடைசி குடியிருப்பு முகவரி)</label>
                 <textarea
                   id="lastResidentialAddress"
                   value={formData.lastResidentialAddress}
                   onChange={(e) => handleInputChange('lastResidentialAddress', e.target.value)}
                   rows={3}
-                  placeholder="Last residential address"
+                  placeholder="Last residential address (கடைசி குடியிருப்பு முகவரி)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red resize-y"
                 />
               </div>
@@ -664,22 +664,22 @@ export default function SubmitObituaryPage() {
           {/* SECTION 3: Parents */}
           <div>
             <h2 className="text-lg font-bold text-accent-red mb-4 border-b border-yellow-200 pb-2">
-              Parents
+              Parents (பெற்றோர்)
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <FamilyMembersInput
                 id="fatherName"
-                label="Father's Name"
+                label="Father's Name (தந்தையின் பெயர்)"
                 value={formData.fatherName}
                 onChange={(v) => handleFamilyChange('fatherName', v)}
-                placeholder="Father's name"
+                placeholder="Father's name (தந்தையின் பெயர்)"
               />
               <FamilyMembersInput
                 id="motherName"
-                label="Mother's Name"
+                label="Mother's Name (தாயின் பெயர்)"
                 value={formData.motherName}
                 onChange={(v) => handleFamilyChange('motherName', v)}
-                placeholder="Mother's name"
+                placeholder="Mother's name (தாயின் பெயர்)"
               />
             </div>
           </div>
@@ -687,64 +687,64 @@ export default function SubmitObituaryPage() {
           {/* SECTION 4: Marital & Family Details */}
           <div>
             <h2 className="text-lg font-bold text-accent-red mb-4 border-b border-yellow-200 pb-2">
-              Marital & Family Details
+              Marital & Family (திருமண & குடும்ப விவரங்கள்)
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="maritalStatus" className="block text-sm font-medium mb-1">Marital Status</label>
+                <label htmlFor="maritalStatus" className="block text-sm font-medium mb-1">Marital Status (திருமண நிலை)</label>
                 <select
                   id="maritalStatus"
                   value={formData.maritalStatus}
                   onChange={(e) => handleInputChange('maritalStatus', e.target.value)}
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                 >
-                  <option value="">Select status</option>
-                  <option value="single">Single</option>
-                  <option value="married">Married</option>
-                  <option value="widowed">Widowed</option>
-                  <option value="divorced">Divorced</option>
+                  <option value="">Select status (நிலை தேர்ந்தெடுக்கவும்)</option>
+                  <option value="single">Single (திருமணமாகாதவர்)</option>
+                  <option value="married">Married (திருமணமானவர்)</option>
+                  <option value="widowed">Widowed (விதவை)</option>
+                  <option value="divorced">Divorced (விவாகரத்து)</option>
                 </select>
               </div>
               <div>
                 <FamilyMembersInput
                   id="spouseName"
-                  label="Wife's Name / Husband's Name"
+                  label="Spouse's Name (மனைவி / கணவர் பெயர்)"
                   value={formData.spouseName}
                   onChange={(v) => handleFamilyChange('spouseName', v)}
-                  placeholder="Spouse's name"
+                  placeholder="Spouse's name (மனைவி / கணவர் பெயர்)"
                 />
               </div>
               <div className="md:col-span-2">
                 <FamilyMembersInput
                   id="brothersNames"
-                  label="Brother(s) Names"
+                  label="Brother(s) Names (சகோதரர் பெயர்கள்)"
                   value={formData.brothersNames}
                   onChange={(v) => handleFamilyChange('brothersNames', v)}
-                  placeholder="Brothers' names"
+                  placeholder="Brothers' names (சகோதரர் பெயர்கள்)"
                 />
               </div>
               <div className="md:col-span-2">
                 <FamilyMembersInput
                   id="sistersNames"
-                  label="Sister(s) Names"
+                  label="Sister(s) Names (சகோதரி பெயர்கள்)"
                   value={formData.sistersNames}
                   onChange={(v) => handleFamilyChange('sistersNames', v)}
-                  placeholder="Sisters' names"
+                  placeholder="Sisters' names (சகோதரி பெயர்கள்)"
                 />
               </div>
               <FamilyMembersInput
                 id="fatherInLawName"
-                label="Father-in-Law's Name"
+                label="Father-in-Law's Name (மூத்தோர் பெயர்)"
                 value={formData.fatherInLawName}
                 onChange={(v) => handleFamilyChange('fatherInLawName', v)}
-                placeholder="Father-in-law's name"
+                placeholder="Father-in-law's name (மூத்தோர் பெயர்)"
               />
               <FamilyMembersInput
                 id="motherInLawName"
-                label="Mother-in-Law's Name"
+                label="Mother-in-Law's Name (மூத்தோ பெயர்)"
                 value={formData.motherInLawName}
                 onChange={(v) => handleFamilyChange('motherInLawName', v)}
-                placeholder="Mother-in-law's name"
+                placeholder="Mother-in-law's name (மூத்தோ பெயர்)"
               />
             </div>
           </div>
@@ -752,43 +752,43 @@ export default function SubmitObituaryPage() {
           {/* SECTION 5: Children */}
           <div>
             <h2 className="text-lg font-bold text-accent-red mb-4 border-b border-yellow-200 pb-2">
-              Children
+              Children (குழந்தைகள்)
             </h2>
             <div className="space-y-4">
               <FamilyMembersInput
                 id="sonsNames"
-                label="Son(s) Names"
+                label="Son(s) Names (மகன் பெயர்கள்)"
                 value={formData.sonsNames}
                 onChange={(v) => handleFamilyChange('sonsNames', v)}
-                placeholder="Sons' names"
+                placeholder="Sons' names (மகன் பெயர்கள்)"
               />
               <FamilyMembersInput
                 id="daughtersNames"
-                label="Daughter(s) Names"
+                label="Daughter(s) Names (மகள் பெயர்கள்)"
                 value={formData.daughtersNames}
                 onChange={(v) => handleFamilyChange('daughtersNames', v)}
-                placeholder="Daughters' names"
+                placeholder="Daughters' names (மகள் பெயர்கள்)"
               />
               <FamilyMembersInput
                 id="sonsInLawNames"
-                label="Son(s)-in-Law / Son's Wife Name(s)"
+                label="Son(s)-in-Law Names (மருமகன் பெயர்கள்)"
                 value={formData.sonsInLawNames}
                 onChange={(v) => handleFamilyChange('sonsInLawNames', v)}
-                placeholder="Sons-in-law names"
+                placeholder="Sons-in-law names (மருமகன் பெயர்கள்)"
               />
               <FamilyMembersInput
                 id="daughtersInLawNames"
-                label="Daughter(s)-in-Law / Daughter's Husband Name(s)"
+                label="Daughter(s)-in-Law Names (மருமகள் / மருமகன் பெயர்கள்)"
                 value={formData.daughtersInLawNames}
                 onChange={(v) => handleFamilyChange('daughtersInLawNames', v)}
-                placeholder="Daughters-in-law names"
+                placeholder="Daughters-in-law names (மருமகள் பெயர்கள்)"
               />
               <FamilyMembersInput
                 id="grandchildrenNames"
-                label="Grandchildren's Names"
+                label="Grandchildren's Names (பேரன் / பேத்தி பெயர்கள்)"
                 value={formData.grandchildrenNames}
                 onChange={(v) => handleFamilyChange('grandchildrenNames', v)}
-                placeholder="Grandchildren's names"
+                placeholder="Grandchildren's names (பேரன் / பேத்தி பெயர்கள்)"
               />
             </div>
           </div>
@@ -796,50 +796,50 @@ export default function SubmitObituaryPage() {
           {/* SECTION 6: Life & Background */}
           <div>
             <h2 className="text-lg font-bold text-accent-red mb-4 border-b border-yellow-200 pb-2">
-              Life & Background
+              Life & Background (வாழ்க்கை & பின்னணி)
             </h2>
             <div className="space-y-4">
               <div>
-                <label htmlFor="occupations" className="block text-sm font-medium mb-1">Occupation(s)</label>
+                <label htmlFor="occupations" className="block text-sm font-medium mb-1">Occupation(s) (தொழில் / தொழில்கள்)</label>
                 <textarea
                   id="occupations"
                   value={formData.occupations}
                   onChange={(e) => handleInputChange('occupations', e.target.value)}
                   rows={2}
-                  placeholder="Occupations"
+                  placeholder="Occupations (தொழில்கள்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red resize-y"
                 />
               </div>
               <div>
-                <label htmlFor="hobbiesInterests" className="block text-sm font-medium mb-1">Hobbies / Interests</label>
+                <label htmlFor="hobbiesInterests" className="block text-sm font-medium mb-1">Hobbies / Interests (பொழுதுபோக்குகள் / ஆர்வங்கள்)</label>
                 <textarea
                   id="hobbiesInterests"
                   value={formData.hobbiesInterests}
                   onChange={(e) => handleInputChange('hobbiesInterests', e.target.value)}
                   rows={2}
-                  placeholder="Hobbies and interests"
+                  placeholder="Hobbies and interests (பொழுதுபோக்குகள் / ஆர்வங்கள்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red resize-y"
                 />
               </div>
               <div>
-                <label htmlFor="communityActivities" className="block text-sm font-medium mb-1">Community, Religious, Social or Other Activities</label>
+                <label htmlFor="communityActivities" className="block text-sm font-medium mb-1">Community, Religious, Social Activities (சமூக / மத / பிற நடவடிக்கைகள்)</label>
                 <textarea
                   id="communityActivities"
                   value={formData.communityActivities}
                   onChange={(e) => handleInputChange('communityActivities', e.target.value)}
                   rows={2}
-                  placeholder="Community activities"
+                  placeholder="Community activities (சமூக நடவடிக்கைகள்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red resize-y"
                 />
               </div>
               <div>
-                <label htmlFor="otherDetails" className="block text-sm font-medium mb-1">Any Other Important Details</label>
+                <label htmlFor="otherDetails" className="block text-sm font-medium mb-1">Any Other Important Details (மற்ற முக்கிய விவரங்கள்)</label>
                 <textarea
                   id="otherDetails"
                   value={formData.otherDetails}
                   onChange={(e) => handleInputChange('otherDetails', e.target.value)}
                   rows={2}
-                  placeholder="Other important details"
+                  placeholder="Other important details (மற்ற விவரங்கள்)"
                   className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red resize-y"
                 />
               </div>
@@ -849,16 +849,16 @@ export default function SubmitObituaryPage() {
           {/* SECTION 7: Short Life Story */}
           <div>
             <h2 className="text-lg font-bold text-accent-red mb-4 border-b border-yellow-200 pb-2">
-              Short Life Story
+              Short Life Story (சுருக்கமான வாழ்க்கைக் கதை)
             </h2>
             <div>
-              <label htmlFor="lifeStory" className="block text-sm font-medium mb-1">Life Story</label>
+              <label htmlFor="lifeStory" className="block text-sm font-medium mb-1">Life Story (வாழ்க்கைக் கதை)</label>
               <textarea
                 id="lifeStory"
                 value={formData.lifeStory}
                 onChange={(e) => handleInputChange('lifeStory', e.target.value)}
                 rows={8}
-                placeholder="Briefly describe the person&apos;s life, experiences, and contributions to family or community."
+                placeholder="Briefly describe the person's life, experiences, and contributions to family or community. (வாழ்க்கை, அனுபவங்கள், குடும்ப / சமூக பங்களிப்புகளைச் சுருக்கமாக விவரிக்கவும்.)"
                 className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red resize-y min-h-[220px]"
               />
             </div>
@@ -872,7 +872,7 @@ export default function SubmitObituaryPage() {
               disabled={submitting}
               className="px-6 py-3 border-2 border-accent-red text-accent-red rounded-lg text-sm font-bold hover:bg-accent-red/5 disabled:opacity-50 transition-colors"
             >
-              Clear Form
+              Clear Form (படிவத்தை அழி)
             </button>
             <button
               type="button"
@@ -880,14 +880,14 @@ export default function SubmitObituaryPage() {
               disabled={submitting || authLoading}
               className="px-6 py-3 border-2 border-yellow-500 text-yellow-700 rounded-lg text-sm font-bold hover:bg-yellow-50 disabled:opacity-50 transition-colors"
             >
-              {submitting ? 'Saving...' : editingObituary?.status === 'DRAFT' ? 'Update Draft' : 'Save as Draft'}
+              {submitting ? 'Saving... (சேமிக்கிறது)' : editingObituary?.status === 'DRAFT' ? 'Update Draft (வரைவைப் புதுப்பி)' : 'Save as Draft (வரைவாகச் சேமி)'}
             </button>
             <button
               type="submit"
               disabled={submitting || authLoading}
               className="flex-1 px-6 py-3 bg-accent-red text-white rounded-lg text-sm font-bold hover:bg-accent-red/90 disabled:opacity-50 transition-colors"
             >
-              {submitting ? 'Submitting...' : editingObituary?.status === 'DRAFT' ? 'Submit Draft for Review' : editingObituary ? 'Update & Resubmit Obituary' : 'Submit Obituary Information'}
+              {submitting ? 'Submitting... (சமர்ப்பிக்கிறது)' : editingObituary?.status === 'DRAFT' ? 'Submit Draft for Review (வரைவை மதிப்பாய்வுக்கு அனுப்பு)' : editingObituary ? 'Update & Resubmit (புதுப்பித்து மீண்டும் சமர்ப்பி)' : 'Submit Obituary (இரங்கலைச் சமர்ப்பி)'}
             </button>
           </div>
         </form>
@@ -896,7 +896,7 @@ export default function SubmitObituaryPage() {
       <ConfirmDialog
         isOpen={confirmClear}
         title="Start a new entry? (புதிய பதிவு தொடங்கவா?)"
-        message="The form will be cleared for a new entry. Your saved draft or submitted obituary is not affected. (படிவம் காலியாகும்)"
+        message="The form will be cleared for a new entry. Your saved draft or submitted obituary is not affected. (படிவம் காலியாகும். சேமித்த வரைவு / சமர்ப்பித்த இரங்கல் பாதிக்கப்படாது)"
         confirmLabel="Clear (அழி)"
         danger
         onConfirm={doClear}

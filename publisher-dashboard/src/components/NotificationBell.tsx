@@ -30,6 +30,7 @@ function typeIcon(type: string): string {
   switch (type) {
     case 'obituary_submission': return '🕯️';
     case 'comment_pending': return '💬';
+    case 'tribute_submitted': return '🕊️';
     default: return '🔔';
   }
 }

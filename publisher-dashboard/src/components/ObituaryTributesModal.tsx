@@ -38,7 +38,6 @@ interface PaginatedTributes {
 interface Props {
   token: string;
   obituary: { id: string; name: string; status: string; dateOfDeath: string | null; submitterName: string | null };
-  canEdit: boolean;
   canDelete: boolean;
   onClose: () => void;
 }
@@ -54,7 +53,7 @@ const STATUS_BADGE: Record<string, string> = {
   REJECTED: 'bg-red-100 text-red-700',
 };
 
-export default function ObituaryTributesModal({ token, obituary, canEdit, canDelete, onClose }: Props) {
+export default function ObituaryTributesModal({ token, obituary, canDelete, onClose }: Props) {
   const { showToast } = useToast();
   const [tributes, setTributes] = useState<Tribute[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,16 +86,6 @@ export default function ObituaryTributesModal({ token, obituary, canEdit, canDel
   }, [token, obituary.id, page, pageSize, statusFilter, search]);
 
   useEffect(() => { fetchTributes(); }, [fetchTributes]);
-
-  const setStatus = async (id: string, action: 'approve' | 'reject') => {
-    try {
-      await adminFetch(`/tributes/${id}/${action}`, { token, method: 'PUT' });
-      await fetchTributes();
-      showToast(`Tribute ${action === 'approve' ? 'approved' : 'rejected'}`);
-    } catch (err) {
-      showToast(err instanceof AdminApiError ? err.message : 'Action failed', 'error');
-    }
-  };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -165,12 +154,6 @@ export default function ObituaryTributesModal({ token, obituary, canEdit, canDel
                   </div>
                   {t.content && <p className="mt-1.5 text-sm text-gray-700 whitespace-pre-wrap break-words">{t.content}</p>}
                   <div className="mt-2 flex gap-2">
-                    {canEdit && t.status !== 'APPROVED' && (
-                      <button onClick={() => setStatus(t.id, 'approve')} className="text-green-700 bg-green-50 px-2 py-0.5 rounded text-xs font-medium hover:bg-green-100">Approve</button>
-                    )}
-                    {canEdit && t.status !== 'REJECTED' && (
-                      <button onClick={() => setStatus(t.id, 'reject')} className="text-yellow-700 bg-yellow-50 px-2 py-0.5 rounded text-xs font-medium hover:bg-yellow-100">Reject</button>
-                    )}
                     {canDelete && (
                       <button onClick={() => setDeleteTarget(t)} className="text-red-600 hover:underline text-xs px-1">Delete</button>
                     )}

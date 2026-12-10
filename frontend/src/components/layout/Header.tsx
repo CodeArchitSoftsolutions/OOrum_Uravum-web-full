@@ -76,14 +76,14 @@ function HeaderAdSlideshow({ ads }: { ads: HeaderAd[] }) {
         <>
           <button onClick={(e) => { e.preventDefault(); prev(); }}
             className="absolute left-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/60 z-10"
-            aria-label="Previous ad">
+            aria-label="Previous ad (முந்தைய விளம்பரம்)">
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
           </button>
           <button onClick={(e) => { e.preventDefault(); next(); }}
             className="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/60 z-10"
-            aria-label="Next ad">
+            aria-label="Next ad (அடுத்த விளம்பரம்)">
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
@@ -92,7 +92,7 @@ function HeaderAdSlideshow({ ads }: { ads: HeaderAd[] }) {
             {ads.map((_, i) => (
               <button key={i} onClick={() => goTo(i)}
                 className={`w-1.5 h-1.5 rounded-full transition-colors ${i === current ? 'bg-white' : 'bg-white/40'}`}
-                aria-label={`Ad ${i + 1}`} />
+                aria-label={`Ad ${i + 1} (விளம்பரம்)`} />
             ))}
           </div>
         </>
@@ -167,7 +167,7 @@ function DesktopNavItem({ cat }: { cat: Category }) {
           navigating away, which also makes them reachable by tap and keyboard. */}
       <button type="button" onClick={toggle}
         aria-expanded={open} aria-controls={`desktop-submenu-${cat.slug}`}
-        aria-label={open ? `Hide subcategories of ${cat.name}` : `Show subcategories of ${cat.name}`}
+        aria-label={open ? `Hide subcategories of ${cat.name} (துணைப் பிரிவுகளை மறை)` : `Show subcategories of ${cat.name} (துணைப் பிரிவுகளைக் காட்டு)`}
         className="flex shrink-0 items-center px-1.5 text-white/70 hover:text-white transition-colors">
         <svg className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none"
           viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
@@ -214,7 +214,7 @@ function MobileNavItem({ cat, onClose }: { cat: Category; onClose: () => void })
         {hasChildren && (
           <button onClick={() => setExpanded(!expanded)}
             className="px-4 py-4 text-white/60 hover:text-white flex items-center justify-center"
-            aria-label={expanded ? `Collapse ${cat.name}` : `Expand ${cat.name}`}
+            aria-label={expanded ? `Collapse ${cat.name} (சுருக்கு)` : `Expand ${cat.name} (விரி)`}
             aria-expanded={expanded}
             aria-controls={`mobile-submenu-${cat.slug}`}>
             <svg className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -479,7 +479,7 @@ export default function Header({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/obituary-icon.svg" alt="" aria-hidden="true"
                     className="h-4 w-4 shrink-0 brightness-0 invert" />
-                  பதிவிடு
+                  Submit (பதிவிடு)
                 </Link>
                 <div className="relative" ref={userMenuRef}>
                   <button onClick={() => {
@@ -516,7 +516,7 @@ export default function Header({
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0" />
                   </svg>
-                  உள்நுழைய
+                  Login (உள்நுழைய)
                 </button>
               </>
             )}
@@ -524,7 +524,7 @@ export default function Header({
             {/* Hamburger */}
             <button onClick={() => setMenuOpen(!menuOpen)}
               className="xl:hidden flex items-center justify-center w-11 h-11 rounded text-white/70 hover:text-white"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>
+              aria-label={menuOpen ? 'Close menu (மெனுவை மூடு)' : 'Open menu (மெனுவைத் திற)'} aria-expanded={menuOpen}>
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 {menuOpen
                   ? <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -562,7 +562,7 @@ export default function Header({
           <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2">
             <button onClick={() => setMenuOpen(!menuOpen)}
               className="flex items-center justify-center w-10 h-10 rounded text-white/80 hover:text-white"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>
+              aria-label={menuOpen ? 'Close menu (மெனுவை மூடு)' : 'Open menu (மெனுவைத் திற)'} aria-expanded={menuOpen}>
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 {menuOpen
                   ? <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -588,7 +588,7 @@ export default function Header({
           unreachable. Long labels now truncate (`min-w-0` + `truncate`) inside
           each item instead, which keeps the bar inside the viewport without
           clipping the menus. */}
-      <nav className="bg-nav-bg hidden xl:block" aria-label="Main navigation">
+      <nav className="bg-nav-bg hidden xl:block" aria-label="Main navigation (முதன்மை வழிசெலுத்தல்)">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex items-stretch min-h-[42px]">
 
@@ -612,7 +612,7 @@ export default function Header({
               {rootCats.map((cat) => <DesktopNavItem key={cat.slug} cat={cat} />)}
               {categoriesError && categories.length === 0 && (
                 <span role="status" className="self-center px-3 text-xs text-white/60">
-                  பிரிவுகளை ஏற்ற முடியவில்லை
+                  Failed to load categories (பிரிவுகளை ஏற்ற முடியவில்லை)
                 </span>
               )}
             </div>
@@ -628,7 +628,7 @@ export default function Header({
               </Link>
               <button
                 onClick={() => setSearchOpen(!searchOpen)}
-                aria-label="Search"
+                aria-label="Search (தேடல்)"
                 className="flex shrink-0 items-center justify-center w-10 text-white/70 hover:text-white hover:bg-white/10 transition-colors">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -647,11 +647,11 @@ export default function Header({
           <div className="mx-auto max-w-7xl">
             <form onSubmit={handleSearch} className="flex gap-2">
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="செய்தி தேடுக..." autoFocus
+                placeholder="Search news... (செய்தி தேடுக...)" autoFocus
                 className="flex-1 rounded-lg bg-white/10 border border-white/20 px-4 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-accent-red/60 focus:bg-white/15 transition-all" />
               <button type="submit"
                 className="rounded-lg bg-accent-red px-5 py-2 text-sm font-bold text-white hover:bg-accent-red/85 transition-colors">
-                தேடு
+                Search (தேடு)
               </button>
               <button type="button" onClick={() => setSearchOpen(false)}
                 className="rounded-lg border border-white/20 px-3 py-2 text-sm text-white/60 hover:text-white hover:border-white/40 transition-colors">
@@ -667,7 +667,7 @@ export default function Header({
       {/* ── Mobile slide-down menu ─────────────────────────────────────────── */}
       {menuOpen && (
         <div className="xl:hidden bg-primary-dark border-t border-white/10">
-          <nav aria-label="Mobile navigation">
+          <nav aria-label="Mobile navigation (கைபேசி வழிசெலுத்தல்)">
             <Link href="/" onClick={() => setMenuOpen(false)}
               className="flex items-center gap-2 px-5 py-3 text-[13px] font-bold text-white bg-accent-red/90">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -684,7 +684,7 @@ export default function Header({
             ))}
             {categoriesError && categories.length === 0 && (
               <p role="status" className="px-5 py-3 text-sm text-white/60">
-                பிரிவுகளை ஏற்ற முடியவில்லை
+                Failed to load categories (பிரிவுகளை ஏற்ற முடியவில்லை)
               </p>
             )}
             <Link href="/obituary" onClick={() => setMenuOpen(false)}
@@ -699,11 +699,11 @@ export default function Header({
           <form onSubmit={handleSearch} className="p-4">
             <div className="flex gap-2">
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="தேடுக..."
+                placeholder="Search... (தேடுக...)"
                 className="flex-1 rounded-lg bg-white/10 border border-white/20 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-accent-red/60" />
               <button type="submit"
                 className="rounded-lg bg-accent-red px-4 py-2 text-sm font-bold text-white">
-                தேடு
+                Search (தேடு)
               </button>
             </div>
           </form>
@@ -720,22 +720,22 @@ export default function Header({
                 <div className="flex gap-2">
                   <Link href="/profile" onClick={() => setMenuOpen(false)}
                     className="bg-foreground/10 text-white px-3 py-1.5 rounded text-xs font-bold">
-                    சுயவிவரம்
+                    Profile (சுயவிவரம்)
                   </Link>
                   <Link href="/submit-obituary" onClick={() => setMenuOpen(false)}
                     className="bg-accent-red text-white px-3 py-1.5 rounded text-xs font-bold">
-                    பதிவிடு
+                    Submit (பதிவிடு)
                   </Link>
                   <button onClick={() => { logout(); setMenuOpen(false); }}
                     className="text-xs text-white/60 hover:text-white">
-                    வெளியேறு
+                    Logout (வெளியேறு)
                   </button>
                 </div>
               </div>
             ) : (
               <button onClick={() => { setAuthModalOpen(true); setMenuOpen(false); }}
                 className="w-full bg-accent-red text-white py-2.5 rounded-lg text-sm font-bold hover:bg-accent-red/85 transition-colors">
-                உள்நுழைய / பதிவு செய்க
+                Login / Register (உள்நுழைய / பதிவு செய்க)
               </button>
             )}
           </div>
@@ -754,7 +754,7 @@ export default function Header({
           </div>
           <Link href="/profile" onClick={() => setUserMenuOpen(false)}
             className="block px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
-            சுயவிவரம்
+            Profile (சுயவிவரம்)
           </Link>
           <Link href="/submit-obituary" onClick={() => setUserMenuOpen(false)}
             className="block px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
@@ -762,7 +762,7 @@ export default function Header({
           </Link>
           <button onClick={() => { logout(); setUserMenuOpen(false); }}
             className="block w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50">
-            வெளியேறு
+            Logout (வெளியேறு)
           </button>
         </div>,
         document.body,

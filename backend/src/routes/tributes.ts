@@ -123,16 +123,16 @@ router.post('/', tributeLimiter, requireFrontendUser, async (req: FrontendAuthen
         displayName: user.name,
         content: trimmed,
         sticker: sticker ?? null,
-        status: isFlagged ? 'FLAGGED' : 'PENDING',
+        status: isFlagged ? 'FLAGGED' : 'APPROVED',
       },
-      select: { id: true, status: true },
+      select: { ...publicTributeSelect, status: true },
     });
 
     createAdminNotification({
-      type: 'tribute_pending',
+      type: 'tribute_submitted',
       title: 'புதிய அஞ்சலி',
-      message: `${user.name} left a tribute${isFlagged ? ' (FLAGGED)' : ''}`,
-      link: '/obituaries',
+      message: `${user.name} submitted a tribute${isFlagged ? ' (FLAGGED)' : ''}`,
+      link: '/tributes',
     });
 
     res.status(201).json(tribute);
@@ -142,7 +142,7 @@ router.post('/', tributeLimiter, requireFrontendUser, async (req: FrontendAuthen
   }
 });
 
-// ─── GET /obituary/:obituaryId — Approved tributes for one obituary ──────────
+// ─── GET /obituary/:obituaryId — Public tributes for one obituary ────────────
 
 router.get('/obituary/:obituaryId', async (req: Request, res: Response) => {
   try {
@@ -164,7 +164,7 @@ router.get('/obituary/:obituaryId', async (req: Request, res: Response) => {
     const [data, total] = await Promise.all([
       prisma.obituaryTribute.findMany({
         where: { obituaryId, status: 'APPROVED' },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: 'desc' },
         skip,
         take: pageSize,
         select: publicTributeSelect,

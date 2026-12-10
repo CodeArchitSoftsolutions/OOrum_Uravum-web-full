@@ -95,16 +95,16 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
       });
 
       if (res.ok) {
-        setSubmitMessage("கருத்து சமர்ப்பிக்கப்பட்டது. அங்கீகரிக்கப்பட்ட பிறகு காண்பிக்கப்படும்.");
+        setSubmitMessage("Comment submitted. It will appear after approval. (கருத்து சமர்ப்பிக்கப்பட்டது. அங்கீகரிக்கப்பட்ட பிறகு காண்பிக்கப்படும்.)");
         setContent("");
       } else if (res.status === 401) {
-        setSubmitError("உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.");
+        setSubmitError("Session expired. Please log in again. (உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.)");
       } else {
         const body = await res.json().catch(() => null);
-        setSubmitError(body?.error?.message || "கருத்தை சமர்ப்பிக்க முடியவில்லை.");
+        setSubmitError(body?.error?.message || "Could not submit comment. (கருத்தை சமர்ப்பிக்க முடியவில்லை.)");
       }
     } catch {
-      setSubmitError("கருத்தை சமர்ப்பிக்க முடியவில்லை.");
+      setSubmitError("Could not submit comment. (கருத்தை சமர்ப்பிக்க முடியவில்லை.)");
     } finally {
       setSubmitting(false);
     }
@@ -112,13 +112,13 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
 
   return (
     <section className="mt-12 border-t border-foreground/10 pt-8">
-      <h2 className="text-2xl font-bold">கருத்துகள் {total > 0 && <span className="text-base font-normal text-foreground/50">({total})</span>}</h2>
+      <h2 className="text-2xl font-bold">Comments (கருத்துகள்) {total > 0 && <span className="text-base font-normal text-foreground/50">({total})</span>}</h2>
 
       {/* Comment list */}
       {loading ? (
-        <p className="mt-4 text-sm text-foreground/50">ஏற்றுகிறது...</p>
+        <p className="mt-4 text-sm text-foreground/50">Loading... (ஏற்றுகிறது...)</p>
       ) : comments.length === 0 ? (
-        <p className="mt-4 text-sm text-foreground/50">இன்னும் கருத்துகள் இல்லை.</p>
+        <p className="mt-4 text-sm text-foreground/50">No comments yet. (இன்னும் கருத்துகள் இல்லை.)</p>
       ) : (
         <div className="mt-4 space-y-4">
           {comments.map((c) => (
@@ -144,7 +144,7 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
             disabled={page <= 1}
             className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
           >
-            முந்தைய
+            Previous (முந்தைய)
           </button>
           <span className="text-sm text-foreground/60">
             {page} / {totalPages}
@@ -154,24 +154,24 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
             disabled={page >= totalPages}
             className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
           >
-            அடுத்த
+            Next (அடுத்த)
           </button>
         </div>
       )}
 
       {/* Comment submission */}
       <div className="mt-8">
-        <h3 className="text-lg font-semibold">கருத்து எழுதுங்கள்</h3>
+        <h3 className="text-lg font-semibold">Write a Comment (கருத்து எழுதுங்கள்)</h3>
 
         {authLoading ? (
-          <p className="mt-3 text-sm text-foreground/50">ஏற்றுகிறது...</p>
+          <p className="mt-3 text-sm text-foreground/50">Loading... (ஏற்றுகிறது...)</p>
         ) : user ? (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <p className="text-sm text-foreground/60">
-              <span className="font-medium text-foreground">{user.name}</span> என உள்நுழைந்துள்ளனர்
+              <span className="font-medium text-foreground">{user.name}</span>  logged in
             </p>
             <textarea
-              placeholder="உங்கள் கருத்து *"
+              placeholder="Your comment * (உங்கள் கருத்து)"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               required
@@ -185,7 +185,7 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
               disabled={submitting}
               className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {submitting ? "சமர்ப்பிக்கிறது..." : "கருத்தை சமர்ப்பி"}
+              {submitting ? "Submitting... (சமர்ப்பிக்கிறது...)" : "Post Comment (கருத்தை சமர்ப்பி)"}
             </button>
 
             {submitMessage && <p className="text-sm text-green-600">{submitMessage}</p>}
@@ -194,14 +194,14 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
         ) : (
           <div className="mt-4 rounded-lg border border-foreground/15 bg-foreground/[0.03] p-5">
             <p className="text-sm text-foreground/70">
-              கருத்து எழுத உள்நுழையவும் அல்லது பதிவு செய்யவும்.
+              Log in or sign up to comment. (கருத்து எழுத உள்நுழையவும் அல்லது பதிவு செய்யவும்.)
             </p>
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
               className="mt-3 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
             >
-              உள்நுழைய / பதிவு செய்க
+              Log In / Sign Up (உள்நுழைய / பதிவு செய்க)
             </button>
           </div>
         )}

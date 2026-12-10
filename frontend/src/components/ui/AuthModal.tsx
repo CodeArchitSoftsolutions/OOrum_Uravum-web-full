@@ -74,7 +74,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         resetFields();
         onClose();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Google sign-in failed');
+        setError(err instanceof Error ? err.message : 'Google sign-in failed (Google மூலம் உள்நுழைய முடியவில்லை)');
       } finally {
         setSubmitting(false);
       }
@@ -143,7 +143,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       resetFields();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : 'Login failed (உள்நுழைய முடியவில்லை)');
     } finally { setSubmitting(false); }
   };
 
@@ -166,16 +166,16 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         resetFields();
         onClose();
       } else {
-        if (regPassword !== regConfirm) throw new Error('Passwords do not match');
-        if (regPassword.length < 8) throw new Error('Password must be at least 8 characters');
+        if (regPassword !== regConfirm) throw new Error('Passwords do not match (கடவுச்சொற்கள் பொருந்தவில்லை)');
+        if (regPassword.length < 8) throw new Error('Password must be at least 8 characters (கடவுச்சொல் குறைந்தது 8 எழுத்துகள் இருக்க வேண்டும்)');
         if (!/[a-zA-Z]/.test(regPassword) || !/[0-9]/.test(regPassword)) {
-          throw new Error('Password must contain at least one letter and one number');
+          throw new Error('Password must contain at least one letter and one number (கடவுச்சொல்லில் குறைந்தது ஓர் ஆங்கில எழுத்தும் ஓர் எண்ணும் இருக்க வேண்டும்)');
         }
         await requestRegistrationCode(registrationData());
         setVerificationCodeSent(true);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+      setError(err instanceof Error ? err.message : 'Registration failed (பதிவு செய்ய முடியவில்லை)');
     } finally { setSubmitting(false); }
   };
 
@@ -186,7 +186,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       await requestRegistrationCode(registrationData());
       setVerificationCode('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not resend verification code');
+      setError(err instanceof Error ? err.message : 'Could not resend verification code (சரிபார்ப்புக் குறியீட்டை மீண்டும் அனுப்ப முடியவில்லை)');
     } finally { setSubmitting(false); }
   };
 
@@ -221,9 +221,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       await requestPasswordReset(forgotEmail);
       setForgotCodeSent(true);
       setForgotCode('');
-      setNotice('If an account with that email exists, a password reset code has been sent.');
+      setNotice('If an account with that email exists, a password reset code has been sent. (அந்த மின்னஞ்சலுடன் கணக்கு இருந்தால், கடவுச்சொல் மீட்டமைப்புக் குறியீடு அனுப்பப்பட்டுள்ளது.)');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send password reset code');
+      setError(err instanceof Error ? err.message : 'Could not send password reset code (கடவுச்சொல் மீட்டமைப்புக் குறியீட்டை அனுப்ப முடியவில்லை)');
     } finally { setSubmitting(false); }
   };
 
@@ -232,9 +232,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     try {
       await requestPasswordReset(forgotEmail);
       setForgotCode('');
-      setNotice('If an account with that email exists, a password reset code has been sent.');
+      setNotice('If an account with that email exists, a password reset code has been sent. (அந்த மின்னஞ்சலுடன் கணக்கு இருந்தால், கடவுச்சொல் மீட்டமைப்புக் குறியீடு அனுப்பப்பட்டுள்ளது.)');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not resend password reset code');
+      setError(err instanceof Error ? err.message : 'Could not resend password reset code (கடவுச்சொல் மீட்டமைப்புக் குறியீட்டை மீண்டும் அனுப்ப முடியவில்லை)');
     } finally { setSubmitting(false); }
   };
 
@@ -242,11 +242,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     e.preventDefault();
     setError(''); setNotice(''); setSubmitting(true);
     try {
-      if (forgotCode.length !== 6) throw new Error('Enter the 6-digit reset code');
-      if (forgotPassword !== forgotConfirm) throw new Error('Passwords do not match');
-      if (forgotPassword.length < 8) throw new Error('Password must be at least 8 characters');
+      if (forgotCode.length !== 6) throw new Error('Enter the 6-digit reset code (6 இலக்க மீட்டமைப்புக் குறியீட்டை உள்ளிடவும்)');
+      if (forgotPassword !== forgotConfirm) throw new Error('Passwords do not match (கடவுச்சொற்கள் பொருந்தவில்லை)');
+      if (forgotPassword.length < 8) throw new Error('Password must be at least 8 characters (கடவுச்சொல் குறைந்தது 8 எழுத்துகள் இருக்க வேண்டும்)');
       if (!/[a-zA-Z]/.test(forgotPassword) || !/[0-9]/.test(forgotPassword)) {
-        throw new Error('Password must contain at least one letter and one number');
+        throw new Error('Password must contain at least one letter and one number (கடவுச்சொல்லில் குறைந்தது ஓர் ஆங்கில எழுத்தும் ஓர் எண்ணும் இருக்க வேண்டும்)');
       }
       await confirmPasswordReset({
         email: forgotEmail,
@@ -258,9 +258,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       resetFields();
       setMode('login');
       setEmail(resetEmail);
-      setNotice('Password updated successfully. Please log in.');
+      setNotice('Password updated successfully. Please log in. (கடவுச்சொல் வெற்றிகரமாகப் புதுப்பிக்கப்பட்டது. உள்நுழையவும்.)');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not reset password');
+      setError(err instanceof Error ? err.message : 'Could not reset password (கடவுச்சொல்லை மீட்டமைக்க முடியவில்லை)');
     } finally { setSubmitting(false); }
   };
 
@@ -283,7 +283,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               Sign Up (பதிவு செய்ய)
             </button>
           </div>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-400" aria-label="Close">
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-400" aria-label="Close (மூடு)">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
@@ -322,7 +322,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               {!forgotCodeSent ? (
                 <>
                   <p className="text-sm text-gray-600">
-                    Enter your account email and we will send a 6-digit reset code if the account exists.
+                    Enter your account email and we will send a 6-digit reset code if the account exists. (உங்கள் கணக்கின் மின்னஞ்சல் முகவரியை உள்ளிடவும்; கணக்கு இருந்தால் 6 இலக்க மீட்டமைப்புக் குறியீட்டை அனுப்புவோம்.)
                   </p>
                   <div>
                     <label className="block text-sm font-medium mb-1" htmlFor="forgot-email">Email (மின்னஞ்சல்)</label>
@@ -340,16 +340,16 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     {submitting ? 'Sending code... (குறியீடு அனுப்புகிறது)' : 'Send reset code (மீட்டுக் குறியீட்டை அனுப்பு)'}
                   </button>
                   <p className="text-center text-xs text-gray-500">
-                    Remembered it? <button type="button" onClick={() => switchMode('login')} className="text-accent-red font-medium hover:underline">Back to log in (உள்நுழைவுக்குத் திரும்பு)</button>
+                    Remembered it? (நினைவுக்கு வந்துவிட்டதா?) <button type="button" onClick={() => switchMode('login')} className="text-accent-red font-medium hover:underline">Back to log in (உள்நுழைவுக்குத் திரும்பு)</button>
                   </p>
                 </>
               ) : (
                 <>
                   <p className="text-sm text-gray-600" role="status">
-                    We sent a reset code to <strong>{forgotEmail}</strong>. Enter it with your new password.
+                    We sent a reset code to <strong>{forgotEmail}</strong>. Enter it with your new password. (<strong>{forgotEmail}</strong> முகவரிக்கு மீட்டமைப்புக் குறியீட்டை அனுப்பியுள்ளோம். புதிய கடவுச்சொல்லுடன் குறியீட்டையும் உள்ளிடவும்.)
                   </p>
                   <div>
-                    <label className="block text-sm font-medium mb-1" htmlFor="forgot-reset-code">Reset code</label>
+                    <label className="block text-sm font-medium mb-1" htmlFor="forgot-reset-code">Reset code (மீட்டமைப்புக் குறியீடு)</label>
                     <input
                       id="forgot-reset-code"
                       type="text"
@@ -360,7 +360,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                       value={forgotCode}
                       onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, ''))}
                       required
-                      placeholder="6-digit code"
+                      placeholder="6-digit code (6 இலக்கக் குறியீடு)"
                       className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                     />
                   </div>
@@ -373,7 +373,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                       value={forgotPassword}
                       onChange={(e) => setForgotPassword(e.target.value)}
                       required
-                      placeholder="Min 8 characters, letter + number"
+                      placeholder="Min 8 characters, letter + number (குறைந்தது 8 எழுத்துகள்; எழுத்தும் எண்ணும்)"
                       className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                     />
                   </div>
@@ -386,7 +386,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                       value={forgotConfirm}
                       onChange={(e) => setForgotConfirm(e.target.value)}
                       required
-                      placeholder="Confirm new password"
+                      placeholder="Confirm new password (புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும்)"
                       className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                     />
                   </div>
@@ -395,10 +395,10 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   </button>
                   <div className="flex items-center justify-between text-xs">
                     <button type="button" disabled={submitting} onClick={handleForgotResend} className="text-accent-red font-medium hover:underline disabled:opacity-50">
-                      Resend code
+                      Resend code (குறியீட்டை மீண்டும் அனுப்பு)
                     </button>
                     <button type="button" onClick={() => { setForgotCodeSent(false); setForgotCode(''); setForgotPassword(''); setForgotConfirm(''); setError(''); setNotice(''); }} className="text-gray-500 hover:underline">
-                      Use a different email
+                      Use a different email (வேறு மின்னஞ்சலைப் பயன்படுத்து)
                     </button>
                   </div>
                 </>
@@ -412,10 +412,10 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               {verificationCodeSent ? (
                 <>
                   <p className="text-sm text-gray-600" role="status">
-                    We sent a verification code to <strong>{regEmail}</strong>. Enter it below to finish creating your account.
+                    We sent a verification code to <strong>{regEmail}</strong>. Enter it below to finish creating your account. (<strong>{regEmail}</strong> முகவரிக்கு சரிபார்ப்புக் குறியீட்டை அனுப்பியுள்ளோம். கணக்கை உருவாக்கக் குறியீட்டை கீழே உள்ளிடவும்.)
                   </p>
                   <div>
-                    <label className="block text-sm font-medium mb-1" htmlFor="signup-verification-code">Email verification code</label>
+                    <label className="block text-sm font-medium mb-1" htmlFor="signup-verification-code">Email verification code (மின்னஞ்சல் சரிபார்ப்புக் குறியீடு)</label>
                     <input
                       id="signup-verification-code"
                       type="text"
@@ -426,19 +426,19 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                       value={verificationCode}
                       onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
                       required
-                      placeholder="6-digit code"
+                      placeholder="6-digit code (6 இலக்கக் குறியீடு)"
                       className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red"
                     />
                   </div>
                   <button type="submit" disabled={submitting || verificationCode.length !== 6} className="w-full bg-accent-red text-white py-2.5 rounded-lg text-sm font-bold hover:bg-accent-red/90 disabled:opacity-50 transition-colors">
-                    {submitting ? 'Verifying...' : 'Verify email and create account'}
+                    {submitting ? 'Verifying... (சரிபார்க்கிறது)' : 'Verify email and create account (மின்னஞ்சலைச் சரிபார்த்து கணக்கை உருவாக்கு)'}
                   </button>
                   <div className="flex items-center justify-between text-xs">
                     <button type="button" disabled={submitting} onClick={handleResendCode} className="text-accent-red font-medium hover:underline disabled:opacity-50">
-                      Resend code
+                      Resend code (குறியீட்டை மீண்டும் அனுப்பு)
                     </button>
                     <button type="button" onClick={() => { setVerificationCodeSent(false); setVerificationCode(''); setError(''); }} className="text-gray-500 hover:underline">
-                      Edit registration details
+                      Edit registration details (பதிவு விவரங்களைத் திருத்து)
                     </button>
                   </div>
                 </>
@@ -446,7 +446,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 <>
               <div>
                 <label className="block text-sm font-medium mb-1">Name * (பெயர்)</label>
-                <input type="text" value={regName} onChange={(e) => setRegName(e.target.value)} required placeholder="Your name" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+                <input type="text" value={regName} onChange={(e) => setRegName(e.target.value)} required placeholder="Your name (உங்கள் பெயர்)" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Email * (மின்னஞ்சல்)</label>
@@ -458,15 +458,15 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Address (முகவரி)</label>
-                <input type="text" value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="Your address" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+                <input type="text" value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="Your address (உங்கள் முகவரி)" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Password * (கடவுச்சொல்)</label>
-                <input type="password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} required placeholder="Min 8 characters, letter + number" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+                <input type="password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} required placeholder="Min 8 characters, letter + number (குறைந்தது 8 எழுத்துகள்; எழுத்தும் எண்ணும்)" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Confirm Password * (கடவுச்சொல் உறுதிப்படுத்தல்)</label>
-                <input type="password" value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} required placeholder="Confirm password" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+                <input type="password" value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} required placeholder="Confirm password (கடவுச்சொல்லை உறுதிப்படுத்தவும்)" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
               </div>
               <button type="submit" disabled={submitting} className="w-full bg-accent-red text-white py-2.5 rounded-lg text-sm font-bold hover:bg-accent-red/90 disabled:opacity-50 transition-colors">
                 {submitting ? 'Sending code... (குறியீடு அனுப்புகிறது)' : 'Send Verification Code (சரிபார்ப்பு குறியீட்டை அனுப்பு)'}
@@ -483,7 +483,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
             <div className="mt-5">
               <div className="mb-3 flex items-center gap-3 text-xs text-gray-400">
                 <span className="h-px flex-1 bg-gray-200" />
-                <span>or continue with Google</span>
+                <span>or continue with Google (அல்லது Google மூலம் தொடரவும்)</span>
                 <span className="h-px flex-1 bg-gray-200" />
               </div>
               <div ref={googleButtonRef} className="flex justify-center" />

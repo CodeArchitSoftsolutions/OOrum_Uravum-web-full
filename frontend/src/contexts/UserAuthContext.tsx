@@ -88,7 +88,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Login failed');
+      throw await responseError(res, 'Login failed (உள்நுழைய முடியவில்லை)');
     }
     const data = await res.json();
     setToken(data.token);
@@ -104,7 +104,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Could not send verification code');
+      throw await responseError(res, 'Could not send verification code (சரிபார்ப்புக் குறியீட்டை அனுப்ப முடியவில்லை)');
     }
   }, []);
 
@@ -115,7 +115,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Could not verify registration code');
+      throw await responseError(res, 'Could not verify registration code (பதிவுக் குறியீட்டைச் சரிபார்க்க முடியவில்லை)');
     }
     const result = await res.json();
     setToken(result.token);
@@ -131,7 +131,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email: resetEmail }),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Could not send password reset code');
+      throw await responseError(res, 'Could not send password reset code (கடவுச்சொல் மீட்டமைப்புக் குறியீட்டை அனுப்ப முடியவில்லை)');
     }
   }, []);
 
@@ -142,7 +142,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Could not reset password');
+      throw await responseError(res, 'Could not reset password (கடவுச்சொல்லை மீட்டமைக்க முடியவில்லை)');
     }
   }, []);
 
@@ -153,7 +153,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ token: resetToken, password, confirmPassword }),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Could not reset password');
+      throw await responseError(res, 'Could not reset password (கடவுச்சொல்லை மீட்டமைக்க முடியவில்லை)');
     }
   }, []);
 
@@ -167,7 +167,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Could not change password');
+      throw await responseError(res, 'Could not change password (கடவுச்சொல்லை மாற்ற முடியவில்லை)');
     }
     const result = await res.json();
     setToken(result.token);
@@ -183,7 +183,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ credential }),
     });
     if (!res.ok) {
-      throw await responseError(res, 'Google sign-in failed');
+      throw await responseError(res, 'Google sign-in failed (Google மூலம் உள்நுழைய முடியவில்லை)');
     }
     const result = await res.json();
     setToken(result.token);

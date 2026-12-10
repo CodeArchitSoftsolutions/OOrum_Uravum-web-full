@@ -24,12 +24,12 @@ export default function Breadcrumb({ items }: BreadcrumbProps) {
   const rest = hasHomeCrumb ? items.slice(1) : items;
 
   return (
-    <nav className="flex items-center gap-2 text-sm text-foreground/50 mb-4" aria-label="Breadcrumb">
+    <nav className="flex items-center gap-2 text-sm text-foreground/50 mb-4" aria-label="Breadcrumb (வழித்தடம்)">
       {hasHomeCrumb ? (
         <Link
           href="/"
           className="flex items-center gap-1.5 hover:text-accent-red transition-colors"
-          aria-label="முகப்பு"
+          aria-label="Home (முகப்பு)"
         >
           <HomeGlyph />
           {items[0].label}
@@ -40,7 +40,7 @@ export default function Breadcrumb({ items }: BreadcrumbProps) {
           className="flex items-center gap-1.5 hover:text-accent-red transition-colors"
         >
           <HomeGlyph />
-          முகப்பு
+          Home (முகப்பு)
         </Link>
       )}
       {rest.map((item, index) => (

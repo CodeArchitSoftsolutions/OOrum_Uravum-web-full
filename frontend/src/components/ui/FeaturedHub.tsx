@@ -93,7 +93,7 @@ function HubPostCard({ post }: { post: HubPost }) {
           <button
             type="button"
             onClick={() => setPlaying(true)}
-            aria-label={`Play video: ${post.title}`}
+            aria-label={`Play video: ${post.title} (காணொளியை இயக்கு)`}
             className="absolute inset-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2 focus-visible:ring-offset-primary-dark"
           >
             {media}
@@ -152,7 +152,7 @@ export default function FeaturedHub({ posts = [] }: { posts?: HubPost[] }) {
       </span>
 
       <h2 className="mt-5 text-2xl font-extrabold leading-tight text-white sm:text-3xl lg:text-4xl">
-        தமிழ் நாகரிகம், பண்பாடு மற்றும் வரலாறு
+        Tamil civilization, culture and history (தமிழ் நாகரிகம், பண்பாடு மற்றும் வரலாறு)
       </h2>
 
       <p className="mt-4 text-base leading-relaxed text-white/70 sm:text-lg">

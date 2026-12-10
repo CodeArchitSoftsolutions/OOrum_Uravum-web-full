@@ -97,7 +97,7 @@ function CategoryCard({ item }: { item: CategoryCardItem }) {
             </Link>
             {item.isVideo && (
               <span className="mt-1 inline-block w-fit rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                வீடியோ
+                Video (வீடியோ)
               </span>
             )}
             <p className="mt-1.5 line-clamp-2 min-h-[2.75rem] text-xs leading-relaxed text-foreground/50">

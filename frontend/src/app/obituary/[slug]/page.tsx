@@ -52,7 +52,7 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <Breadcrumb items={[
-        { label: 'முகப்பு', href: '/' },
+        { label: 'Home (முகப்பு)', href: '/' },
         { label: 'Obituary (அஞ்சலி)' },
       ]} />
 
@@ -92,7 +92,7 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
       <div className="mt-8 pt-6 border-t border-gray-200">
         <ShareButtons
           url={`${SITE_URL}/obituary/${obit.slug}`}
-          title={`${obit.name} - அஞ்சலி (Obituary)`}
+          title={`${obit.name} - Obituary (அஞ்சலி)`}
           description={obit.content?.slice(0, 160) || undefined}
         />
       </div>

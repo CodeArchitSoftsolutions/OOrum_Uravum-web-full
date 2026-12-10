@@ -13,8 +13,8 @@ function ShareIcon({ children, label, onClick, className = '' }: { children: Rea
     <button
       onClick={onClick}
       className={`flex items-center justify-center w-9 h-9 rounded-full transition-all duration-200 hover:scale-110 ${className}`}
-      aria-label={`Share on ${label}`}
-      title={`Share on ${label}`}
+      aria-label={`Share on ${label} (${label}-இல் பகிரவும்)`}
+      title={`Share on ${label} (${label}-இல் பகிரவும்)`}
     >
       {children}
     </button>
@@ -66,7 +66,7 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-semibold text-foreground/50 uppercase tracking-wider">பகிர்</span>
+        <span className="text-xs font-semibold text-foreground/50 uppercase tracking-wider">Share (பகிர்)</span>
         <div className="flex-1 h-px bg-gray-200" />
       </div>
 
@@ -119,7 +119,7 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
       </div>
 
       {copied && (
-        <p className="text-xs text-green-600 font-medium">இணைப்பு நகலெடுக்கப்பட்டது!</p>
+        <p className="text-xs text-green-600 font-medium">Link copied! (இணைப்பு நகலெடுக்கப்பட்டது!)</p>
       )}
     </div>
   );

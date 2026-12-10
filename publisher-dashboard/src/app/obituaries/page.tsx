@@ -65,6 +65,17 @@ interface PaginatedResponse {
   totalPages: number;
 }
 
+interface ObituaryCounts {
+  all: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  frontend: number;
+  frontendPending: number;
+  frontendApproved: number;
+  frontendRejected: number;
+}
+
 function truncate(text: string, max = 80): string {
   return text.length <= max ? text : text.slice(0, max) + '…';
 }
@@ -122,11 +133,15 @@ export default function ObituariesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [sourceFilter, setSourceFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [counts, setCounts] = useState({ all: 0, pending: 0, approved: 0, rejected: 0 });
+  const [counts, setCounts] = useState<ObituaryCounts>({
+    all: 0, pending: 0, approved: 0, rejected: 0,
+    frontend: 0, frontendPending: 0, frontendApproved: 0, frontendRejected: 0,
+  });
   const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null);
   const [imageLoadError, setImageLoadError] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Obituary | null>(null);
@@ -146,17 +161,35 @@ export default function ObituariesPage() {
   const fetchCounts = useCallback(async () => {
     if (!token) return;
     try {
-      const [allRes, pendingRes, approvedRes, rejectedRes] = await Promise.all([
+      const countRequests = [
         adminFetch<PaginatedResponse>('/obituaries?pageSize=1', { token }),
         adminFetch<PaginatedResponse>('/obituaries?pageSize=1&status=PENDING', { token }),
         adminFetch<PaginatedResponse>('/obituaries?pageSize=1&status=APPROVED', { token }),
         adminFetch<PaginatedResponse>('/obituaries?pageSize=1&status=REJECTED', { token }),
-      ]);
-      setCounts({ all: allRes.total, pending: pendingRes.total, approved: approvedRes.total, rejected: rejectedRes.total });
+      ];
+      if (canReview) {
+        countRequests.push(
+          adminFetch<PaginatedResponse>('/obituaries?pageSize=1&source=frontend', { token }),
+          adminFetch<PaginatedResponse>('/obituaries?pageSize=1&source=frontend&status=PENDING', { token }),
+          adminFetch<PaginatedResponse>('/obituaries?pageSize=1&source=frontend&status=APPROVED', { token }),
+          adminFetch<PaginatedResponse>('/obituaries?pageSize=1&source=frontend&status=REJECTED', { token }),
+        );
+      }
+      const results = await Promise.all(countRequests);
+      setCounts({
+        all: results[0].total,
+        pending: results[1].total,
+        approved: results[2].total,
+        rejected: results[3].total,
+        frontend: results[4]?.total ?? 0,
+        frontendPending: results[5]?.total ?? 0,
+        frontendApproved: results[6]?.total ?? 0,
+        frontendRejected: results[7]?.total ?? 0,
+      });
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'Failed to load obituary counts');
     }
-  }, [token]);
+  }, [token, canReview]);
 
   const fetchObituaries = useCallback(async () => {
     if (!token) return;
@@ -164,6 +197,7 @@ export default function ObituariesPage() {
     setError('');
     try {
       const params: Record<string, unknown> = { page, pageSize };
+      if (sourceFilter) params.source = sourceFilter;
       if (statusFilter) params.status = statusFilter;
       if (search) params.search = search;
       if (dateFrom) params.dateFrom = dateFrom;
@@ -178,7 +212,7 @@ export default function ObituariesPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, page, pageSize, statusFilter, search, dateFrom, dateTo]);
+  }, [token, page, pageSize, sourceFilter, statusFilter, search, dateFrom, dateTo]);
 
   useEffect(() => { if (token) fetchObituaries(); }, [fetchObituaries, token]);
   useEffect(() => { if (token) fetchCounts(); }, [fetchCounts, token]);
@@ -313,13 +347,46 @@ export default function ObituariesPage() {
           <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name or submitter..." />
         </div>
         <div className="flex gap-2 flex-wrap">
+        {canReview && (
+          <>
+            <button
+              onClick={() => { setSourceFilter(''); setStatusFilter(''); setPage(1); }}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${sourceFilter === '' ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+            >
+              All submissions
+            </button>
+            <button
+              onClick={() => { setSourceFilter('frontend'); setStatusFilter(''); setPage(1); }}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${sourceFilter === 'frontend' ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+            >
+              Frontend submissions ({counts.frontend})
+            </button>
+            <span className="mx-1 border-l border-gray-300" aria-hidden="true" />
+          </>
+        )}
         {[
-          { key: '', label: 'All', count: counts.all },
+          {
+            key: '',
+            label: 'All',
+            count: sourceFilter === 'frontend' ? counts.frontend : counts.all,
+          },
           ...(canReview ? [
-            { key: 'PENDING', label: '⏳ Pending', count: counts.pending },
-            { key: 'REJECTED', label: '❌ Rejected', count: counts.rejected },
+            {
+              key: 'PENDING',
+              label: '⏳ Pending',
+              count: sourceFilter === 'frontend' ? counts.frontendPending : counts.pending,
+            },
+            {
+              key: 'REJECTED',
+              label: '❌ Rejected',
+              count: sourceFilter === 'frontend' ? counts.frontendRejected : counts.rejected,
+            },
           ] : []),
-          { key: 'APPROVED', label: '✅ Approved', count: counts.approved },
+          {
+            key: 'APPROVED',
+            label: '✅ Approved',
+            count: sourceFilter === 'frontend' ? counts.frontendApproved : counts.approved,
+          },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -524,7 +591,6 @@ export default function ObituariesPage() {
         <ObituaryTributesModal
           token={token}
           obituary={tributeTarget}
-          canEdit={canEditObit}
           canDelete={canDeleteObit}
           onClose={() => setTributeTarget(null)}
         />

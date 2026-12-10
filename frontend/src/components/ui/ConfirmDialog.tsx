@@ -18,8 +18,8 @@ export default function ConfirmDialog({
   isOpen,
   title,
   message,
-  confirmLabel = 'உறுதிப்படுத்து',
-  cancelLabel = 'ரத்துசெய்',
+  confirmLabel = 'Confirm (உறுதிப்படுத்து)',
+  cancelLabel = 'Cancel (ரத்துசெய்)',
   danger = false,
   busy = false,
   onConfirm,
@@ -73,7 +73,7 @@ export default function ConfirmDialog({
               danger ? 'bg-red-600 hover:bg-red-700' : 'bg-accent-red hover:bg-accent-red/90'
             }`}
           >
-            {busy ? 'செயல்படுகிறது...' : confirmLabel}
+            {busy ? 'Processing... (செயல்படுகிறது...)' : confirmLabel}
           </button>
         </div>
       </div>

@@ -90,10 +90,10 @@ function VideoSlideshow({ videos }: { videos: VideoPost[] }) {
       {/* Navigation arrows */}
       {count > 1 && (
         <div className="absolute top-3 right-3 flex gap-1 z-10">
-          <button onClick={prev} className="flex h-7 w-7 items-center justify-center rounded bg-white/20 text-white hover:bg-white/40 transition-colors" aria-label="Previous">
+          <button onClick={prev} className="flex h-7 w-7 items-center justify-center rounded bg-white/20 text-white hover:bg-white/40 transition-colors" aria-label="Previous (முந்தையது)">
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
           </button>
-          <button onClick={next} className="flex h-7 w-7 items-center justify-center rounded bg-white/20 text-white hover:bg-white/40 transition-colors" aria-label="Next">
+          <button onClick={next} className="flex h-7 w-7 items-center justify-center rounded bg-white/20 text-white hover:bg-white/40 transition-colors" aria-label="Next (அடுத்தது)">
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
           </button>
         </div>
@@ -165,7 +165,7 @@ interface VideoHeroSectionProps {
   videoInfoRowTitle?: string;
 }
 
-export default function VideoHeroSection({ videos, videoCategorySlugs = [], videoInfoRowTitle = 'அனைத்து வீடியோக்கள்' }: VideoHeroSectionProps) {
+export default function VideoHeroSection({ videos, videoCategorySlugs = [], videoInfoRowTitle = 'All Videos (அனைத்து வீடியோக்கள்)' }: VideoHeroSectionProps) {
   if (!videos.length) return null;
 
   const col1Videos = videoCategorySlugs[0]
@@ -176,11 +176,11 @@ export default function VideoHeroSection({ videos, videoCategorySlugs = [], vide
     : videos.slice(2, 4);
 
   const col1Label = videoCategorySlugs[0]
-    ? (col1Videos[0]?.category?.name || 'சமீபத்திய வீடியோ')
-    : 'சமீபத்திய வீடியோ';
+    ? (col1Videos[0]?.category?.name || 'Latest Video (சமீபத்திய வீடியோ)')
+    : 'Latest Video (சமீபத்திய வீடியோ)';
   const col2Label = videoCategorySlugs[1]
-    ? (col2Videos[0]?.category?.name || 'மேலும் வீடியோ')
-    : 'மேலும் வீடியோ';
+    ? (col2Videos[0]?.category?.name || 'More Videos (மேலும் வீடியோ)')
+    : 'More Videos (மேலும் வீடியோ)';
 
   const sliderVideos = videos.slice(0, 8);
   const usedIds = new Set([...col1Videos.map((v) => v.id), ...col2Videos.map((v) => v.id)]);
@@ -190,8 +190,8 @@ export default function VideoHeroSection({ videos, videoCategorySlugs = [], vide
     <section className="mb-8 space-y-4">
       <div className="flex items-center gap-2 mb-2">
         <span className="w-1 h-5 bg-accent-red rounded-full" />
-        <h2 className="text-base font-bold">வீடியோ செய்திகள்</h2>
-        <span className="text-[10px] text-foreground/40 uppercase tracking-wider ml-1">Video News</span>
+        <h2 className="text-base font-bold">Video News (வீடியோ செய்திகள்)</h2>
+        <span className="text-[10px] text-foreground/40 uppercase tracking-wider ml-1">Video News (காணொளிச் செய்திகள்)</span>
       </div>
 
       {/* Row 1: Video Slider + 2 side columns */}

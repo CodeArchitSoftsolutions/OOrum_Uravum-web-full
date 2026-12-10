@@ -45,8 +45,8 @@ function resolveMetadataBase(): URL {
 export async function generateMetadata(): Promise<Metadata> {
   const defaults: Metadata = {
     metadataBase: resolveMetadataBase(),
-    title: "OORUM URAVUM – ஒன்று பட்டால் உண்டு வாழ்வு",
-    description: "தமிழ் செய்திகள் — செய்திகள், உடல் நலம், தொழில்நுட்பம், படைப்பாக்கம்",
+    title: "OORUM URAVUM – In Unity There Is Life (ஒன்று பட்டால் உண்டு வாழ்வு)",
+    description: "Tamil News — News, Health, Technology, Creations (தமிழ் செய்திகள் — செய்திகள், உடல் நலம், தொழில்நுட்பம், படைப்பாக்கம்)",
   };
   try {
     const settings = await getSiteSettings();

@@ -33,7 +33,7 @@ export default function JsonLd({ article, siteUrl }: JsonLdProps) {
     },
     publisher: {
       "@type": "Organization",
-      name: "ஊரும் உறவும்",
+      name: "Oorum Uravum (ஊரும் உறவும்)",
       url: siteUrl,
       logo: {
         "@type": "ImageObject",

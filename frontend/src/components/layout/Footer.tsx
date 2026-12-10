@@ -7,19 +7,19 @@ import { useSiteSettingsPreview } from '@/contexts/SiteSettingsPreviewContext';
 import VisitorStats from '@/components/ui/VisitorStats';
 
 const DEFAULT_SITE_NAME   = 'OORUM URAVUM';
-const DEFAULT_TAGLINE     = 'ஒன்று பட்டால் உண்டு வாழ்வு';
-const DEFAULT_DESCRIPTION = 'தமிழ் செய்திகள் — செய்திகள், அறிந்து கொள்வோம், உடல் நலம், தொழில்நுட்பம், படைப்பாக்கம்';
+const DEFAULT_TAGLINE     = 'In Unity There Is Life (ஒன்று பட்டால் உண்டு வாழ்வு)';
+const DEFAULT_DESCRIPTION = 'Tamil News — News, Learn, Health, Technology, Creations (தமிழ் செய்திகள் — செய்திகள், அறிந்து கொள்வோம், உடல் நலம், தொழில்நுட்பம், படைப்பாக்கம்)';
 
 const quickLinks = [
-  { label: 'முகப்பு',          href: '/' },
-  { label: 'வீடியோ',           href: '/videos' },
+  { label: 'Home (முகப்பு)',          href: '/' },
+  { label: 'Videos (வீடியோ)',           href: '/videos' },
   { label: 'Obituary (அஞ்சலி)',         href: '/obituary' },
-  { label: 'எங்களைப் பற்றி',   href: '/about' },
-  { label: 'Objective',        href: '/objective' },
-  { label: 'தொடர்பு',          href: '/contact' },
+  { label: 'About (எங்களைப் பற்றி)',   href: '/about' },
+  { label: 'Objective (நோக்கம்)',        href: '/objective' },
+  { label: 'Contact (தொடர்பு)',          href: '/contact' },
   { label: 'Submit Obituary (அஞ்சலி)', href: '/submit-obituary' },
-  { label: 'தனியுரிமை',       href: '/privacy' },
-  { label: 'விதிமுறைகள்',     href: '/terms' },
+  { label: 'Privacy (தனியுரிமை)',       href: '/privacy' },
+  { label: 'Terms (விதிமுறைகள்)',     href: '/terms' },
 ];
 
 const socialIcons: Record<string, { label: string; svg: React.ReactNode }> = {
@@ -136,7 +136,7 @@ export default function Footer({
                   const icon = socialIcons[platform];
                   return (
                     <a key={platform} href={url} target="_blank" rel="noopener noreferrer"
-                      aria-label={icon?.label || platform}
+                      aria-label={`Follow us on ${icon?.label || platform} (${icon?.label || platform}-இல் எங்களைப் பின்தொடரவும்)`}
                       className="flex items-center justify-center w-11 h-11 rounded-full bg-white/8 text-white/60 hover:bg-accent-red hover:text-white transition-all">
                       {icon?.svg ?? <span className="text-xs font-bold uppercase">{platform.slice(0,2)}</span>}
                     </a>
@@ -150,7 +150,7 @@ export default function Footer({
           <div>
             <h3 className="text-[13px] font-extrabold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
               <span className="w-1 h-4 bg-accent-red rounded-full inline-block" />
-              இணைப்புகள்
+              Links (இணைப்புகள்)
             </h3>
             <ul className="space-y-2">
               {quickLinks.slice(0, 5).map((l) => (
@@ -168,7 +168,7 @@ export default function Footer({
           <div>
             <h3 className="text-[13px] font-extrabold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
               <span className="w-1 h-4 bg-accent-red rounded-full inline-block" />
-              மேலும்
+              More (மேலும்)
             </h3>
             <ul className="space-y-2">
               {quickLinks.slice(5).map((l) => (
@@ -190,9 +190,9 @@ export default function Footer({
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4">
           <VisitorStats />
           <div className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/35">
-            <p>Copyright © {new Date().getFullYear()} {siteName}. அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.</p>
+            <p>Copyright © {new Date().getFullYear()} {siteName}. All rights reserved (அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை).</p>
             <p>
-              Developed by{' '}
+              Developed by (உருவாக்கியது){' '}
               <a href="https://casoftsolutions.cyvok.com/" target="_blank" rel="noopener noreferrer"
                 className="text-white/55 hover:text-white underline-offset-2 hover:underline transition-colors">
                 CASoftSolution

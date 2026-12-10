@@ -4,8 +4,8 @@ import Breadcrumb from '@/components/ui/Breadcrumb';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Objective | ஊரும் உறவும்',
-  description: 'ஊரும் உறவும்-ன் நோக்கங்கள் மற்றும் நோக்கம்',
+  title: 'Objective (நோக்கம்) | Oorum Uravum (ஊரும் உறவும்)',
+  description: 'Objectives and mission of Oorum Uravum (ஊரும் உறவின் நோக்கங்களும் குறிக்கோளும்)',
   alternates: {
     canonical: '/objective',
   },
@@ -14,13 +14,13 @@ export const metadata: Metadata = {
 const objectives = [
   {
     num: '01',
-    title: 'Digital Historical Archiving',
-    desc: 'Digitizing rare manuscripts, documentaries, and historical accounts for public educational access.',
+    title: 'Digital Historical Archiving (வரலாற்றை மின்னணு முறையில் காப்பகப்படுத்துதல்)',
+    desc: 'Digitizing rare manuscripts, documentaries, and historical accounts for public educational access. (அரிய கையெழுத்துப் பிரதிகள், ஆவணப்படங்கள் மற்றும் வரலாற்றுப் பதிவுகளை மின்னாக்கி, பொதுமக்களின் கல்விப் பயன்பாட்டுக்குக் கொண்டுவருதல்.)',
   },
   {
     num: '02',
-    title: 'Cultural & Obituary Networking',
-    desc: 'Connecting Tamil diaspora through community services, announcements, and remembrance portals.',
+    title: 'Cultural & Obituary Networking (கலாச்சார மற்றும் இரங்கல் சேவைகள்)',
+    desc: 'Connecting Tamil diaspora through community services, announcements, and remembrance portals. (சமூகச் சேவைகள், அறிவிப்புகள் மற்றும் நினைவேந்தல் தளங்கள் மூலம் உலகத் தமிழர்களை இணைத்தல்.)',
   },
 ];
 
@@ -28,10 +28,10 @@ export default function ObjectivePage() {
   return (
     <main className="max-w-3xl mx-auto px-4 py-12">
       <Breadcrumb items={[
-        { label: 'முகப்பு', href: '/' },
-        { label: 'Objective' },
+        { label: 'Home (முகப்பு)', href: '/' },
+        { label: 'Objective (நோக்கம்)' },
       ]} />
-      <h1 className="text-3xl font-bold mb-6">Objective</h1>
+      <h1 className="text-3xl font-bold mb-6">Objective (நோக்கம்)</h1>
       <div className="space-y-8">
         {objectives.map((o) => (
           <div key={o.num} className="flex gap-5">

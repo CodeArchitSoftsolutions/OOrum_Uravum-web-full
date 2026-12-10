@@ -62,13 +62,13 @@ function Slideshow({ articles }: { articles: Article[] }) {
           reachable way to page through the slideshow at all. */}
       {count > 1 && (
         <>
-          <button onClick={goPrev} aria-label="Previous"
+          <button onClick={goPrev} aria-label="Previous (முந்தையது)"
             className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-30 w-11 h-11 flex items-center justify-center rounded-full bg-black/50 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-black/65">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <button onClick={goNext} aria-label="Next"
+          <button onClick={goNext} aria-label="Next (அடுத்தது)"
             className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-30 w-11 h-11 flex items-center justify-center rounded-full bg-black/50 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-black/65">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -78,7 +78,7 @@ function Slideshow({ articles }: { articles: Article[] }) {
               button that gives a ~44px tall tap target instead. */}
           <div className="absolute bottom-2 right-3 z-30 flex items-center">
             {articles.slice(0, 8).map((_, i) => (
-              <button key={i} onClick={() => setCur(i)} aria-label={`Slide ${i + 1}`}
+              <button key={i} onClick={() => setCur(i)} aria-label={`Slide ${i + 1} (ஸ்லைடு ${i + 1})`}
                 aria-current={i === cur}
                 className="flex h-11 w-6 items-center justify-center">
                 <span className={`h-1.5 rounded-full transition-all duration-300 ${i === cur ? 'w-5 bg-white' : 'w-1.5 bg-white/50'}`} />
@@ -108,7 +108,7 @@ function SideList({ articles, catName, catSlug }: { articles: Article[]; catName
           <span className="text-[13px] font-bold">{catName}</span>
         </div>
         <Link href={`/category/${catSlug}`} className="text-[10px] font-bold text-accent-red hover:underline shrink-0">
-          அனைத்தும் →
+          All → (அனைத்தும்)
         </Link>
       </div>
       {/* Featured thumbnail */}
@@ -194,8 +194,8 @@ export default function HeroSection({ sliderArticles, categories, allArticles, h
     <section className="mb-8">
       <div className="flex items-center gap-2 mb-4 pb-2 border-b-[3px] border-accent-red">
         <span className="w-1 h-5 bg-accent-red rounded-full" />
-        <h2 className="text-[15px] font-extrabold">செய்தி முக்கியம்</h2>
-        <span className="text-[10px] text-foreground/40 font-normal ml-1 uppercase tracking-widest">Breaking News</span>
+        <h2 className="text-[15px] font-extrabold">Top Stories (செய்தி முக்கியம்)</h2>
+        <span className="text-[10px] text-foreground/40 font-normal ml-1 uppercase tracking-widest">Breaking News (அவசரச் செய்தி)</span>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Big slideshow — 6 cols */}

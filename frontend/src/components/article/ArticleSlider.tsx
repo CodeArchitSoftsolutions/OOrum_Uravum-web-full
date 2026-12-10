@@ -81,7 +81,7 @@ export default function ArticleSlider({ articles }: { articles: Article[] }) {
           <button
             onClick={prev}
             className="absolute left-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors"
-            aria-label="Previous slide"
+            aria-label="Previous slide (முந்தைய ஸ்லைடு)"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -90,7 +90,7 @@ export default function ArticleSlider({ articles }: { articles: Article[] }) {
           <button
             onClick={next}
             className="absolute right-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors"
-            aria-label="Next slide"
+            aria-label="Next slide (அடுத்த ஸ்லைடு)"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -109,7 +109,7 @@ export default function ArticleSlider({ articles }: { articles: Article[] }) {
               className={`h-2 rounded-full transition-all ${
                 i === current ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/70'
               }`}
-              aria-label={`Go to slide ${i + 1}`}
+              aria-label={`Go to slide ${i + 1} (ஸ்லைடு ${i + 1}-க்குச் செல்)`}
             />
           ))}
         </div>

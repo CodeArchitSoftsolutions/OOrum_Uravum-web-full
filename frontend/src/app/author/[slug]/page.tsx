@@ -12,8 +12,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   try {
     const a = await getAuthorBySlug(slug);
-    return { title: `${a.name} - ஊரும் உறவும்`, description: a.bio || `${a.name} எழுதிய செய்திகள்`, alternates: { canonical: `${SITE_URL}/author/${slug}` } };
-  } catch { return { title: "ஆசிரியர்" }; }
+    return { title: `${a.name} - Oorum Uravum (ஊரும் உறவும்)`, description: a.bio || `Articles by ${a.name} (ஆசிரியர் ${a.name}-இன் கட்டுரைகள்)`, alternates: { canonical: `${SITE_URL}/author/${slug}` } };
+  } catch { return { title: "Author (ஆசிரியர்)" }; }
 }
 
 export default async function AuthorPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> }) {
@@ -33,7 +33,7 @@ export default async function AuthorPage({ params, searchParams }: { params: Pro
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <Breadcrumb items={[
-        { label: 'முகப்பு', href: '/' },
+        { label: 'Home (முகப்பு)', href: '/' },
         { label: author.name },
       ]} />
       <section className="mb-8 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
@@ -48,13 +48,13 @@ export default async function AuthorPage({ params, searchParams }: { params: Pro
           )}
         </div>
       </section>
-      <h2 className="mb-5 text-xl font-bold border-b-2 border-primary-dark pb-2">கட்டுரைகள்</h2>
+      <h2 className="mb-5 text-xl font-bold border-b-2 border-primary-dark pb-2">Articles (கட்டுரைகள்)</h2>
       {result.data.length > 0 ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {result.data.map((a) => <ArticleCard key={a.id} article={a} />)}
         </div>
       ) : (
-        <p className="py-12 text-center text-foreground/60">இந்த ஆசிரியரின் கட்டுரைகள் இல்லை</p>
+        <p className="py-12 text-center text-foreground/60">No articles by this author (இந்த ஆசிரியரின் கட்டுரைகள் இல்லை)</p>
       )}
       <Pagination currentPage={page} totalPages={result.totalPages} basePath={`/author/${slug}`} />
     </main>
