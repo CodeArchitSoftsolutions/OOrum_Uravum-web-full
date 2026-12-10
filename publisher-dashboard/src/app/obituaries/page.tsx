@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
@@ -12,6 +13,7 @@ import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import ColumnFilter from '@/components/ui/ColumnFilter';
+import TributesManagement from '@/components/TributesManagement';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
@@ -119,6 +121,11 @@ const reviewFields: Array<[keyof Obituary, string]> = [
 ];
 
 export default function ObituariesPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'obituaries' | 'tributes'>(() =>
+    searchParams.get('tab') === 'tributes' ? 'tributes' : 'obituaries',
+  );
   const { token } = useAuth();
   const { canAction } = usePermissions();
   const canReview = canAction('obituaries', 'publish');
@@ -214,8 +221,20 @@ export default function ObituariesPage() {
     }
   }, [token, page, pageSize, sourceFilter, statusFilter, search, dateFrom, dateTo]);
 
-  useEffect(() => { if (token) fetchObituaries(); }, [fetchObituaries, token]);
-  useEffect(() => { if (token) fetchCounts(); }, [fetchCounts, token]);
+  useEffect(() => {
+    setActiveTab(searchParams.get('tab') === 'tributes' ? 'tributes' : 'obituaries');
+  }, [searchParams]);
+  useEffect(() => {
+    if (token && activeTab === 'obituaries') fetchObituaries();
+  }, [activeTab, fetchObituaries, token]);
+  useEffect(() => {
+    if (token && activeTab === 'obituaries') fetchCounts();
+  }, [activeTab, fetchCounts, token]);
+
+  const selectTab = (tab: 'obituaries' | 'tributes') => {
+    setActiveTab(tab);
+    router.replace(tab === 'tributes' ? '/obituaries?tab=tributes' : '/obituaries', { scroll: false });
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -328,6 +347,26 @@ export default function ObituariesPage() {
 
   return (
     <div>
+      <div className="mb-6 flex gap-2 border-b border-gray-200" aria-label="Obituary sections">
+        <button
+          onClick={() => selectTab('obituaries')}
+          aria-pressed={activeTab === 'obituaries'}
+          className={`border-b-2 px-4 py-2 text-sm font-medium ${activeTab === 'obituaries' ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          Obituaries
+        </button>
+        <button
+          onClick={() => selectTab('tributes')}
+          aria-pressed={activeTab === 'tributes'}
+          className={`border-b-2 px-4 py-2 text-sm font-medium ${activeTab === 'tributes' ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+        >
+          Tributes
+        </button>
+      </div>
+      {activeTab === 'tributes' ? (
+        <TributesManagement />
+      ) : (
+      <>
       <ToastContainer toasts={toasts} onDismiss={dismiss} />
       <div className="flex justify-between items-center mb-6">
         <div>
@@ -657,6 +696,8 @@ export default function ObituariesPage() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

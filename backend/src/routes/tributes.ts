@@ -132,7 +132,7 @@ router.post('/', tributeLimiter, requireFrontendUser, async (req: FrontendAuthen
       type: 'tribute_submitted',
       title: 'புதிய அஞ்சலி',
       message: `${user.name} submitted a tribute${isFlagged ? ' (FLAGGED)' : ''}`,
-      link: '/tributes',
+      link: '/obituaries?tab=tributes',
     });
 
     res.status(201).json(tribute);

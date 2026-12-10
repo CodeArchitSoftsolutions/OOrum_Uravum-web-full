@@ -74,15 +74,6 @@ function Sidebar() {
             </Link>
           );
         })}
-        {canAccess('obituaries') && (
-          <Link
-            href="/tributes"
-            className={`flex items-center gap-2 px-4 py-2 text-sm hover:bg-gray-800 ${pathname.startsWith('/tributes') ? 'bg-gray-800 text-white font-medium' : ''}`}
-          >
-            <span>🕊️</span>
-            Tributes
-          </Link>
-        )}
       </nav>
       <div className="p-4 border-t border-gray-700 shrink-0">
         <button onClick={logout} className="text-sm text-gray-400 hover:text-white">Logout</button>
