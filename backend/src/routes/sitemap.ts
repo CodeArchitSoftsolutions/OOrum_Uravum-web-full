@@ -14,7 +14,7 @@ interface SitemapEntry {
 
 router.get('/', async (_req: Request, res: Response) => {
   try {
-    const [articles, categories, tags, authors] = await Promise.all([
+    const [articles, categories, tags, authors, obituaries, videos] = await Promise.all([
       prisma.article.findMany({
         where: { status: 'PUBLISHED' },
         select: { slug: true, updatedAt: true },
@@ -30,7 +30,25 @@ router.get('/', async (_req: Request, res: Response) => {
         where: { role: { in: ['AUTHOR', 'EDITOR', 'ADMIN'] } },
         select: { slug: true, updatedAt: true },
       }),
+      prisma.obituary.findMany({
+        where: { status: 'APPROVED' },
+        select: { slug: true, updatedAt: true },
+        orderBy: { publishedAt: 'desc' },
+      }),
+      prisma.videoPost.findMany({
+        where: { active: true },
+        select: { slug: true, updatedAt: true },
+      }),
     ]);
+
+    const staticPages: SitemapEntry[] = [
+      { url: `${SITE_URL}/about`, lastModified: new Date().toISOString(), changeFrequency: 'monthly', priority: 0.5 },
+      { url: `${SITE_URL}/contact`, lastModified: new Date().toISOString(), changeFrequency: 'monthly', priority: 0.5 },
+      { url: `${SITE_URL}/objective`, lastModified: new Date().toISOString(), changeFrequency: 'monthly', priority: 0.5 },
+      { url: `${SITE_URL}/obituary`, lastModified: new Date().toISOString(), changeFrequency: 'daily', priority: 0.8 },
+      { url: `${SITE_URL}/videos`, lastModified: new Date().toISOString(), changeFrequency: 'daily', priority: 0.7 },
+      { url: `${SITE_URL}/submit-obituary`, lastModified: new Date().toISOString(), changeFrequency: 'monthly', priority: 0.6 },
+    ];
 
     const entries: SitemapEntry[] = [
       // Home page
@@ -63,6 +81,21 @@ router.get('/', async (_req: Request, res: Response) => {
         changeFrequency: 'weekly' as const,
         priority: 0.6,
       })),
+      // Obituaries (public when APPROVED)
+      ...obituaries.map((o) => ({
+        url: `${SITE_URL}/obituary/${o.slug}`,
+        lastModified: o.updatedAt.toISOString(),
+        changeFrequency: 'weekly' as const,
+        priority: 0.7,
+      })),
+      // Videos
+      ...videos.map((v) => ({
+        url: `${SITE_URL}/videos/${v.slug}`,
+        lastModified: v.updatedAt.toISOString(),
+        changeFrequency: 'weekly' as const,
+        priority: 0.6,
+      })),
+      ...staticPages,
     ];
 
     res.json(entries);

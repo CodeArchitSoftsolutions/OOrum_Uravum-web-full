@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getObituaries, getObituaryImageUrl } from "@/services/api";
+import { getObituaries, getObituaryCardImageUrl } from "@/services/api";
 import type { Obituary } from "@/services/api";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import Pagination from "@/components/ui/Pagination";
@@ -27,7 +27,7 @@ function excerptOf(content: string): string {
 }
 
 function ObituaryCard({ obit }: { obit: Obituary }) {
-  const imageUrl = getObituaryImageUrl(obit);
+  const imageUrl = getObituaryCardImageUrl(obit);
 
   return (
     <Link

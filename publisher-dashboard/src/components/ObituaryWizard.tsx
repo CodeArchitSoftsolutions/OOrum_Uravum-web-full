@@ -1,7 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ObituaryImage from '@/components/ObituaryImage';
+import ObituaryPosterModal from '@/components/ObituaryPosterModal';
+import type { PosterPostPayload } from '@/components/tribute-poster/TributePosterMaker';
+import type { PosterData, PosterValues, PosterValuesInit, PosterPhotoView, Honorific } from '@/components/tribute-poster/layout';
+import { useAuth } from '@/contexts/AuthContext';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
 export interface ObituaryDraft {
   name?: string | null;
@@ -37,9 +43,15 @@ export interface ObituaryDraft {
   submitterName?: string | null;
   submitterEmail?: string | null;
   sourceUrl?: string | null;
+  /** Set when the obituary photo is stored encrypted (vs an external imageUrl). */
+  imageMimeType?: string | null;
+  /** Set when a tribute poster image exists, even if posterData is missing. */
+  posterImageMimeType?: string | null;
+  /** Saved tribute poster state: field values + photo view (JSON column). */
+  posterData?: PosterData | null;
 }
 
-type DetailKey = Exclude<keyof ObituaryDraft, 'name' | 'content' | 'imageUrl' | 'publishedAt'>;
+type DetailKey = Exclude<keyof ObituaryDraft, 'name' | 'content' | 'imageUrl' | 'publishedAt' | 'posterData'>;
 
 const sections: Array<{ title: string; fields: Array<{ key: DetailKey; label: string; multiline?: boolean }> }> = [
   {
@@ -102,6 +114,13 @@ function dateInputValue(value: string | null | undefined): string {
   if (!value) return '';
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value.slice(0, 10) : parsed.toISOString().slice(0, 10);
+}
+
+// Strip a leading honorific/title so the poster name does not repeat it
+// (அமரர் / திருமதி / திரு / செல்வி / செல்வன் / Mr / Mrs / Ms / Dr).
+const HONORIFIC_PREFIX = /^(?:அமரர்|திருமதி|திரு|செல்வி|செல்வன்|Mr|Mrs|Ms|Dr)\.?\s+/i;
+function stripHonorific(name: string): string {
+  return name.trim().replace(HONORIFIC_PREFIX, '').trim();
 }
 
 function formatDay(value: string): string {
@@ -176,8 +195,105 @@ export default function ObituaryWizard({
     [existingImageUrl, imageFile, values.imageUrl],
   );
   // Encrypted photos stored on the obituary need an authenticated fetch —
-  // rendered via ObituaryImage instead of a plain <img>.
-  const showStoredPhoto = !imageFile && !values.imageUrl && !!existingObituaryId;
+  // rendered via ObituaryImage instead of a plain <img>. Only attempt it when
+  // a stored photo actually exists (imageMimeType set), matching the frontend
+  // which prefers the stored photo over imageUrl.
+  const showStoredPhoto = !imageFile && !!existingObituaryId && Boolean(initial.imageMimeType);
+
+  // ─── Tribute poster state ────────────────────────────────────────────────
+  const { token } = useAuth();
+  const [posterOpen, setPosterOpen] = useState(false);
+  const [poster, setPoster] = useState<{
+    file: File;
+    values: PosterValues;
+    view: PosterPhotoView | null;
+    previewUrl: string;
+    /** Photo chosen inside the designer — uploaded as posterPhoto when set. */
+    photoFile: File | null;
+    photoKind: 'custom' | 'obituary';
+  } | null>(null);
+  const [posterRemoved, setPosterRemoved] = useState(false);
+  const [storedPosterUrl, setStoredPosterUrl] = useState<string | null>(null);
+  const [storedPosterFailed, setStoredPosterFailed] = useState(false);
+
+  const savedPosterData = useMemo<PosterData | null>(() => {
+    const raw = initial.posterData;
+    if (!raw || typeof raw !== 'object') return null;
+    const candidate = raw as Partial<PosterData>;
+    return candidate.values && typeof candidate.values === 'object' ? (candidate as PosterData) : null;
+  }, [initial.posterData]);
+
+  // A poster counts as saved when either its values JSON or its rendered
+  // image exists — older rows may have the image without posterData.
+  const storedPosterExists = Boolean(savedPosterData) || Boolean(initial.posterImageMimeType);
+
+  // When editing an obituary that already has a poster, fetch its image for the
+  // thumbnail (the endpoint needs the staff Bearer token for non-public rows).
+  useEffect(() => {
+    if (!storedPosterExists || !existingObituaryId || !token || poster || storedPosterUrl) return;
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/obituaries/${existingObituaryId}/poster`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error(`poster fetch failed: ${res.status}`);
+        objectUrl = URL.createObjectURL(await res.blob());
+        if (!cancelled) setStoredPosterUrl(objectUrl);
+      } catch {
+        if (!cancelled) setStoredPosterFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedPosterExists, existingObituaryId, token]);
+
+  const posterPreviewUrl = poster?.previewUrl || storedPosterUrl;
+  const hasPoster = Boolean(poster) || (!posterRemoved && storedPosterExists);
+
+  // Values the designer opens with: the saved poster's own values when editing,
+  // otherwise prefilled once from the obituary fields (dates stay YYYY-MM-DD).
+  const posterInitialValues = (): PosterValuesInit => {
+    if (poster?.values) return poster.values;
+    if (savedPosterData?.values) return savedPosterData.values;
+    const name = stripHonorific(composedName || publicationName);
+    const marital = (values.maritalStatus || '').toLowerCase();
+    const honorific: Honorific = marital === 'married' || marital === 'widowed' ? 'mrs' : 'none';
+    return {
+      language: 'ta',
+      honorific,
+      born: values.dateOfBirth || '',
+      died: values.dateOfDeath || '',
+      ta: { name },
+      en: { name },
+    };
+  };
+
+  const handlePosterDone = (payload: PosterPostPayload) => {
+    setPoster({
+      file: payload.file,
+      values: payload.values,
+      view: payload.view,
+      previewUrl: URL.createObjectURL(payload.blob),
+      photoFile: payload.photoFile ?? null,
+      photoKind: payload.photoFile ? 'custom' : 'obituary',
+    });
+    setPosterRemoved(false);
+    setPosterOpen(false);
+  };
+
+  const removePoster = () => {
+    setPoster((current) => {
+      if (current) URL.revokeObjectURL(current.previewUrl);
+      return null;
+    });
+    setPosterRemoved(true);
+    setPosterOpen(false);
+  };
 
   const composedName = [values.firstName, values.middleName, values.surname]
     .map((part) => part.trim())
@@ -205,6 +321,19 @@ export default function ObituaryWizard({
     fd.append('imageUrl', values.imageUrl);
     if (values.publishedAt) fd.append('publishedAt', new Date(values.publishedAt).toISOString());
     if (imageFile) fd.append('image', imageFile);
+    // Tribute poster: '' clears it; otherwise the rendered JPEG + the values
+    // and photo view (original-photo pixels) are stored for later re-editing.
+    if (posterRemoved) {
+      fd.append('posterData', '');
+    } else if (poster) {
+      fd.append('poster', poster.file);
+      if (poster.photoFile) fd.append('posterPhoto', poster.photoFile);
+      fd.append('posterData', JSON.stringify({
+        values: poster.values,
+        view: poster.view,
+        photo: poster.photoKind,
+      }));
+    }
     return fd;
   };
 
@@ -352,6 +481,48 @@ export default function ObituaryWizard({
                       className="w-full rounded border px-3 py-2 text-sm"
                     />
                     <p className="mt-1 text-xs text-gray-500">PNG, JPG, or WEBP; maximum 5 MB.</p>
+
+                    {/* Tribute poster — designed in a full-screen window, saved with the obituary */}
+                    <div className="mt-4">
+                      <span className="mb-1 block text-sm font-medium">Tribute poster (கண்ணீர் அஞ்சலி)</span>
+                      {posterPreviewUrl && !posterRemoved && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={posterPreviewUrl}
+                          alt="Tribute poster preview"
+                          className="mb-2 max-h-40 w-auto rounded border"
+                        />
+                      )}
+                      {hasPoster && !posterRemoved && !savedPosterData && storedPosterFailed && (
+                        <p className="mb-2 text-xs text-amber-700">A poster is saved but its preview could not be loaded.</p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPosterOpen(true)}
+                          className="rounded border border-blue-600 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"
+                        >
+                          {hasPoster && !posterRemoved ? 'Edit tribute poster' : 'Create tribute poster'}
+                        </button>
+                        {hasPoster && !posterRemoved && (
+                          <button
+                            type="button"
+                            onClick={removePoster}
+                            className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                          >
+                            Remove poster
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {posterRemoved
+                          ? 'The saved poster will be removed when you save.'
+                          : hasPoster
+                            ? 'A poster is attached — it will be replaced when you save.'
+                            : 'Optional — design a “In Loving Memory” poster from these details.'}
+                      </p>
+                    </div>
+
                     <label htmlFor="obituary-image-url" className="mb-1 mt-4 block text-sm font-medium">Image URL (optional)</label>
                     <input
                       id="obituary-image-url"
@@ -484,6 +655,23 @@ export default function ObituaryWizard({
           </div>
         </div>
       </div>
+
+      {posterOpen && (
+        <ObituaryPosterModal
+          initialValues={posterInitialValues()}
+          initialView={poster?.view ?? savedPosterData?.view ?? null}
+          photoFile={imageFile}
+          storedImageObituaryId={!imageFile && initial.imageMimeType ? existingObituaryId : undefined}
+          photoUrlFallback={!imageFile ? values.imageUrl || undefined : undefined}
+          posterPhotoObituaryId={
+            (poster?.photoKind === 'custom' || savedPosterData?.photo === 'custom')
+              ? existingObituaryId
+              : undefined
+          }
+          onDone={handlePosterDone}
+          onClose={() => setPosterOpen(false)}
+        />
+      )}
     </div>
   );
 }

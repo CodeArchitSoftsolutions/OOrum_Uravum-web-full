@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
+import FrontendAuthAudit from './FrontendAuthAudit';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -96,7 +97,9 @@ function pageWindow(page: number, totalPages: number): (number | '…')[] {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function FamilyAuditPage() {
-  const { token } = useAuth();
+  const { token, hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
+  const [tab, setTab] = useState<'family' | 'auth'>('family');
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -164,23 +167,72 @@ export default function FamilyAuditPage() {
 
   const hasFilters = !!(userId || action || q);
 
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const deleteEntry = async (entry: AuditEntry) => {
+    if (!token || !isAdmin) return;
+    const label = entry.label ? ` "${entry.label}"` : '';
+    if (!window.confirm(`Delete this ${entry.action} audit entry${label}? This cannot be undone.`)) return;
+    setDeletingId(entry.id);
+    setListError('');
+    try {
+      await adminFetch(`/public-auth/admin/family-audit/${entry.id}`, { token, method: 'DELETE' });
+      await fetchAudit();
+    } catch (err) {
+      setListError(err instanceof AdminApiError ? err.message : 'Failed to delete audit entry');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold">Family Details Audit</h1>
+          <h1 className="text-2xl font-bold">Audit Trail</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Version history of saved obituary family details — {total} entr{total === 1 ? 'y' : 'ies'}
+            Family details history and frontend sign-in / sign-up activity
           </p>
         </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 mb-4 border-b border-gray-200" role="tablist" aria-label="Audit sections">
+        {([
+          { id: 'family', label: 'Family Details' },
+          { id: 'auth', label: 'Frontend Sign-in / Sign-up' },
+        ] as const).map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`px-4 py-2.5 text-sm font-medium rounded-t-lg -mb-px border-b-2 min-h-[44px] ${
+              tab === t.id
+                ? 'border-blue-600 text-blue-700 bg-white'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'auth' ? (
+        <FrontendAuthAudit />
+      ) : (
+      <>
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-sm text-gray-500">
+          Version history of saved obituary family details — {total} entr{total === 1 ? 'y' : 'ies'}
+        </p>
         <button
           onClick={fetchAudit}
-          className="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+          className="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 min-h-[44px]"
         >
           Refresh
         </button>
       </div>
-
       {/* Filters */}
       <div className="bg-white rounded-lg shadow p-4 mb-4 flex flex-col md:flex-row gap-3">
         <input
@@ -268,15 +320,28 @@ export default function FamilyAuditPage() {
               </button>
 
               {expanded === entry.id && (
-                <div className="border-t border-gray-100 px-4 py-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="text-xs font-bold text-gray-500 uppercase mb-2">Before (v{entry.version - 1})</h3>
-                    {renderData(entry.beforeData)}
+                <div className="border-t border-gray-100 px-4 py-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <h3 className="text-xs font-bold text-gray-500 uppercase mb-2">Before (v{entry.version - 1})</h3>
+                      {renderData(entry.beforeData)}
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-bold text-gray-500 uppercase mb-2">After (v{entry.version})</h3>
+                      {renderData(entry.afterData)}
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-gray-500 uppercase mb-2">After (v{entry.version})</h3>
-                    {renderData(entry.afterData)}
-                  </div>
+                  {isAdmin && (
+                    <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+                      <button
+                        onClick={() => deleteEntry(entry)}
+                        disabled={deletingId === entry.id}
+                        className="px-3 py-1.5 min-h-[40px] text-xs font-medium text-red-600 border border-red-200 rounded hover:bg-red-50 disabled:opacity-50"
+                      >
+                        {deletingId === entry.id ? 'Deleting…' : 'Delete entry'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -333,6 +398,8 @@ export default function FamilyAuditPage() {
           </div>
           <span className="text-sm text-gray-500">Page {page} of {totalPages}</span>
         </div>
+      )}
+      </>
       )}
     </div>
   );

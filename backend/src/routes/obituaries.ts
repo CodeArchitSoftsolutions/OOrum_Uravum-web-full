@@ -1,9 +1,10 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
-import { requireAuth, verifyToken, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, requireRole, verifyToken, AuthenticatedRequest } from '../lib/auth';
 import { requirePermission, hasAction, hasAccess } from '../lib/permissions';
 import { audit } from '../lib/audit';
 import { requireFrontendUser, resolveFrontendUser, FrontendAuthenticatedRequest } from '../lib/frontendUserAuth';
@@ -83,6 +84,7 @@ const createObituarySchema = z.object({
   submitterName: optionalTextField,
   submitterEmail: optionalTextField,
   publishedAt: z.string().datetime().optional(),
+  posterData: z.string().max(50000).optional(),
   ...obituaryDetailFields,
 }).superRefine(validateObituaryDates);
 
@@ -164,6 +166,7 @@ const updateObituarySchema = z.object({
   submitterEmail: optionalTextField,
   status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
   publishedAt: z.string().datetime().optional(),
+  posterData: z.string().max(50000).optional(),
   ...obituaryDetailFields,
 }).superRefine(validateObituaryDates);
 
@@ -193,6 +196,46 @@ const upload = multer({
 const getImageMimeType = (file: Express.Multer.File | undefined) =>
   file?.mimetype === 'image/jpg' ? 'image/jpeg' : file?.mimetype;
 
+// CMS create/update accept three uploads: 'image' (the obituary photo),
+// 'poster' (the rendered tribute poster) and 'posterPhoto' (the photo chosen
+// inside the poster designer, kept so the poster can be re-edited later).
+// Public routes keep 'photo' single.
+const uploadObituaryMedia = (req: Request, res: Response, next: NextFunction) => {
+  upload.fields([
+    { name: 'image', maxCount: 1 },
+    { name: 'poster', maxCount: 1 },
+    { name: 'posterPhoto', maxCount: 1 },
+  ])(req, res, (err) => {
+    if (err) {
+      if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+        res.status(400).json({ error: { code: 'FILE_TOO_LARGE', message: 'File exceeds 5MB' } });
+        return;
+      }
+      res.status(400).json({ error: { code: 'UPLOAD_ERROR', message: err.message } });
+      return;
+    }
+    next();
+  });
+};
+
+const uploadedFile = (req: Request, field: string): Express.Multer.File | undefined =>
+  (req.files as Record<string, Express.Multer.File[]> | undefined)?.[field]?.[0];
+
+// posterData arrives as a JSON string in multipart form data. Three states:
+// undefined = leave unchanged, '' = clear the poster, otherwise parsed JSON.
+function parsePosterData(raw: string | undefined): Prisma.InputJsonValue | null | 'invalid' | undefined {
+  if (raw === undefined) return undefined;
+  if (raw.trim() === '') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Prisma.InputJsonValue
+      : 'invalid';
+  } catch {
+    return 'invalid';
+  }
+}
+
 // Public submissions default to three per hour; local test stacks may override this limit.
 const configuredSubmitLimit = Number(process.env.OBITUARY_SUBMISSION_RATE_LIMIT ?? 3);
 if (!Number.isSafeInteger(configuredSubmitLimit) || configuredSubmitLimit < 1) {
@@ -219,7 +262,8 @@ const submitRateLimiter = rateLimit({
 // (or the owner via the /mine endpoints).
 const publicObituarySelect = {
   id: true, name: true, slug: true, content: true,
-  imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true,
+  imageUrl: true, imageMimeType: true, posterImageMimeType: true,
+  publishedAt: true, createdAt: true,
   otherNames: true, dateOfBirth: true, dateOfDeath: true,
   placeOfBirth: true, lastResidentialAddress: true,
 } as const;
@@ -227,7 +271,8 @@ const publicObituarySelect = {
 const staffObituarySelect = {
   id: true, name: true, slug: true, content: true, sourceUrl: true,
   status: true, submitterName: true, submitterEmail: true,
-  imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true,
+  imageUrl: true, imageMimeType: true, posterImageMimeType: true, posterData: true,
+  publishedAt: true, createdAt: true,
   firstName: true, middleName: true, surname: true, otherNames: true,
   dateOfBirth: true, dateOfDeath: true, placeOfBirth: true,
   lastResidentialAddress: true, fatherName: true, motherName: true,
@@ -325,7 +370,8 @@ router.get('/', authenticateIfProvided, async (req: AuthenticatedRequest, res: R
 const ownerObituarySelect = {
   id: true, name: true, slug: true, content: true, sourceUrl: true,
   status: true, submitterName: true, submitterEmail: true,
-  imageUrl: true, imageMimeType: true, publishedAt: true, createdAt: true, updatedAt: true,
+  imageUrl: true, imageMimeType: true, posterImageMimeType: true, posterData: true,
+  publishedAt: true, createdAt: true, updatedAt: true,
   firstName: true, middleName: true, surname: true, otherNames: true,
   dateOfBirth: true, dateOfDeath: true, placeOfBirth: true,
   lastResidentialAddress: true, fatherName: true, motherName: true,
@@ -563,6 +609,98 @@ router.get('/:id/image', async (req: Request, res: Response) => {
   }
 });
 
+// ─── GET /:id/poster — Serve the rendered tribute poster ─────────────────────
+// Same visibility rules as /:id/image: public for APPROVED obituaries, owner
+// or CMS staff otherwise.
+
+router.get('/:id/poster', async (req: Request, res: Response) => {
+  try {
+    const obit = await prisma.obituary.findUnique({
+      where: { id: req.params.id as string },
+      select: {
+        posterImageData: true, posterImageMimeType: true, status: true,
+        frontendUserId: true, submitterEmail: true,
+      },
+    });
+    if (!obit?.posterImageData) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Poster not found' } });
+      return;
+    }
+
+    if (obit.status !== 'APPROVED') {
+      const frontendUser = await resolveFrontendUser(req);
+      const isOwner = !!frontendUser && (
+        obit.frontendUserId
+          ? obit.frontendUserId === frontendUser.id
+          : obit.submitterEmail === frontendUser.email
+      );
+      let isCmsStaff = false;
+      if (!isOwner) {
+        const header = req.headers.authorization;
+        if (header?.startsWith('Bearer ')) {
+          const cmsUser = verifyToken(header.slice(7));
+          isCmsStaff = !!cmsUser && await hasAccess(cmsUser.role, 'obituaries');
+        }
+      }
+      if (!isOwner && !isCmsStaff) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Poster not found' } });
+        return;
+      }
+    }
+    const decryptedBytes = safeDecryptImage(obit.posterImageData);
+    res.setHeader('Content-Type', obit.posterImageMimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.send(decryptedBytes);
+  } catch (err) {
+    console.error('[obituaries] GET /:id/poster error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to fetch poster' } });
+  }
+});
+
+// ─── GET /:id/poster-photo — Serve the photo used inside the poster designer ──
+// Editing asset only: CMS staff or the owning frontend user — never public.
+
+router.get('/:id/poster-photo', async (req: Request, res: Response) => {
+  try {
+    const obit = await prisma.obituary.findUnique({
+      where: { id: req.params.id as string },
+      select: {
+        posterPhotoData: true, posterPhotoMimeType: true, status: true,
+        frontendUserId: true, submitterEmail: true,
+      },
+    });
+    if (!obit?.posterPhotoData) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Poster photo not found' } });
+      return;
+    }
+
+    const frontendUser = await resolveFrontendUser(req);
+    const isOwner = !!frontendUser && (
+      obit.frontendUserId
+        ? obit.frontendUserId === frontendUser.id
+        : obit.submitterEmail === frontendUser.email
+    );
+    let isCmsStaff = false;
+    const header = req.headers.authorization;
+    if (header?.startsWith('Bearer ')) {
+      const cmsUser = verifyToken(header.slice(7));
+      isCmsStaff = !!cmsUser && await hasAccess(cmsUser.role, 'obituaries');
+    }
+    if (!isOwner && !isCmsStaff) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Poster photo not found' } });
+      return;
+    }
+    const decryptedBytes = safeDecryptImage(obit.posterPhotoData);
+    res.setHeader('Content-Type', obit.posterPhotoMimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(decryptedBytes);
+  } catch (err) {
+    console.error('[obituaries] GET /:id/poster-photo error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to fetch poster photo' } });
+  }
+});
+
 // â”€â”€â”€ POST /submit â€” Public obituary submission (no auth required) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 // ─── POST /drafts — Save an obituary as a private draft (owner only) ─────────
@@ -772,19 +910,7 @@ router.post(
   '/',
   requireAuth,
     requirePermission('obituaries', 'create'),
-(req: AuthenticatedRequest, res: Response, next) => {
-    upload.single('image')(req, res, (err) => {
-      if (err) {
-        if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-          res.status(400).json({ error: { code: 'FILE_TOO_LARGE', message: 'File exceeds 5MB' } });
-          return;
-        }
-        res.status(400).json({ error: { code: 'UPLOAD_ERROR', message: err.message } });
-        return;
-      }
-      next();
-    });
-  },
+uploadObituaryMedia,
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = createObituarySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -793,6 +919,15 @@ router.post(
       });
       return;
     }
+
+    const posterData = parsePosterData(parsed.data.posterData);
+    if (posterData === 'invalid') {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'posterData must be a JSON object' } });
+      return;
+    }
+    const imageFile = uploadedFile(req, 'image');
+    const posterFile = uploadedFile(req, 'poster');
+    const posterPhotoFile = uploadedFile(req, 'posterPhoto');
 
     try {
       const {
@@ -822,9 +957,15 @@ router.post(
           fatherInLawName, motherInLawName, sonsNames, daughtersNames,
           sonsInLawNames, daughtersInLawNames, grandchildrenNames,
           occupations, hobbiesInterests, communityActivities, otherDetails, lifeStory,
-          ...(req.file && { imageMimeType: getImageMimeType(req.file) }),
+          ...(imageFile && { imageMimeType: getImageMimeType(imageFile) }),
           // Cast Buffer to Uint8Array<ArrayBuffer> for Prisma v6 Bytes field compatibility
-          ...(req.file && { imageData: encryptImage(req.file.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          ...(imageFile && { imageData: encryptImage(imageFile.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          ...(posterFile && { posterImageMimeType: getImageMimeType(posterFile) }),
+          ...(posterFile && { posterImageData: encryptImage(posterFile.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          ...(posterPhotoFile && { posterPhotoMimeType: getImageMimeType(posterPhotoFile) }),
+          ...(posterPhotoFile && { posterPhotoData: encryptImage(posterPhotoFile.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          // '' clears the poster (SQL NULL); a parsed object is stored as JSON.
+          ...(posterData !== undefined && { posterData: posterData ?? Prisma.DbNull }),
         },
         select: { id: true, name: true, slug: true, content: true, status: true, publishedAt: true, createdAt: true },
       });
@@ -852,19 +993,7 @@ router.put(
   '/:id',
   requireAuth,
     requirePermission('obituaries', 'edit'),
-(req: AuthenticatedRequest, res: Response, next) => {
-    upload.single('image')(req, res, (err) => {
-      if (err) {
-        if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-          res.status(400).json({ error: { code: 'FILE_TOO_LARGE', message: 'File exceeds 5MB' } });
-          return;
-        }
-        res.status(400).json({ error: { code: 'UPLOAD_ERROR', message: err.message } });
-        return;
-      }
-      next();
-    });
-  },
+uploadObituaryMedia,
   async (req: AuthenticatedRequest, res: Response) => {
     const parsed = updateObituarySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -873,6 +1002,15 @@ router.put(
       });
       return;
     }
+
+    const posterData = parsePosterData(parsed.data.posterData);
+    if (posterData === 'invalid') {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'posterData must be a JSON object' } });
+      return;
+    }
+    const imageFile = uploadedFile(req, 'image');
+    const posterFile = uploadedFile(req, 'poster');
+    const posterPhotoFile = uploadedFile(req, 'posterPhoto');
 
     try {
       const id = req.params.id as string;
@@ -944,9 +1082,18 @@ router.put(
             : status === 'APPROVED' && existing.status !== 'APPROVED'
               ? { publishedAt: new Date() }
               : {}),
-          ...(req.file && { imageMimeType: getImageMimeType(req.file) }),
+          ...(imageFile && { imageMimeType: getImageMimeType(imageFile) }),
           // Cast Buffer to Uint8Array<ArrayBuffer> for Prisma v6 Bytes field compatibility
-          ...(req.file && { imageData: encryptImage(req.file.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          ...(imageFile && { imageData: encryptImage(imageFile.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          ...(posterFile && { posterImageMimeType: getImageMimeType(posterFile) }),
+          ...(posterFile && { posterImageData: encryptImage(posterFile.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          ...(posterPhotoFile && { posterPhotoMimeType: getImageMimeType(posterPhotoFile) }),
+          ...(posterPhotoFile && { posterPhotoData: encryptImage(posterPhotoFile.buffer) as unknown as Uint8Array<ArrayBuffer> }),
+          // '' clears the whole poster (values + image + designer photo);
+          // an object updates values only.
+          ...(posterData === null
+            ? { posterData: Prisma.DbNull, posterImageData: null, posterImageMimeType: null, posterPhotoData: null, posterPhotoMimeType: null }
+            : posterData !== undefined ? { posterData } : {}),
         },
         select: { id: true, name: true, slug: true, content: true, status: true, publishedAt: true, createdAt: true },
       });

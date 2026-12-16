@@ -44,7 +44,7 @@ export default function Pagination({
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
             disabled={disabled}
-            className="border rounded px-2 py-1 text-xs text-gray-600"
+            className="border rounded px-2 py-2 min-h-[44px] text-xs text-gray-600"
             aria-label="Rows per page"
           >
             {pageSizeOptions.map((s) => (
@@ -55,7 +55,7 @@ export default function Pagination({
         <button
           disabled={disabled || page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="px-3 py-1 rounded border text-sm disabled:opacity-50 hover:bg-gray-50"
+          className="px-4 py-2 min-h-[44px] rounded border text-sm disabled:opacity-50 hover:bg-gray-50"
         >
           Prev
         </button>
@@ -68,7 +68,7 @@ export default function Pagination({
                 key={p}
                 disabled={disabled}
                 onClick={() => onPageChange(p)}
-                className={`min-w-[32px] px-2 py-1 rounded text-sm ${
+                className={`inline-flex items-center justify-center min-w-[44px] h-11 px-2 rounded text-sm ${
                   p === page ? 'bg-blue-600 text-white' : 'border hover:bg-gray-50'
                 }`}
                 aria-current={p === page ? 'page' : undefined}
@@ -81,7 +81,7 @@ export default function Pagination({
         <button
           disabled={disabled || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="px-3 py-1 rounded border text-sm disabled:opacity-50 hover:bg-gray-50"
+          className="px-4 py-2 min-h-[44px] rounded border text-sm disabled:opacity-50 hover:bg-gray-50"
         >
           Next
         </button>

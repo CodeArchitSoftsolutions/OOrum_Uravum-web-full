@@ -53,6 +53,7 @@ model FrontendUser {
   obituaryFamily       FrontendObituaryFamily[]
   obituaryFamilyAudits FrontendObituaryFamilyAudit[]
   obituarySubmissions  Obituary[]               @relation("ObituarySubmissions")
+  obituaryTributes     ObituaryTribute[]
   passwordReset        FrontendPasswordReset?
 
   @@map("frontend_users")
@@ -180,6 +181,7 @@ model Article {
   status        ArticleStatus @default(DRAFT)
   isBreaking    Boolean       @default(false) @map("is_breaking")
   featuredImage String?       @map("featured_image") @db.VarChar(500)
+  showImage     Boolean       @default(true) @map("show_image")
   sourceUrl     String?       @unique @map("source_url") @db.VarChar(2048)
   publishedAt   DateTime?     @map("published_at")
   createdAt     DateTime      @default(now()) @map("created_at")
@@ -218,6 +220,7 @@ model Category {
   updatedAt   DateTime   @updatedAt @map("updated_at")
 
   articles Article[]
+  videos   VideoPost[]
 
   @@map("categories")
 }
@@ -231,6 +234,7 @@ model Tag {
   createdAt DateTime     @default(now()) @map("created_at")
 
   articles ArticleTag[]
+  videos   VideoTag[]
 
   @@map("tags")
 }
@@ -279,6 +283,7 @@ model Media {
   article      Article? @relation(fields: [articleId], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now()) @map("created_at")
 
+  @@index([createdAt])
   @@map("media")
 }
 
@@ -317,6 +322,11 @@ model Obituary {
   imageData               Bytes?   @map("image_data") @db.LongBlob
   imageMimeType           String?  @map("image_mime_type") @db.VarChar(100)
   imageUrl                String?  @map("image_url") @db.VarChar(2048)
+  posterImageData         Bytes?   @map("poster_image_data") @db.LongBlob
+  posterImageMimeType     String?  @map("poster_image_mime_type") @db.VarChar(100)
+  posterPhotoData         Bytes?   @map("poster_photo_data") @db.LongBlob
+  posterPhotoMimeType     String?  @map("poster_photo_mime_type") @db.VarChar(100)
+  posterData              Json?    @map("poster_data")
   status                  String   @default("PENDING") @db.VarChar(20) // PENDING, APPROVED, REJECTED
   submitterName           String?  @map("submitter_name") @db.VarChar(255)
   submitterEmail          String?  @map("submitter_email") @db.VarChar(255)
@@ -358,11 +368,37 @@ model Obituary {
   otherDetails            String?  @map("other_details") @db.Text
   lifeStory               String?  @map("life_story") @db.Text
 
+  tributes                ObituaryTribute[]
+
   @@index([status])
   @@index([dateOfDeath])
   @@index([firstName, surname])
   @@index([frontendUserId])
   @@map("obituaries")
+}
+
+// ─── Obituary Tribute ─────────────────────────────────────────────────────────
+// Public memorial messages left by logged-in frontend users on approved
+// obituaries. Moderated like comments: PENDING → APPROVED/REJECTED, keyword
+// hits land as FLAGGED. `sticker` holds a whitelisted emoji rendered as a
+// tribute sticker; `displayName` is a snapshot so tributes survive account
+// deletion (frontendUserId is SetNull).
+
+model ObituaryTribute {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  obituaryId     String        @map("obituary_id") @db.VarChar(30)
+  obituary       Obituary      @relation(fields: [obituaryId], references: [id], onDelete: Cascade)
+  frontendUserId String?       @map("frontend_user_id") @db.VarChar(30)
+  frontendUser   FrontendUser? @relation(fields: [frontendUserId], references: [id], onDelete: SetNull)
+  displayName    String        @map("display_name") @db.VarChar(255)
+  content        String        @db.Text
+  sticker        String?       @db.VarChar(16)
+  status         CommentStatus @default(PENDING)
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  @@index([obituaryId, status])
+  @@index([status, createdAt])
+  @@map("obituary_tributes")
 }
 
 // ─── Visitor Tracking ────────────────────────────────────────────────────────
@@ -409,12 +445,29 @@ model VideoPost {
   order       Int      @default(0)
   categoryId  String?  @map("category_id") @db.VarChar(30)
   category    VideoCat? @relation(fields: [categoryId], references: [id])
+  // Main-site taxonomy: article category + tags, so videos surface on
+  // /category/[slug] and /tag/[slug] listings alongside articles.
+  articleCategoryId String?  @map("article_category_id") @db.VarChar(30)
+  articleCategory   Category? @relation(fields: [articleCategoryId], references: [id], onDelete: SetNull)
+  tags              VideoTag[]
   publishedAt DateTime @default(now()) @map("published_at")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@index([active, order])
+  @@index([articleCategoryId])
   @@map("video_posts")
+}
+
+// Junction: video <-> main-site tag (mirrors ArticleTag)
+model VideoTag {
+  videoId String    @map("video_id") @db.VarChar(30)
+  tagId   String    @map("tag_id") @db.VarChar(30)
+  video   VideoPost @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  tag     Tag       @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, tagId])
+  @@map("video_tags")
 }
 
 // ─── Video Category ──────────────────────────────────────────────────────────

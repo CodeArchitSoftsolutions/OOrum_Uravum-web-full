@@ -26,6 +26,7 @@ const PUBLIC_SETTING_KEYS = [
   'footerLogo',
   'themeColors',
   'videoHeroConfig',
+  'featuredHubConfig',
   'visitorMonitoring',
 ];
 
@@ -94,7 +95,7 @@ router.get('/my-permissions', requireAuth, async (req: AuthenticatedRequest, res
 // customRoles without gaining access to unrelated settings.
 
 // Keys that belong to the homepage layout editor.
-const HOME_LAYOUT_KEYS = new Set(['homeLayout', 'heroConfig', 'videoHeroConfig']);
+const HOME_LAYOUT_KEYS = new Set(['homeLayout', 'heroConfig', 'videoHeroConfig', 'featuredHubConfig']);
 
 // Read access per key: caller needs access to at least one listed page.
 // Anything not listed defaults to 'settings' — never expose unknown keys

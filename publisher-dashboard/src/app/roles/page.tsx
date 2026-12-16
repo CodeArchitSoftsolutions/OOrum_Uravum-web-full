@@ -207,8 +207,8 @@ export default function RolesPage() {
       </div>
 
       {/* Permission matrix for selected role */}
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <table className="w-full text-sm">
+      <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="text-left px-4 py-3 font-semibold text-gray-700 w-48">Page</th>

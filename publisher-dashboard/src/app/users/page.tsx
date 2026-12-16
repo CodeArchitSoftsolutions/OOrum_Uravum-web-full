@@ -331,8 +331,8 @@ export default function UsersPage() {
           )}
 
           {cmsLoading ? <TableSkeleton cols={5} rows={cmsPageSize} /> : !cmsUsers ? <EmptyState message="No CMS users." /> : (
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <table className="w-full text-sm">
+            <div className="bg-white rounded-lg shadow overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="bg-gray-100">
                   <tr>
                     <th className="text-left px-4 py-2">Name</th>
@@ -415,8 +415,8 @@ export default function UsersPage() {
           </div>
 
           {feLoading ? <TableSkeleton cols={6} rows={fePageSize} /> : !feUsers ? <EmptyState message="No frontend users found." /> : (
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <table className="w-full text-sm">
+            <div className="bg-white rounded-lg shadow overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="bg-gray-100">
                   <tr>
                     <th className="text-left px-4 py-2">Name</th>

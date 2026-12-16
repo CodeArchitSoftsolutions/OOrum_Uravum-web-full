@@ -26,6 +26,7 @@ const createArticleSchema = z.object({
   excerpt: z.string().optional(),
   categoryId: z.string().min(1, 'Category ID is required'),
   featuredImage: z.string().optional(),
+  showImage: z.boolean().optional(),
   sourceUrl: z.string().url().optional(),
   isBreaking: z.boolean().optional(),
   tagIds: z.array(z.string()).optional(),
@@ -37,6 +38,7 @@ const updateArticleSchema = z.object({
   excerpt: z.string().optional(),
   categoryId: z.string().min(1).optional(),
   featuredImage: z.string().nullable().optional(),
+  showImage: z.boolean().optional(),
   sourceUrl: z.string().url().nullable().optional(),
   isBreaking: z.boolean().optional(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional(),
@@ -300,7 +302,7 @@ router.post(
     }
 
     try {
-      const { title, content, excerpt, categoryId, featuredImage, sourceUrl, isBreaking, tagIds } =
+      const { title, content, excerpt, categoryId, featuredImage, showImage, sourceUrl, isBreaking, tagIds } =
         parsed.data;
 
       // Verify category exists
@@ -324,6 +326,7 @@ router.post(
           status: 'DRAFT',
           isBreaking: isBreaking ?? false,
           featuredImage: featuredImage ?? null,
+          showImage: showImage ?? true,
           sourceUrl: sourceUrl ?? null,
           authorId: req.user!.userId,
           categoryId,
@@ -418,7 +421,7 @@ router.put(
         return;
       }
 
-      const { title, content, excerpt, categoryId, featuredImage, sourceUrl, isBreaking, status, tagIds } =
+      const { title, content, excerpt, categoryId, featuredImage, showImage, sourceUrl, isBreaking, status, tagIds } =
         parsed.data;
 
       // Verify category if changing
@@ -460,6 +463,7 @@ router.put(
           ...(excerpt !== undefined && { excerpt: excerpt ? sanitizeHtml(excerpt) : null }),
           ...(categoryId !== undefined && { categoryId }),
           ...(featuredImage !== undefined && { featuredImage }),
+          ...(showImage !== undefined && { showImage }),
           ...(sourceUrl !== undefined && { sourceUrl }),
           ...(isBreaking !== undefined && { isBreaking }),
           ...(status !== undefined && { status }),

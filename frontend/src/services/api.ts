@@ -57,6 +57,7 @@ export interface Article {
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   publishedAt: string | null;
   isBreaking: boolean;
+  showImage?: boolean;
   featuredImage: string | null;
   author: Pick<Author, 'id' | 'name' | 'slug' | 'profileImage'>;
   category: Pick<Category, 'id' | 'name' | 'slug'>;
@@ -306,6 +307,7 @@ export interface Obituary {
   content: string;
   imageUrl: string | null;
   imageMimeType: string | null;
+  posterImageMimeType: string | null;
   otherNames: string | null;
   dateOfBirth: string | null;
   dateOfDeath: string | null;
@@ -322,6 +324,22 @@ export function getObituaryImageUrl(
     return `/api/obituaries/${encodeURIComponent(obituary.id)}/image`;
   }
   return obituary.imageUrl;
+}
+
+/** URL of the CMS-generated tribute poster, or null when none was made. */
+export function getObituaryPosterUrl(
+  obituary: Pick<Obituary, 'id' | 'posterImageMimeType'>,
+): string | null {
+  return obituary.posterImageMimeType
+    ? `/api/obituaries/${encodeURIComponent(obituary.id)}/poster`
+    : null;
+}
+
+/** Card/listing image: the tribute poster when one exists, else the photo. */
+export function getObituaryCardImageUrl(
+  obituary: Pick<Obituary, 'id' | 'imageUrl' | 'imageMimeType' | 'posterImageMimeType'>,
+): string | null {
+  return getObituaryPosterUrl(obituary) || getObituaryImageUrl(obituary);
 }
 
 export async function getObituaries(
@@ -345,6 +363,7 @@ export interface SiteSettings {
   footerLogo?: string;
   themeColors?: string;
   videoHeroConfig?: string;
+  featuredHubConfig?: string;
   [key: string]: string | undefined;
 }
 
@@ -580,6 +599,34 @@ export async function getVideoHeroConfig(): Promise<VideoHeroConfig> {
   if (!settings.videoHeroConfig) return defaults;
   try {
     return { ...defaults, ...JSON.parse(settings.videoHeroConfig) };
+  } catch {
+    return defaults;
+  }
+}
+
+// ─── Featured Hub config ─────────────────────────────────────────────────────
+
+export const FEATURED_HUB_LIMITS = { min: 2, max: 12, default: 6 } as const;
+
+export interface FeaturedHubConfig {
+  latestUpdateCount: number;
+}
+
+function clampLatestUpdateCount(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return FEATURED_HUB_LIMITS.default;
+  return Math.min(FEATURED_HUB_LIMITS.max, Math.max(FEATURED_HUB_LIMITS.min, Math.round(n)));
+}
+
+export async function getFeaturedHubConfig(): Promise<FeaturedHubConfig> {
+  const settings = await getSiteSettings();
+  const defaults: FeaturedHubConfig = { latestUpdateCount: FEATURED_HUB_LIMITS.default };
+  if (!settings.featuredHubConfig) return defaults;
+  try {
+    const parsed: unknown = JSON.parse(settings.featuredHubConfig);
+    if (typeof parsed !== 'object' || parsed === null) return defaults;
+    const count = (parsed as Record<string, unknown>).latestUpdateCount;
+    return { latestUpdateCount: clampLatestUpdateCount(count ?? defaults.latestUpdateCount) };
   } catch {
     return defaults;
   }

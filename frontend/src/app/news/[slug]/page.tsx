@@ -137,14 +137,16 @@ export default async function ArticleDetailPage({
         </div>
       )}
 
-      {/* Featured image */}
-      <div className="mt-6 overflow-hidden rounded-lg aspect-[16/8]">
-        <ArticleImage
-          featuredImage={article.featuredImage}
-          title={article.title}
-          categoryName={article.category.name}
-        />
-      </div>
+      {/* Featured image — CMS can hide it per article via showImage */}
+      {article.showImage !== false && (
+        <div className="mt-6 overflow-hidden rounded-lg aspect-[16/8]">
+          <ArticleImage
+            featuredImage={article.featuredImage}
+            title={article.title}
+            categoryName={article.category.name}
+          />
+        </div>
+      )}
 
       {/* Article body — base size on phones: prose-lg (18px) leaves only ~28
           characters per line in a 328px column, which is unreadable. break-words

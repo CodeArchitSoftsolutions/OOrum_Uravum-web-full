@@ -136,7 +136,7 @@ export default function AuditLogsPage() {
       {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded px-4 py-3 mb-4 text-sm">{error}</div>}
 
       <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-gray-50 text-left text-xs text-gray-500 uppercase">
             <tr>
               <th className="px-4 py-3">Time</th>

@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { sanitizeText } from '../lib/sanitize';
-import { requireAuth, AuthenticatedRequest } from '../lib/auth';
+import { requireAuth, requireRole, AuthenticatedRequest } from '../lib/auth';
 import { requirePermission } from '../lib/permissions';
 import { audit } from '../lib/audit';
 import { emailVerificationLimits, frontendBaseUrl, isEmailDeliveryConfigured, sendPasswordResetEmail, sendSignupVerificationEmail, sendTempPasswordEmail } from '../lib/emailVerification';
@@ -43,10 +43,54 @@ const authLimiter = rateLimit({
   },
 });
 
+// ─── Frontend auth audit ─────────────────────────────────────────────────────
+// Records public sign-in/sign-up outcomes into the shared audit_logs table so
+// CMS admins can review every attempt — including unknown or blocked users.
+// actorId stays null (it FKs to CMS users, not frontend users); identity lives
+// in actorEmail/actorName plus entityType/entityId for known frontend users.
+
+type FrontendAuthGroup = 'login' | 'register' | 'google' | 'password_reset';
+type FrontendAuthResult = 'success' | 'failed';
+
+interface FrontendAuthEvent {
+  group: FrontendAuthGroup;
+  result: FrontendAuthResult;
+  reason?: string;
+  stage?: string;
+  method?: string;
+  email?: string | null;
+  name?: string | null;
+  userId?: string | null;
+  extra?: Record<string, unknown>;
+}
+
+function auditFrontendAuth(req: Request, event: FrontendAuthEvent): void {
+  audit(req, `frontendAuth.${event.group}.${event.result}`, {
+    actor: { email: event.email ?? null, name: event.name ?? null, role: 'frontend' },
+    entity: event.userId
+      ? { type: 'frontend_user', id: event.userId, label: event.email ?? undefined }
+      : undefined,
+    metadata: {
+      reason: event.reason,
+      stage: event.stage,
+      method: event.method,
+      ...event.extra,
+    },
+  });
+}
+
 // ─── Schemas with strong validation ──────────────────────────────────────────
 
+const namePart = z.string().max(100).optional()
+  .transform((v) => (v ? sanitizeText(v.trim()) : undefined));
+
 const registrationFields = z.object({
-  name: z.string().min(1, 'Name is required').max(255).transform((v) => sanitizeText(v.trim())),
+  firstName: namePart,
+  lastName: namePart,
+  // `name` remains accepted for backward compatibility (older clients, API
+  // consumers); when firstName+lastName are supplied the server composes the
+  // display name itself so clients cannot inject arbitrary name strings.
+  name: z.string().max(255).optional().transform((v) => (v ? sanitizeText(v.trim()) : undefined)),
   email: z.string().email('Valid email required').max(255).transform((v) => v.toLowerCase().trim()),
   phone: z.string().max(20).optional().transform((v) => v ? sanitizeText(v.trim()) : undefined),
   address: z.string().max(500).optional().transform((v) => v ? sanitizeText(v.trim()) : undefined),
@@ -57,16 +101,40 @@ const registrationFields = z.object({
     .regex(/[0-9]/, 'Password must contain at least one number'),
   confirmPassword: z.string(),
 });
-const registerSchema = registrationFields.refine(
-  (data) => data.password === data.confirmPassword,
-  { message: 'Passwords do not match', path: ['confirmPassword'] },
-);
-const verifyRegistrationSchema = registrationFields.extend({
-  verificationCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
-}).refine(
-  (data) => data.password === data.confirmPassword,
-  { message: 'Passwords do not match', path: ['confirmPassword'] },
-);
+
+// Derive the stored display name: "firstName lastName" when both parts are
+// given, otherwise the legacy free-text `name`. Output is always a string so
+// downstream code never sees undefined; emptiness is rejected by the refine.
+function composeRegistrationName<T extends { firstName?: string; lastName?: string; name?: string }>(
+  data: T,
+): T & { name: string } {
+  const composed = [data.firstName, data.lastName].filter(Boolean).join(' ').trim();
+  return { ...data, name: composed || data.name || '' };
+}
+
+const registerSchema = registrationFields
+  .transform(composeRegistrationName)
+  .refine(
+    (data) => data.password === data.confirmPassword,
+    { message: 'Passwords do not match', path: ['confirmPassword'] },
+  )
+  .refine(
+    (data) => data.name.length > 0,
+    { message: 'Name is required', path: ['name'] },
+  );
+const verifyRegistrationSchema = registrationFields
+  .extend({
+    verificationCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+  })
+  .transform(composeRegistrationName)
+  .refine(
+    (data) => data.password === data.confirmPassword,
+    { message: 'Passwords do not match', path: ['confirmPassword'] },
+  )
+  .refine(
+    (data) => data.name.length > 0,
+    { message: 'Name is required', path: ['name'] },
+  );
 
 const loginSchema = z.object({
   email: z.string().email().max(255).transform((v) => v.toLowerCase().trim()),
@@ -369,6 +437,7 @@ router.post('/register/request-code', requestVerificationLimiter, authLimiter, a
     const { name, email } = parsed.data;
     const existing = await prisma.frontendUser.findUnique({ where: { email } });
     if (existing) {
+      auditFrontendAuth(req, { group: 'register', result: 'failed', stage: 'request_code', reason: 'email_exists', email, name, userId: existing.id });
       res.status(409).json({ error: { code: 'EMAIL_EXISTS', message: 'An account with this email already exists' } });
       return;
     }
@@ -376,6 +445,7 @@ router.post('/register/request-code', requestVerificationLimiter, authLimiter, a
     const now = new Date();
     const priorCode = await prisma.frontendEmailVerification.findUnique({ where: { email } });
     if (priorCode && now.getTime() - priorCode.lastSentAt.getTime() < emailVerificationLimits.resendCooldownMs) {
+      auditFrontendAuth(req, { group: 'register', result: 'failed', stage: 'request_code', reason: 'resend_cooldown', email, name });
       res.status(429).json({ error: { code: 'RESEND_COOLDOWN', message: 'Please wait a minute before requesting another code.' } });
       return;
     }
@@ -421,10 +491,12 @@ router.post('/register/request-code', requestVerificationLimiter, authLimiter, a
         '[frontendAuth] verification email delivery failed:',
         err instanceof Error ? err.message : 'Unknown SMTP error',
       );
+      auditFrontendAuth(req, { group: 'register', result: 'failed', stage: 'request_code', reason: 'email_delivery_failed', email, name });
       res.status(503).json({ error: { code: 'EMAIL_DELIVERY_FAILED', message: 'Could not send the verification email. Please try again later.' } });
       return;
     }
 
+    auditFrontendAuth(req, { group: 'register', result: 'success', stage: 'code_sent', email, name });
     res.status(202).json({
       message: 'Verification code sent. It expires in 10 minutes.',
     });
@@ -448,17 +520,20 @@ router.post('/register/verify-code', authLimiter, async (req: Request, res: Resp
   try {
     const pending = await prisma.frontendEmailVerification.findUnique({ where: { email } });
     if (!pending) {
+      auditFrontendAuth(req, { group: 'register', result: 'failed', stage: 'verify_code', reason: 'code_not_found', email, name });
       res.status(400).json({ error: { code: 'CODE_NOT_FOUND', message: 'Request a new verification code to continue.' } });
       return;
     }
 
     if (pending.expiresAt <= new Date()) {
       await prisma.frontendEmailVerification.delete({ where: { email } });
+      auditFrontendAuth(req, { group: 'register', result: 'failed', stage: 'verify_code', reason: 'code_expired', email, name });
       res.status(400).json({ error: { code: 'CODE_EXPIRED', message: 'That code has expired. Request a new one.' } });
       return;
     }
 
     if (pending.attempts >= emailVerificationLimits.maxAttempts) {
+      auditFrontendAuth(req, { group: 'register', result: 'failed', stage: 'verify_code', reason: 'too_many_code_attempts', email, name });
       res.status(429).json({ error: { code: 'TOO_MANY_CODE_ATTEMPTS', message: 'Too many incorrect codes. Request a new code.' } });
       return;
     }
@@ -474,6 +549,11 @@ router.post('/register/verify-code', authLimiter, async (req: Request, res: Resp
       if (attempts >= emailVerificationLimits.maxAttempts) {
         await prisma.frontendEmailVerification.deleteMany({ where: { email } });
       }
+      auditFrontendAuth(req, {
+        group: 'register', result: 'failed', stage: 'verify_code',
+        reason: attempts >= emailVerificationLimits.maxAttempts ? 'too_many_code_attempts' : 'invalid_code',
+        email, name, extra: { attempts },
+      });
       res.status(attempts >= emailVerificationLimits.maxAttempts ? 429 : 400).json({
         error: {
           code: attempts >= emailVerificationLimits.maxAttempts ? 'TOO_MANY_CODE_ATTEMPTS' : 'INVALID_CODE',
@@ -488,6 +568,7 @@ router.post('/register/verify-code', authLimiter, async (req: Request, res: Resp
     const existing = await prisma.frontendUser.findUnique({ where: { email } });
     if (existing) {
       await prisma.frontendEmailVerification.deleteMany({ where: { email } });
+      auditFrontendAuth(req, { group: 'register', result: 'failed', stage: 'verify_code', reason: 'email_exists', email, name, userId: existing.id });
       res.status(409).json({ error: { code: 'EMAIL_EXISTS', message: 'An account with this email already exists' } });
       return;
     }
@@ -502,6 +583,7 @@ router.post('/register/verify-code', authLimiter, async (req: Request, res: Resp
       return created;
     });
 
+    auditFrontendAuth(req, { group: 'register', result: 'success', stage: 'account_created', email, name, userId: user.id });
     respondWithFrontendUser(res, user, 201);
   } catch (err) {
     console.error('[frontendAuth] registration verification failed:', err);
@@ -532,13 +614,16 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
     return;
   }
   if (!identity) {
+    auditFrontendAuth(req, { group: 'google', result: 'failed', reason: 'invalid_credential' });
     res.status(401).json({ error: { code: 'INVALID_GOOGLE_CREDENTIAL', message: 'Google could not verify this account.' } });
     return;
   }
 
   try {
+    let isNewGoogleUser = false;
     let user = await prisma.frontendUser.findUnique({ where: { googleId: identity.googleId } });
     if (user && user.email.toLowerCase() !== identity.email) {
+      auditFrontendAuth(req, { group: 'google', result: 'failed', reason: 'email_mismatch', email: identity.email, name: identity.name, userId: user.id });
       res.status(401).json({ error: { code: 'INVALID_GOOGLE_CREDENTIAL', message: 'Google account details do not match.' } });
       return;
     }
@@ -546,6 +631,7 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
     if (!user) {
       user = await prisma.frontendUser.findUnique({ where: { email: identity.email } });
       if (user?.googleId && user.googleId !== identity.googleId) {
+        auditFrontendAuth(req, { group: 'google', result: 'failed', reason: 'account_linked_to_other_google', email: identity.email, name: identity.name, userId: user.id });
         res.status(409).json({ error: { code: 'GOOGLE_ACCOUNT_LINKED', message: 'This email is linked to another Google account.' } });
         return;
       }
@@ -556,6 +642,7 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
           data: { googleId: identity.googleId, emailVerified: true },
         });
       } else {
+        isNewGoogleUser = true;
         const passwordHash = await bcrypt.hash(crypto.randomBytes(48).toString('base64url'), BCRYPT_COST);
         user = await prisma.frontendUser.create({
           data: {
@@ -571,6 +658,7 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
     }
 
     if (!user.active) {
+      auditFrontendAuth(req, { group: 'google', result: 'failed', reason: 'account_disabled', email: user.email, name: user.name, userId: user.id });
       res.status(403).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Your account has been disabled. Please contact the administrator.' } });
       return;
     }
@@ -578,6 +666,7 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
     // A temporary lockout must apply to every sign-in method, not just
     // password login — otherwise Google sign-in bypasses brute-force protection.
     if (user.lockedUntil && user.lockedUntil > new Date()) {
+      auditFrontendAuth(req, { group: 'google', result: 'failed', reason: 'account_locked', email: user.email, name: user.name, userId: user.id });
       res.status(423).json({
         error: {
           code: 'ACCOUNT_LOCKED',
@@ -601,6 +690,11 @@ router.post('/google', authLimiter, async (req: Request, res: Response) => {
       });
     }
 
+    auditFrontendAuth(req, {
+      group: 'google', result: 'success', method: 'google',
+      email: user.email, name: user.name, userId: user.id,
+      extra: { newUser: isNewGoogleUser },
+    });
     respondWithFrontendUser(res, user);
   } catch (err) {
     console.error('[frontendAuth] Google account sign-in failed:', err);
@@ -624,11 +718,13 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
     if (!user) {
       await bcrypt.hash('dummy', BCRYPT_COST);
+      auditFrontendAuth(req, { group: 'login', result: 'failed', reason: 'unknown_user', email });
       res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' } });
       return;
     }
 
     if (!user.emailVerified) {
+      auditFrontendAuth(req, { group: 'login', result: 'failed', reason: 'email_not_verified', email, name: user.name, userId: user.id });
       res.status(403).json({
         error: { code: 'EMAIL_NOT_VERIFIED', message: 'Verify your email address before signing in.' },
       });
@@ -637,6 +733,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
     // Check if account is deactivated by admin
     if (!user.active) {
+      auditFrontendAuth(req, { group: 'login', result: 'failed', reason: 'account_disabled', email, name: user.name, userId: user.id });
       res.status(403).json({
         error: {
           code: 'ACCOUNT_DISABLED',
@@ -648,6 +745,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
     // Check if account is locked due to failed attempts
     if (user.lockedUntil && user.lockedUntil > new Date()) {
+      auditFrontendAuth(req, { group: 'login', result: 'failed', reason: 'account_locked', email, name: user.name, userId: user.id });
       const minsLeft = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
       res.status(423).json({
         error: {
@@ -667,6 +765,11 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       }
       await prisma.frontendUser.update({ where: { id: user.id }, data: lockData });
 
+      auditFrontendAuth(req, {
+        group: 'login', result: 'failed', reason: 'invalid_credentials',
+        email, name: user.name, userId: user.id,
+        extra: { attempts: newFailed, locked: newFailed >= MAX_FAILED_ATTEMPTS },
+      });
       if (newFailed >= MAX_FAILED_ATTEMPTS) {
         res.status(423).json({
           error: {
@@ -683,6 +786,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
     // Successful login — reset failed attempts
     await prisma.frontendUser.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
 
+    auditFrontendAuth(req, { group: 'login', result: 'success', method: 'password', email, name: user.name, userId: user.id });
     const token = signToken({ userId: user.id, email: user.email, name: user.name });
 
     res.json({
@@ -724,6 +828,7 @@ router.post('/password-reset/request', requestVerificationLimiter, authLimiter, 
 
     if (user?.active) {
       await issueFrontendPasswordReset(user);
+      auditFrontendAuth(req, { group: 'password_reset', result: 'success', stage: 'code_sent', email, name: user.name, userId: user.id });
     }
 
     res.status(202).json({
@@ -749,7 +854,7 @@ router.post('/password-reset/confirm', authLimiter, async (req: Request, res: Re
   try {
     const user = await prisma.frontendUser.findUnique({
       where: { email },
-      select: { id: true, email: true, active: true },
+      select: { id: true, name: true, email: true, active: true },
     });
 
     const invalidCode = () => res.status(400).json({
@@ -757,24 +862,28 @@ router.post('/password-reset/confirm', authLimiter, async (req: Request, res: Re
     });
 
     if (!user?.active) {
+      auditFrontendAuth(req, { group: 'password_reset', result: 'failed', stage: 'confirm', reason: 'unknown_or_disabled_user', email });
       invalidCode();
       return;
     }
 
     const reset = await prisma.frontendPasswordReset.findUnique({ where: { userId: user.id } });
     if (!reset) {
+      auditFrontendAuth(req, { group: 'password_reset', result: 'failed', stage: 'confirm', reason: 'no_reset_requested', email, name: user.name, userId: user.id });
       invalidCode();
       return;
     }
 
     if (reset.expiresAt <= new Date()) {
       await prisma.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+      auditFrontendAuth(req, { group: 'password_reset', result: 'failed', stage: 'confirm', reason: 'code_expired', email, name: user.name, userId: user.id });
       res.status(400).json({ error: { code: 'CODE_EXPIRED', message: 'That reset code has expired. Request a new one.' } });
       return;
     }
 
     if (reset.attempts >= emailVerificationLimits.maxAttempts) {
       await prisma.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+      auditFrontendAuth(req, { group: 'password_reset', result: 'failed', stage: 'confirm', reason: 'too_many_code_attempts', email, name: user.name, userId: user.id });
       res.status(429).json({ error: { code: 'TOO_MANY_CODE_ATTEMPTS', message: 'Too many incorrect codes. Request a new code.' } });
       return;
     }
@@ -787,8 +896,16 @@ router.post('/password-reset/confirm', authLimiter, async (req: Request, res: Re
         data: { attempts: { increment: 1 } },
         select: { attempts: true },
       });
-      if (updated.attempts >= emailVerificationLimits.maxAttempts) {
+      const tooMany = updated.attempts >= emailVerificationLimits.maxAttempts;
+      if (tooMany) {
         await prisma.frontendPasswordReset.deleteMany({ where: { userId: user.id } });
+      }
+      auditFrontendAuth(req, {
+        group: 'password_reset', result: 'failed', stage: 'confirm',
+        reason: tooMany ? 'too_many_code_attempts' : 'invalid_code',
+        email, name: user.name, userId: user.id, extra: { attempts: updated.attempts },
+      });
+      if (tooMany) {
         res.status(429).json({ error: { code: 'TOO_MANY_CODE_ATTEMPTS', message: 'Too many incorrect codes. Request a new code.' } });
       } else {
         invalidCode();
@@ -812,6 +929,7 @@ router.post('/password-reset/confirm', authLimiter, async (req: Request, res: Re
       });
     });
 
+    auditFrontendAuth(req, { group: 'password_reset', result: 'success', stage: 'completed', email, name: user.name, userId: user.id });
     res.json({ message: 'Password updated successfully. Please log in.' });
   } catch (err) {
     console.error('[frontendAuth] password reset confirm failed:', err);
@@ -1477,19 +1595,25 @@ router.delete('/family-details/:id', async (req: Request, res: Response) => {
 // GET /admin/family-audit/users — distinct users who appear in the audit trail (CMS admin)
 router.get('/admin/family-audit/users', requireAuth, requirePermission('familyAudit', 'view'), async (_req: AuthenticatedRequest, res: Response) => {
   try {
+    // Orphan-safe: audit rows can outlive their user (legacy data predates the
+    // FK cascade), and Prisma `include` throws on a missing required relation.
+    // Fetch userIds first, then resolve users in a second query.
     const rows = await prisma.frontendObituaryFamilyAudit.findMany({
       distinct: ['userId'],
-      select: { user: { select: { id: true, name: true, email: true } } },
+      select: { userId: true },
     });
+    const users = rows.length
+      ? await prisma.frontendUser.findMany({
+          where: { id: { in: rows.map((r) => r.userId) } },
+          select: { id: true, name: true, email: true },
+        })
+      : [];
     res.json({
-      data: rows
-        .map((r) => r.user)
-        .filter((u): u is { id: string; name: string; email: string } => !!u)
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      data: users.sort((a, b) => a.name.localeCompare(b.name)),
     });
   } catch (err) {
     console.error('[frontendAuth] admin/family-audit/users error:', err);
-    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to load audit users' } });
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to load audit users', detail: err instanceof Error ? err.message : 'unknown' } });
   }
 });
 
@@ -1525,10 +1649,20 @@ router.get('/admin/family-audit', requireAuth, requirePermission('familyAudit', 
         orderBy: { createdAt: 'desc' },
         skip: offset,
         take: pageSize,
-        include: { user: { select: { id: true, name: true, email: true } } },
       }),
       prisma.frontendObituaryFamilyAudit.count({ where }),
     ]);
+
+    // Resolve users separately so orphaned audit rows (user deleted) still
+    // render with user: null instead of failing the whole query.
+    const userIds = [...new Set(rows.map((r) => r.userId))];
+    const users = userIds.length
+      ? await prisma.frontendUser.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true, email: true },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u]));
 
     res.json({
       data: rows.map((r) => ({
@@ -1540,7 +1674,7 @@ router.get('/admin/family-audit', requireAuth, requirePermission('familyAudit', 
         createdAt: r.createdAt,
         beforeData: parseFamilyData(r.beforeData),
         afterData: parseFamilyData(r.afterData),
-        user: r.user ? { id: r.user.id, name: r.user.name, email: r.user.email } : null,
+        user: userMap.get(r.userId) ?? null,
       })),
       total,
       page,
@@ -1549,7 +1683,7 @@ router.get('/admin/family-audit', requireAuth, requirePermission('familyAudit', 
     });
   } catch (err) {
     console.error('[frontendAuth] admin/family-audit error:', err);
-    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to load audit trail' } });
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to load audit trail', detail: err instanceof Error ? err.message : 'unknown' } });
   }
 });
 
@@ -1559,8 +1693,15 @@ router.get('/admin/family-details', requireAuth, requirePermission('familyAudit'
     const rows = await prisma.frontendObituaryFamily.findMany({
       orderBy: { updatedAt: 'desc' },
       take: 200,
-      include: { user: { select: { id: true, name: true, email: true } } },
     });
+    const userIds = [...new Set(rows.map((r) => r.userId))];
+    const users = userIds.length
+      ? await prisma.frontendUser.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true, email: true },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u]));
     res.json({
       data: rows.map((r) => ({
         id: r.id,
@@ -1569,12 +1710,149 @@ router.get('/admin/family-details', requireAuth, requirePermission('familyAudit'
         version: r.version,
         updatedAt: r.updatedAt,
         data: parseFamilyData(r.data),
-        user: r.user ? { id: r.user.id, name: r.user.name, email: r.user.email } : null,
+        user: userMap.get(r.userId) ?? null,
       })),
     });
   } catch (err) {
     console.error('[frontendAuth] admin/family-details error:', err);
-    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to list family details' } });
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to list family details', detail: err instanceof Error ? err.message : 'unknown' } });
+  }
+});
+
+// DELETE /admin/family-audit/:id — remove one family-details audit entry.
+// Restricted to the ADMIN role: audit rows are compliance data, so deletion
+// must never be available to editors/authors or permission-matrix roles.
+router.delete('/admin/family-audit/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const id = String(req.params.id ?? '').slice(0, 30);
+    const existing = await prisma.frontendObituaryFamilyAudit.findUnique({
+      where: { id },
+      select: { id: true, label: true, userId: true, action: true },
+    });
+    if (!existing) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Audit entry not found' } });
+      return;
+    }
+    await prisma.frontendObituaryFamilyAudit.delete({ where: { id } });
+    audit(req, 'familyAudit.delete', {
+      entity: { type: 'frontend_obituary_family_audit', id, label: existing.label ?? undefined },
+      metadata: { userId: existing.userId, action: existing.action },
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[frontendAuth] admin/family-audit DELETE error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to delete audit entry' } });
+  }
+});
+
+// GET /admin/frontend-auth-events — paginated public auth audit trail (CMS admin)
+// Covers sign-in/sign-up attempts by public-site users, including unknown and
+// blocked accounts. Query params: page, pageSize, q (email/name/ip/action),
+// group (login|register|google|password_reset), result (success|failed).
+router.get('/admin/frontend-auth-events', requireAuth, requirePermission('familyAudit', 'view'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize as string) || 25));
+    const q = (req.query.q as string || '').trim().slice(0, 200);
+    const group = (req.query.group as string || '').trim();
+    const result = (req.query.result as string || '').trim();
+    const offset = (page - 1) * pageSize;
+
+    const and: Prisma.AuditLogWhereInput[] = [{ action: { startsWith: 'frontendAuth.' } }];
+    if (['login', 'register', 'google', 'password_reset'].includes(group)) {
+      and.push({ action: { startsWith: `frontendAuth.${group}.` } });
+    }
+    if (result === 'success' || result === 'failed') {
+      and.push({ action: { endsWith: `.${result}` } });
+    }
+    if (q) {
+      and.push({
+        OR: [
+          { actorEmail: { contains: q } },
+          { actorName: { contains: q } },
+          { entityLabel: { contains: q } },
+          { ipAddress: { contains: q } },
+          { action: { contains: q } },
+        ],
+      });
+    }
+    const where: Prisma.AuditLogWhereInput = { AND: and };
+
+    const [rows, total] = await Promise.all([
+      prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: offset,
+        take: pageSize,
+        select: {
+          id: true,
+          action: true,
+          actorEmail: true,
+          actorName: true,
+          actorRole: true,
+          entityType: true,
+          entityId: true,
+          entityLabel: true,
+          ipAddress: true,
+          userAgent: true,
+          device: true,
+          metadata: true,
+          createdAt: true,
+        },
+      }),
+      prisma.auditLog.count({ where }),
+    ]);
+
+    res.json({
+      data: rows.map((r) => ({
+        id: r.id,
+        action: r.action,
+        actorEmail: r.actorEmail,
+        actorName: r.actorName,
+        actorRole: r.actorRole,
+        entityType: r.entityType,
+        entityId: r.entityId,
+        entityLabel: r.entityLabel,
+        ipAddress: r.ipAddress,
+        userAgent: r.userAgent,
+        device: r.device,
+        metadata: r.metadata,
+        createdAt: r.createdAt,
+      })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    });
+  } catch (err) {
+    console.error('[frontendAuth] admin/frontend-auth-events error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to load auth audit events', detail: err instanceof Error ? err.message : 'unknown' } });
+  }
+});
+
+// DELETE /admin/frontend-auth-events/:id — remove one frontend auth audit row.
+// ADMIN role only, and only rows in the frontendAuth.* namespace can be
+// deleted — CMS audit entries are never touched through this endpoint.
+router.delete('/admin/frontend-auth-events/:id', requireAuth, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const id = String(req.params.id ?? '').slice(0, 30);
+    const existing = await prisma.auditLog.findUnique({
+      where: { id },
+      select: { id: true, action: true, actorEmail: true, entityLabel: true },
+    });
+    if (!existing || !existing.action.startsWith('frontendAuth.')) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Auth event not found' } });
+      return;
+    }
+    await prisma.auditLog.delete({ where: { id } });
+    audit(req, 'auditLog.delete', {
+      entity: { type: 'audit_log', id, label: existing.actorEmail ?? existing.entityLabel ?? undefined },
+      metadata: { deletedAction: existing.action },
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[frontendAuth] admin/frontend-auth-events DELETE error:', err);
+    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Failed to delete auth event' } });
   }
 });
 

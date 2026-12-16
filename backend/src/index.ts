@@ -55,8 +55,18 @@ app.use(helmet({
 
 // CORS configuration
 const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:3000';
+const corsOriginList = corsOrigin.split(',').map(s => s.trim());
+// First-party hosts: apex + any subdomain (www, cms, api, deploy, …) may call
+// the API. env list covers non-standard origins (localhost dev, previews).
+const firstPartyOriginRe = /^https:\/\/([a-z0-9-]+\.)*oorumuravum\.com$/;
 app.use(cors({
-  origin: corsOrigin.includes(',') ? corsOrigin.split(',').map(s => s.trim()) : corsOrigin,
+  origin: (origin, callback) => {
+    if (!origin || corsOriginList.includes(origin) || firstPartyOriginRe.test(origin)) {
+      callback(null, true);
+    } else {
+      callback(null, false);
+    }
+  },
   credentials: true,
 }));
 

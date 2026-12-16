@@ -474,8 +474,8 @@ export default function AdvertisementsPage() {
         <EmptyState message="No advertisements found." />
       ) : (
         <>
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="bg-white rounded-lg shadow overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-gray-100">
               <tr>
                 <th className="text-left px-4 py-2">Media</th>

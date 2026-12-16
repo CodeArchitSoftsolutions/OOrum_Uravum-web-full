@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 export interface HubPost {
   id: string;
@@ -77,7 +77,7 @@ function HubPostCard({ post }: { post: HubPost }) {
   );
 
   return (
-    <article className="group flex flex-col rounded-2xl border border-white/10 bg-primary-dark p-4 transition-colors hover:border-accent-red/50">
+    <article className="group flex h-full flex-col rounded-2xl border border-white/10 bg-primary-dark p-4 transition-colors hover:border-accent-red/50">
       <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black/45">
         {isPlayable && playing ? (
           <iframe
@@ -142,6 +142,61 @@ function HubPostCard({ post }: { post: HubPost }) {
   );
 }
 
+const SHUFFLE_MS = 5000;
+
+/* ── Two cards that rotate through the latest-post pool ────────────────────── */
+function ShufflingHubCards({ posts }: { posts: HubPost[] }) {
+  const [offset, setOffset] = useState(0);
+  const [hoverPaused, setHoverPaused] = useState(false);
+
+  const count = posts.length;
+
+  // Honor prefers-reduced-motion: cards stay on the latest two posts.
+  const autoPlay = useSyncExternalStore(
+    useCallback((onChange) => {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }, []),
+    () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => true,
+  );
+
+  // With 2 or fewer posts there is nothing to rotate — show them statically.
+  const rotating = count > 2 && autoPlay && !hoverPaused;
+
+  useEffect(() => {
+    if (!rotating) return;
+    const t = setInterval(() => setOffset((o) => o + 1), SHUFFLE_MS);
+    return () => clearInterval(t);
+  }, [rotating]);
+
+  // Window of two consecutive posts, wrapping around the pool so every latest
+  // post gets a turn in both card slots. `key={post.id}` remounts the card on
+  // each swap, which also resets any in-progress video playback.
+  const visible = count > 2
+    ? [posts[offset % count], posts[(offset + 1) % count]]
+    : posts.slice(0, 2);
+
+  return (
+    <div
+      className="mt-5 grid gap-5 sm:grid-cols-2"
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onFocusCapture={() => setHoverPaused(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setHoverPaused(false);
+      }}
+    >
+      {visible.map((post) => (
+        <div key={post.id} className="animate-fade-in-up">
+          <HubPostCard post={post} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function FeaturedHub({ posts = [] }: { posts?: HubPost[] }) {
   return (
     // Padding steps down on phones: 32px of shell padding plus the inner card's
@@ -170,11 +225,7 @@ export default function FeaturedHub({ posts = [] }: { posts?: HubPost[] }) {
             Latest Update
           </h3>
 
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            {posts.map((post) => (
-              <HubPostCard key={post.id} post={post} />
-            ))}
-          </div>
+          <ShufflingHubCards posts={posts} />
         </>
       )}
     </div>

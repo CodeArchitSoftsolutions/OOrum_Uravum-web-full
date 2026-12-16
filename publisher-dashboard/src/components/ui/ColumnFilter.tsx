@@ -39,7 +39,7 @@ export default function ColumnFilter({ value, onChange, kind = 'text', placehold
     timer.current = setTimeout(() => onChange(v), 400);
   };
 
-  const base = 'w-full text-xs border rounded px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-blue-400';
+  const base = 'w-full text-xs border rounded px-2 py-2 min-h-[40px] bg-white focus:outline-none focus:ring-2 focus:ring-blue-400';
 
   if (kind === 'select') {
     return (
@@ -70,6 +70,7 @@ export default function ColumnFilter({ value, onChange, kind = 'text', placehold
       value={draft}
       onChange={(e) => handleText(e.target.value)}
       placeholder={placeholder}
+      aria-label={placeholder}
       className={`${base} ${className}`}
     />
   );

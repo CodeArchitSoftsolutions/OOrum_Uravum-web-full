@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   sendTempPassword: vi.fn(),
   emailConfigured: vi.fn(),
   verifyGoogle: vi.fn(),
+  auditLogCreate: vi.fn(),
 }));
 
 vi.mock('../lib/prisma', () => ({
@@ -47,6 +48,9 @@ vi.mock('../lib/prisma', () => ({
       deleteMany: mocks.deleteManyPasswordResets,
     },
     $transaction: mocks.transaction,
+    auditLog: {
+      create: mocks.auditLogCreate,
+    },
   },
 }));
 
@@ -130,6 +134,7 @@ beforeEach(() => {
   mocks.deleteManyPasswordResets.mockResolvedValue({ count: 1 });
   mocks.sendPasswordReset.mockResolvedValue(undefined);
   mocks.sendTempPassword.mockResolvedValue(undefined);
+  mocks.auditLogCreate.mockResolvedValue({});
 });
 
 describe('public account email verification', () => {
@@ -147,6 +152,63 @@ describe('public account email verification', () => {
     expect(mocks.sendEmail.mock.calls[0][2]).toMatch(/^\d{6}$/);
     expect(mocks.createVerification).toHaveBeenCalledOnce();
     expect(mocks.createUser).not.toHaveBeenCalled();
+  });
+
+  it('composes the greeting name from firstName and lastName', async () => {
+    const app = createApp();
+    const { name: _name, ...withoutName } = registration;
+    const response = await request(app)
+      .post('/api/public-auth/register/request-code')
+      .send({ ...withoutName, firstName: 'Kumar', lastName: '  Subramaniam  ' });
+
+    expect(response.status).toBe(202);
+    expect(mocks.sendEmail).toHaveBeenCalledOnce();
+    expect(mocks.sendEmail.mock.calls[0][1]).toBe('Kumar Subramaniam');
+  });
+
+  it('rejects registration when no name parts are supplied', async () => {
+    const app = createApp();
+    const { name: _name, ...withoutName } = registration;
+    const response = await request(app)
+      .post('/api/public-auth/register/request-code')
+      .send(withoutName);
+
+    expect(response.status).toBe(400);
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('stores the composed name on the user after OTP verification', async () => {
+    const code = '042713';
+    const email = 'parts@example.com';
+    const codeHash = await import('crypto').then(({ default: crypto }) =>
+      crypto.createHmac('sha256', getFrontendJwtSecret()).update(`${email}:${code}`).digest('hex'));
+    mocks.findVerification.mockResolvedValue({
+      email,
+      codeHash,
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+    });
+    mocks.transaction.mockImplementation(async (callback) => callback({
+      frontendUser: { create: mocks.createUser },
+      frontendEmailVerification: { delete: mocks.deleteVerification },
+    }));
+    mocks.createUser.mockResolvedValue({ ...testUser, email, name: 'Kumar Subramaniam' });
+
+    const response = await request(createApp())
+      .post('/api/public-auth/register/verify-code')
+      .send({
+        firstName: 'Kumar',
+        lastName: 'Subramaniam',
+        email,
+        password: 'Testpass123',
+        confirmPassword: 'Testpass123',
+        verificationCode: code,
+      });
+
+    expect(response.status).toBe(201);
+    expect(mocks.createUser).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ name: 'Kumar Subramaniam', email, emailVerified: true }),
+    }));
   });
 
   it('does not send an OTP when SMTP credentials are missing', async () => {
@@ -1017,5 +1079,99 @@ describe('Google sign-in', () => {
     expect(response.status).toBe(503);
     expect(response.body.error.code).toBe('GOOGLE_VERIFICATION_UNAVAILABLE');
     expect(mocks.createUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('frontend auth audit trail', () => {
+  const loginPayload = { email: registration.email, password: 'Testpass123' };
+
+  function auditCalls() {
+    return mocks.auditLogCreate.mock.calls.map((c) => c[0].data);
+  }
+
+  it('records a failed login for an unknown email', async () => {
+    mocks.findUser.mockResolvedValue(null);
+
+    const response = await request(createApp())
+      .post('/api/public-auth/login')
+      .send(loginPayload);
+
+    expect(response.status).toBe(401);
+    const entries = auditCalls().filter((d) => d.action === 'frontendAuth.login.failed');
+    expect(entries).toHaveLength(1);
+    expect(entries[0].actorEmail).toBe(registration.email);
+    expect(entries[0].actorRole).toBe('frontend');
+    expect(entries[0].metadata.reason).toBe('unknown_user');
+    expect(entries[0].entityId).toBeNull();
+  });
+
+  it('records a successful password login', async () => {
+    const bcrypt = (await import('bcrypt')).default;
+    vi.mocked(bcrypt.compare).mockResolvedValue(true);
+    mocks.findUser.mockResolvedValue({
+      ...testUser,
+      passwordHash: 'hash',
+      emailVerified: true,
+      failedLogins: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+    });
+    mocks.updateUser.mockResolvedValue({});
+
+    const response = await request(createApp())
+      .post('/api/public-auth/login')
+      .send(loginPayload);
+
+    expect(response.status).toBe(200);
+    const entries = auditCalls().filter((d) => d.action === 'frontendAuth.login.success');
+    expect(entries).toHaveLength(1);
+    expect(entries[0].entityId).toBe(testUser.id);
+    expect(entries[0].entityType).toBe('frontend_user');
+    expect(entries[0].metadata.method).toBe('password');
+  });
+
+  it('records a blocked login for a disabled account', async () => {
+    mocks.findUser.mockResolvedValue({
+      ...testUser,
+      passwordHash: 'hash',
+      emailVerified: true,
+      active: false,
+      failedLogins: 0,
+      lockedUntil: null,
+    });
+
+    const response = await request(createApp())
+      .post('/api/public-auth/login')
+      .send(loginPayload);
+
+    expect(response.status).toBe(403);
+    const entries = auditCalls().filter((d) => d.action === 'frontendAuth.login.failed');
+    expect(entries[0].metadata.reason).toBe('account_disabled');
+    expect(entries[0].entityId).toBe(testUser.id);
+  });
+
+  it('records sign-up code delivery', async () => {
+    const response = await request(createApp())
+      .post('/api/public-auth/register/request-code')
+      .send(registration);
+
+    expect(response.status).toBe(202);
+    const entries = auditCalls().filter((d) => d.action === 'frontendAuth.register.success');
+    expect(entries).toHaveLength(1);
+    expect(entries[0].metadata.stage).toBe('code_sent');
+    expect(entries[0].actorEmail).toBe(registration.email);
+  });
+
+  it('records a rejected sign-up for an existing email', async () => {
+    mocks.findUser.mockResolvedValue(testUser);
+
+    const response = await request(createApp())
+      .post('/api/public-auth/register/request-code')
+      .send(registration);
+
+    expect(response.status).toBe(409);
+    const entries = auditCalls().filter((d) => d.action === 'frontendAuth.register.failed');
+    expect(entries[0].metadata.reason).toBe('email_exists');
+    expect(entries[0].entityId).toBe(testUser.id);
   });
 });

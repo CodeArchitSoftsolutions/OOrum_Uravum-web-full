@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getArticles, getCategories, getObituaries, getObituaryImageUrl, getVideoPosts } from "@/services/api";
+import { getArticles, getCategories, getObituaries, getObituaryCardImageUrl, getVideoPosts } from "@/services/api";
 import type { Obituary, VideoPost } from "@/services/api";
 import ArticleCard from "@/components/article/ArticleCard";
 import VideoCard from "@/components/video/VideoCard";
@@ -207,7 +207,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       {obituaries.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {obituaries.map((o) => {
-            const imageUrl = getObituaryImageUrl(o);
+            const imageUrl = getObituaryCardImageUrl(o);
             return (
               <Link key={o.id} href={`/obituary/${o.slug}`} className="block rounded-2xl bg-card-bg shadow-sm overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
               <div className="aspect-[16/10] w-full overflow-hidden bg-gradient-to-br from-gray-300 to-gray-400">

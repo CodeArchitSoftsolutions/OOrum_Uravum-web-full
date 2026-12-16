@@ -26,7 +26,8 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [password, setPassword] = useState('');
 
   // Register fields
-  const [regName, setRegName] = useState('');
+  const [regFirstName, setRegFirstName] = useState('');
+  const [regLastName, setRegLastName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regAddress, setRegAddress] = useState('');
@@ -40,7 +41,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
   const resetFields = useCallback(() => {
     setEmail(''); setPassword('');
-    setRegName(''); setRegEmail(''); setRegPhone(''); setRegAddress(''); setRegPassword(''); setRegConfirm('');
+    setRegFirstName(''); setRegLastName(''); setRegEmail(''); setRegPhone(''); setRegAddress(''); setRegPassword(''); setRegConfirm('');
     setForgotEmail(''); setForgotCode(''); setForgotCodeSent(false); setForgotPassword(''); setForgotConfirm('');
     setVerificationCode(''); setVerificationCodeSent(false);
     setError(''); setNotice('');
@@ -147,14 +148,20 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     } finally { setSubmitting(false); }
   };
 
-  const registrationData = () => ({
-    name: regName,
-    email: regEmail,
-    phone: regPhone || undefined,
-    address: regAddress || undefined,
-    password: regPassword,
-    confirmPassword: regConfirm,
-  });
+  const registrationData = () => {
+    const firstName = regFirstName.trim();
+    const lastName = regLastName.trim();
+    return {
+      firstName,
+      lastName,
+      name: `${firstName} ${lastName}`.trim(),
+      email: regEmail,
+      phone: regPhone || undefined,
+      address: regAddress || undefined,
+      password: regPassword,
+      confirmPassword: regConfirm,
+    };
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,6 +173,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         resetFields();
         onClose();
       } else {
+        if (!regFirstName.trim() || !regLastName.trim()) throw new Error('First name and surname are required (முதல் பெயரும் குடும்பப் பெயரும் தேவை)');
         if (regPassword !== regConfirm) throw new Error('Passwords do not match (கடவுச்சொற்கள் பொருந்தவில்லை)');
         if (regPassword.length < 8) throw new Error('Password must be at least 8 characters (கடவுச்சொல் குறைந்தது 8 எழுத்துகள் இருக்க வேண்டும்)');
         if (!/[a-zA-Z]/.test(regPassword) || !/[0-9]/.test(regPassword)) {
@@ -444,9 +452,15 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 </>
               ) : (
                 <>
-              <div>
-                <label className="block text-sm font-medium mb-1">Name * (பெயர்)</label>
-                <input type="text" value={regName} onChange={(e) => setRegName(e.target.value)} required placeholder="Your name (உங்கள் பெயர்)" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium mb-1" htmlFor="reg-first-name">First Name * (முதல் பெயர்)</label>
+                  <input id="reg-first-name" type="text" autoComplete="given-name" maxLength={100} value={regFirstName} onChange={(e) => setRegFirstName(e.target.value)} required placeholder="First name (முதல் பெயர்)" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1" htmlFor="reg-last-name">Surname * (குடும்பப் பெயர்)</label>
+                  <input id="reg-last-name" type="text" autoComplete="family-name" maxLength={100} value={regLastName} onChange={(e) => setRegLastName(e.target.value)} required placeholder="Surname (குடும்பப் பெயர்)" className="w-full border rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-accent-red/30 focus:border-accent-red" />
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Email * (மின்னஞ்சல்)</label>

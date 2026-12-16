@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   getArticles, getCategories, getSiteSettings,
-  getObituaries, getObituaryImageUrl, getHomeLayout, getHeroConfig, getVideoPosts, getVideoHeroConfig,
-  getAdvertisements, getCategoriesWithLatest,
+  getObituaries, getObituaryCardImageUrl, getHomeLayout, getHeroConfig, getVideoPosts, getVideoHeroConfig,
+  getAdvertisements, getCategoriesWithLatest, getFeaturedHubConfig, FEATURED_HUB_LIMITS,
 } from '@/services/api';
 import type {
   Article, Category, Obituary, HomeLayoutSection, HeroConfig, VideoPost, VideoHeroConfig,
@@ -193,7 +193,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const empty     = { data: [] as Article[], total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 0 };
   const emptyObits = { data: [] as Obituary[], total: 0, page: 1, pageSize: 10, totalPages: 0 };
 
-  const [latestRes, heroRes, cats, obitsRes, layoutSections, heroConfig, videoPosts, videoHeroConfig, sidebarAds, categoryLatest] =
+  const [latestRes, heroRes, cats, obitsRes, layoutSections, heroConfig, videoPosts, videoHeroConfig, sidebarAds, categoryLatest, featuredHubConfig] =
     await Promise.all([
       safe(() => getArticles({ page, pageSize: PAGE_SIZE, status: 'PUBLISHED' }), empty),
       safe(() => getArticles({ page: 1, pageSize: 24, status: 'PUBLISHED' }), empty),
@@ -205,6 +205,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       safe(() => getVideoHeroConfig(), { categorySlugs: [], infoRowTitle: 'All Videos (அனைத்து வீடியோக்கள்)' } as VideoHeroConfig),
       safe(() => getAdvertisements('sidebar'), [] as Advertisement[]),
       safe(() => getCategoriesWithLatest(), [] as CategoryWithLatest[]),
+      safe(() => getFeaturedHubConfig(), { latestUpdateCount: FEATURED_HUB_LIMITS.default }),
     ]);
 
   const isVisible = (id: string) => {
@@ -255,12 +256,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     })),
     ...obituaries.map((o) => ({
       id: o.id, type: 'obituary' as const,
-      title: o.name, excerpt: o.content, image: getObituaryImageUrl(o) || '',
+      title: o.name, excerpt: o.content, image: getObituaryCardImageUrl(o) || '',
       date: o.publishedAt, link: `/obituary/${o.slug}`,
     })),
   ].slice(0, 8);
 
-  /* latest 2 posts (news + video) for the Featured Hub card */
+  /* latest N posts (news + video) for the Featured Hub cards — the 2 visible
+     cards rotate through this pool; count is CMS-configurable */
   const hubPosts: HubPost[] = [
     ...heroArticles.map((a) => ({
       id: `a-${a.id}`,
@@ -286,7 +288,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     })),
   ]
     .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
-    .slice(0, 2);
+    .slice(0, featuredHubConfig.latestUpdateCount);
 
   /* one card per category — latest post wins, whether it's an article or a video */
   const categoryCards: CategoryCardItem[] = categoryLatest.map((c) => {
@@ -328,7 +330,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     title: o.name,
     href: `/obituary/${o.slug}`,
     excerpt: o.content,
-    image: getObituaryImageUrl(o) || null,
+    image: getObituaryCardImageUrl(o) || null,
     publishedAt: o.publishedAt,
   }));
   const latestObit = obituaries[0];
@@ -341,7 +343,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           title: latestObit.name,
           href: `/obituary/${latestObit.slug}`,
           excerpt: latestObit.content,
-          image: getObituaryImageUrl(latestObit) || '',
+          image: getObituaryCardImageUrl(latestObit) || '',
           publishedAt: latestObit.publishedAt,
         }
       : null,

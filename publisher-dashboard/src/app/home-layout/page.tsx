@@ -38,6 +38,17 @@ export default function HomeLayoutPage() {
   const [videoCat2, setVideoCat2] = useState('');
   const [videoInfoRowTitle, setVideoInfoRowTitle] = useState('அனைத்து வீடியோக்கள்');
 
+  // Featured Hub (Latest Update slideshow) config state
+  const LATEST_UPDATE_MIN = 2;
+  const LATEST_UPDATE_MAX = 12;
+  const LATEST_UPDATE_DEFAULT = 6;
+  const clampLatestUpdateCount = (value: unknown): number => {
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) return LATEST_UPDATE_DEFAULT;
+    return Math.min(LATEST_UPDATE_MAX, Math.max(LATEST_UPDATE_MIN, Math.round(n)));
+  };
+  const [latestUpdateCount, setLatestUpdateCount] = useState(LATEST_UPDATE_DEFAULT);
+
   // Live preview state
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewNonce, setPreviewNonce] = useState(0);
@@ -74,7 +85,7 @@ export default function HomeLayoutPage() {
 
     let data: Array<{ key: string; value: string }>;
     try {
-      data = await adminFetch<Array<{ key: string; value: string }>>('/settings?keys=homeLayout,heroConfig,videoHeroConfig', {
+      data = await adminFetch<Array<{ key: string; value: string }>>('/settings?keys=homeLayout,heroConfig,videoHeroConfig,featuredHubConfig', {
         token,
         method: 'GET',
       });
@@ -133,6 +144,17 @@ export default function HomeLayoutPage() {
         if (typeof videoConfig.infoRowTitle === 'string') setVideoInfoRowTitle(videoConfig.infoRowTitle);
       } catch {
         warnings.push('Saved video hero settings were invalid; defaults were loaded.');
+      }
+    }
+
+    const hubEntry = data.find((setting) => setting.key === 'featuredHubConfig');
+    setLatestUpdateCount(LATEST_UPDATE_DEFAULT);
+    if (hubEntry?.value) {
+      try {
+        const hubConfig = JSON.parse(hubEntry.value) as { latestUpdateCount?: unknown };
+        setLatestUpdateCount(clampLatestUpdateCount(hubConfig.latestUpdateCount));
+      } catch {
+        warnings.push('Saved featured hub settings were invalid; defaults were loaded.');
       }
     }
 
@@ -241,6 +263,28 @@ export default function HomeLayoutPage() {
       refreshPreview();
     } catch {
       setError('Failed to save video hero config.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveFeaturedHubConfig = async () => {
+    if (!token) return;
+    setError('');
+    setMessage('');
+    setSaving(true);
+    try {
+      const config = { latestUpdateCount: clampLatestUpdateCount(latestUpdateCount) };
+      await adminFetch('/settings', {
+        token,
+        method: 'PUT',
+        body: JSON.stringify({ key: 'featuredHubConfig', value: JSON.stringify(config) }),
+      });
+      setLatestUpdateCount(config.latestUpdateCount);
+      setMessage('Featured hub config saved successfully.');
+      refreshPreview();
+    } catch {
+      setError('Failed to save featured hub config.');
     } finally {
       setSaving(false);
     }
@@ -413,6 +457,36 @@ export default function HomeLayoutPage() {
         </div>
         <button type="button" onClick={saveVideoHeroConfig} disabled={saving} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 disabled:opacity-50">
           {saving ? 'Saving…' : 'Save Video Hero Config'}
+        </button>
+      </div>
+
+      {/* Featured Hub (Latest Update) Config */}
+      <h2 className="text-lg font-bold mt-10 mb-4">Featured Hub — Latest Update</h2>
+      <div className="bg-white rounded-lg shadow max-w-xl p-4 space-y-4">
+        <p className="text-xs text-gray-500">
+          The Featured Hub card on the homepage shows two post cards that automatically rotate
+          through the latest news and video posts. Choose how many of the latest posts take part
+          in the rotation ({LATEST_UPDATE_MIN}–{LATEST_UPDATE_MAX}).
+        </p>
+        <div>
+          <label htmlFor="latest-update-count" className="block text-sm font-medium mb-1">Number of latest posts in rotation</label>
+          <input
+            id="latest-update-count"
+            type="number"
+            min={LATEST_UPDATE_MIN}
+            max={LATEST_UPDATE_MAX}
+            step={1}
+            value={latestUpdateCount}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setLatestUpdateCount(raw === '' ? LATEST_UPDATE_DEFAULT : Number(raw));
+            }}
+            disabled={saving}
+            className="w-32 border rounded px-3 py-2 text-sm"
+          />
+        </div>
+        <button type="button" onClick={() => void saveFeaturedHubConfig()} disabled={saving} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 disabled:opacity-50">
+          {saving ? 'Saving…' : 'Save Featured Hub Config'}
         </button>
       </div>
       </div>

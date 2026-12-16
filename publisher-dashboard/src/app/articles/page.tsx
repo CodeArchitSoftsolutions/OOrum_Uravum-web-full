@@ -45,6 +45,7 @@ interface Article {
   excerpt: string | null;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   isBreaking: boolean;
+  showImage: boolean;
   featuredImage: string | null;
   publishedAt: string | null;
   updatedAt: string;
@@ -79,6 +80,11 @@ interface FieldErrors {
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
+// Snapshot of the article form used to detect unsaved changes.
+const formSnapshot = (t: string, c: string, e: string, cat: string, tags: string[], img: string, brk: boolean, st: string, si = true) =>
+  JSON.stringify([t, c, e, cat, [...tags].sort(), img, brk, st, si]);
+const EMPTY_FORM_SNAPSHOT = formSnapshot('', '', '', '', [], '', false, 'DRAFT');
+
 export default function ArticlesPage() {
   const { token, user } = useAuth();
   const { canAction } = usePermissions();
@@ -107,10 +113,12 @@ export default function ArticlesPage() {
   const [formTagIds, setFormTagIds] = useState<string[]>([]);
   const [formFeaturedImage, setFormFeaturedImage] = useState('');
   const [formIsBreaking, setFormIsBreaking] = useState(false);
+  const [formShowImage, setFormShowImage] = useState(true);
   const [formStatus, setFormStatus] = useState<ArticleStatus>('DRAFT');
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [formBaseline, setFormBaseline] = useState(EMPTY_FORM_SNAPSHOT);
 
   // Image upload state
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -126,6 +134,16 @@ export default function ArticlesPage() {
   const [filterCategoryId, setFilterCategoryId] = useState('');
 
   const isAuthor = user?.role === 'AUTHOR';
+
+  const isFormDirty = showForm && formSnapshot(
+    formTitle, formContent, formExcerpt, formCategoryId, formTagIds,
+    formFeaturedImage, formIsBreaking, formStatus, formShowImage,
+  ) !== formBaseline;
+
+  const requestCloseForm = () => {
+    if (isFormDirty && !window.confirm('You have unsaved changes. Discard them?')) return;
+    resetForm();
+  };
 
   // ─── Fetch articles ──────────────────────────────────────────────────────
 
@@ -180,6 +198,7 @@ export default function ArticlesPage() {
   // ─── Form helpers ────────────────────────────────────────────────────────
 
   const resetForm = () => {
+    setFormBaseline(EMPTY_FORM_SNAPSHOT);
     setFormTitle('');
     setFormContent('');
     setFormExcerpt('');
@@ -187,6 +206,7 @@ export default function ArticlesPage() {
     setFormTagIds([]);
     setFormFeaturedImage('');
     setFormIsBreaking(false);
+    setFormShowImage(true);
     setFormStatus('DRAFT');
     setEditingId(null);
     setFormError('');
@@ -203,7 +223,15 @@ export default function ArticlesPage() {
     setFormTagIds(article.tags?.map((t) => t.id) || []);
     setFormFeaturedImage(article.featuredImage || '');
     setFormIsBreaking(article.isBreaking);
+    setFormShowImage(article.showImage !== false);
     setFormStatus(article.status);
+    setFormBaseline(formSnapshot(
+      article.title, article.content, article.excerpt || '',
+      article.categoryId || article.category?.id || '',
+      article.tags?.map((t) => t.id) || [],
+      article.featuredImage || '', article.isBreaking, article.status,
+      article.showImage !== false,
+    ));
     setFormError('');
     setFieldErrors({});
     setShowForm(true);
@@ -227,6 +255,7 @@ export default function ArticlesPage() {
     if (formTagIds.length > 0) body.tagIds = formTagIds;
     if (formFeaturedImage) body.featuredImage = formFeaturedImage;
     body.isBreaking = formIsBreaking;
+    body.showImage = formShowImage;
 
     try {
       if (editingId) {
@@ -438,7 +467,8 @@ export default function ArticlesPage() {
       {showForm && (
         <Modal
           title={editingId ? 'Edit Article' : 'New Article'}
-          onClose={resetForm}
+          onClose={requestCloseForm}
+          isDirty={isFormDirty}
           maxWidth="max-w-3xl"
         >
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -447,13 +477,14 @@ export default function ArticlesPage() {
 
           {/* Title */}
           <div>
+            <label htmlFor="article-title" className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
             <input
+              id="article-title"
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
               placeholder="Title"
               required
-              className="w-full border rounded px-3 py-2 text-sm"
-              aria-label="Article title"
+              className="w-full border rounded px-3 py-2.5 min-h-[44px] text-sm"
             />
             {fieldErrors.title && (
               <p className="text-red-600 text-xs mt-1">{fieldErrors.title.join(', ')}</p>
@@ -476,13 +507,14 @@ export default function ArticlesPage() {
 
           {/* Excerpt */}
           <div>
+            <label htmlFor="article-excerpt" className="block text-sm font-medium text-gray-700 mb-1">Excerpt (optional)</label>
             <textarea
+              id="article-excerpt"
               value={formExcerpt}
               onChange={(e) => setFormExcerpt(e.target.value)}
               placeholder="Excerpt (optional)"
               rows={2}
               className="w-full border rounded px-3 py-2 text-sm"
-              aria-label="Article excerpt"
             />
             {fieldErrors.excerpt && (
               <p className="text-red-600 text-xs mt-1">{fieldErrors.excerpt.join(', ')}</p>
@@ -554,6 +586,16 @@ export default function ArticlesPage() {
               Breaking news
             </label>
 
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={formShowImage}
+                onChange={(e) => setFormShowImage(e.target.checked)}
+                aria-label="Show featured image on article page"
+              />
+              Show photo on article page
+            </label>
+
             <select
               value={formStatus}
               onChange={(e) => setFormStatus(e.target.value as ArticleStatus)}
@@ -571,14 +613,14 @@ export default function ArticlesPage() {
             <button
               type="submit"
               disabled={submitting || uploadingImage}
-              className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 disabled:opacity-50"
+              className="bg-blue-600 text-white px-4 py-2.5 min-h-[44px] rounded text-sm hover:bg-blue-700 disabled:opacity-50"
             >
               {uploadingImage ? 'Uploading image…' : submitting ? 'Saving…' : 'Save'}
             </button>
             <button
               type="button"
-              onClick={resetForm}
-              className="bg-gray-200 px-4 py-2 rounded text-sm"
+              onClick={requestCloseForm}
+              className="bg-gray-200 px-4 py-2.5 min-h-[44px] rounded text-sm"
             >
               Cancel
             </button>
@@ -603,8 +645,8 @@ export default function ArticlesPage() {
         <EmptyState message="No articles found." />
       ) : (
         <>
-          <div className="bg-white rounded-lg shadow overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="bg-white rounded-lg shadow overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
               <thead className="bg-gray-100">
                 <tr>
                   <th className="text-left px-4 py-2">

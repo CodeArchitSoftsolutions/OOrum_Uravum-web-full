@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getObituaryBySlug, getObituaryImageUrl, ApiRequestError } from "@/services/api";
+import { getObituaryBySlug, getObituaryImageUrl, getObituaryPosterUrl, ApiRequestError } from "@/services/api";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ObituaryPhoto from "@/components/ui/ObituaryPhoto";
 import ShareButtons from "@/components/ui/ShareButtons";
@@ -32,6 +32,7 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
   }
 
   const imgUrl = getObituaryImageUrl(obit);
+  const posterUrl = getObituaryPosterUrl(obit);
   const publicationContent = obit.content?.trim() || "";
   const fmtDay = (d: string | null) =>
     d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "UTC" }) : null;
@@ -58,11 +59,20 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
 
       <article className="rounded-2xl bg-card-bg shadow-sm overflow-hidden">
         <div className="relative h-[70vh] min-h-72 w-full overflow-hidden bg-gray-100">
-          <ObituaryPhoto
-            src={imgUrl}
-            alt={obit.name}
-            className="h-full w-full object-contain"
-          />
+          {posterUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={posterUrl}
+              alt={`${obit.name} — tribute poster (அஞ்சலி சுவரொட்டி)`}
+              className="h-full w-full object-contain"
+            />
+          ) : (
+            <ObituaryPhoto
+              src={imgUrl}
+              alt={obit.name}
+              className="h-full w-full object-contain"
+            />
+          )}
         </div>
         <div className="p-4 sm:p-6">
           <h1 className="text-xl font-bold mb-2">{obit.name}</h1>

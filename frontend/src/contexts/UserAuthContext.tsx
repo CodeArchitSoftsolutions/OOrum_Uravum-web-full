@@ -27,7 +27,9 @@ interface UserAuthContextType {
 }
 
 type RegistrationData = {
-  name: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
   email: string;
   phone?: string;
   address?: string;
@@ -47,6 +49,29 @@ const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api')
 async function responseError(response: Response, fallback: string): Promise<Error> {
   const body = await response.json().catch(() => ({ error: { message: fallback } }));
   return new Error(body.error?.message || fallback);
+}
+
+const AUTH_TIMEOUT_MS = 30_000;
+
+function requestSignal(): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(AUTH_TIMEOUT_MS)
+    : undefined;
+}
+
+// fetch() rejects with a bare TypeError ("Failed to fetch") on any network-level
+// failure — offline, DNS, CORS, connection reset — which tells the user nothing.
+// Normalize those into actionable messages and bound every auth call so a hung
+// request cannot leave the form spinning forever.
+async function authFetch(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, { ...init, signal: requestSignal() });
+  } catch (err) {
+    if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw new Error('The server took too long to respond. Please try again. (சர்வர் நீண்ட நேரம் எடுத்தது. மீண்டும் முயற்சிக்கவும்.)');
+    }
+    throw new Error('Cannot reach the server. Check your internet connection and try again. (சர்வரை அடைய முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.)');
+  }
 }
 
 const UserAuthContext = createContext<UserAuthContextType | undefined>(undefined);
@@ -82,7 +107,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const res = await fetch(`${API_URL}/public-auth/login`, {
+    const res = await authFetch(`${API_URL}/public-auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -98,7 +123,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const requestRegistrationCode = useCallback(async (data: RegistrationData) => {
-    const res = await fetch(`${API_URL}/public-auth/register/request-code`, {
+    const res = await authFetch(`${API_URL}/public-auth/register/request-code`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -109,7 +134,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const verifyRegistrationCode = useCallback(async (data: RegistrationData & { verificationCode: string }) => {
-    const res = await fetch(`${API_URL}/public-auth/register/verify-code`, {
+    const res = await authFetch(`${API_URL}/public-auth/register/verify-code`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -125,7 +150,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const requestPasswordReset = useCallback(async (resetEmail: string) => {
-    const res = await fetch(`${API_URL}/public-auth/password-reset/request`, {
+    const res = await authFetch(`${API_URL}/public-auth/password-reset/request`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: resetEmail }),
@@ -136,7 +161,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const confirmPasswordReset = useCallback(async (data: PasswordResetData) => {
-    const res = await fetch(`${API_URL}/public-auth/password-reset/confirm`, {
+    const res = await authFetch(`${API_URL}/public-auth/password-reset/confirm`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -147,7 +172,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const confirmPasswordResetLink = useCallback(async (resetToken: string, password: string, confirmPassword: string) => {
-    const res = await fetch(`${API_URL}/public-auth/password-reset/confirm-link`, {
+    const res = await authFetch(`${API_URL}/public-auth/password-reset/confirm-link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: resetToken, password, confirmPassword }),
@@ -158,7 +183,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const changePassword = useCallback(async (currentPassword: string, newPassword: string, confirmPassword: string) => {
-    const res = await fetch(`${API_URL}/public-auth/change-password`, {
+    const res = await authFetch(`${API_URL}/public-auth/change-password`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -177,7 +202,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   const loginWithGoogle = useCallback(async (credential: string) => {
-    const res = await fetch(`${API_URL}/public-auth/google`, {
+    const res = await authFetch(`${API_URL}/public-auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ credential }),

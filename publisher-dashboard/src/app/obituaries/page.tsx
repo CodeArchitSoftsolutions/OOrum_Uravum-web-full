@@ -7,6 +7,7 @@ import { usePermissions } from '@/contexts/PermissionsContext';
 import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import ObituaryWizard, { type ObituaryDraft, type WizardPhase } from '@/components/ObituaryWizard';
 import ObituaryImage from '@/components/ObituaryImage';
+import ObituaryPosterImage from '@/components/ObituaryPosterImage';
 import ObituaryTributesModal from '@/components/ObituaryTributesModal';
 import { ToastContainer, useToast } from '@/components/Toast';
 import Pagination from '@/components/ui/Pagination';
@@ -14,6 +15,7 @@ import SearchInput from '@/components/ui/SearchInput';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import ColumnFilter from '@/components/ui/ColumnFilter';
 import TributesManagement from '@/components/TributesManagement';
+import type { PosterData } from '@/components/tribute-poster/layout';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
@@ -29,6 +31,8 @@ interface Obituary {
   sourceUrl: string | null;
   imageUrl: string | null;
   imageMimeType: string | null;
+  posterImageMimeType: string | null;
+  posterData: PosterData | null;
   publishedAt: string;
   createdAt: string;
   firstName: string | null;
@@ -460,8 +464,8 @@ export default function ObituariesPage() {
 
       {/* Table */}
       {loading ? <TableSkeleton cols={6} rows={pageSize} /> : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="bg-white rounded-lg shadow overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-gray-100">
               <tr>
                 <th className="text-left px-4 py-2">Image</th>
@@ -486,7 +490,9 @@ export default function ObituariesPage() {
                 <Fragment key={o.id}>
                 <tr key={o.id} className={o.status === 'PENDING' ? 'bg-yellow-50/50' : ''}>
                   <td className="px-4 py-2">
-                    {o.imageUrl || o.imageMimeType ? (
+                    {o.posterImageMimeType ? (
+                      <ObituaryPosterImage obituaryId={o.id} imageUrl={o.imageUrl} alt={o.name} className="w-12 h-12 object-cover rounded" />
+                    ) : o.imageUrl || o.imageMimeType ? (
                       <ObituaryImage obituaryId={o.id} imageUrl={o.imageUrl} alt={o.name} className="w-12 h-12 object-cover rounded" />
                     ) : <span className="text-gray-300">—</span>}
                   </td>
