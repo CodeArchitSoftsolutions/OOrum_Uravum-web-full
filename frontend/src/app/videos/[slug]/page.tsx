@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getVideoBySlug, getVideoPosts, ApiRequestError } from "@/services/api";
 import type { VideoPost } from "@/services/api";
+import { stripHtml } from "@/lib/seo";
 import ShareButtons from "@/components/ui/ShareButtons";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 
@@ -35,12 +36,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   try {
     const video = await getVideoBySlug(slug);
+    const desc = video.metaDescription || stripHtml(video.description || "") || video.title;
     return {
-      title: `${video.title} - Oorum Uravum (ஊரும் உறவும்)`,
-      description: video.description || video.title,
+      title: video.metaTitle || `${video.title} - Oorum Uravum (ஊரும் உறவும்)`,
+      description: desc,
+      keywords: video.metaKeywords || undefined,
       openGraph: {
-        title: video.title,
-        description: video.description || video.title,
+        title: video.metaTitle || video.title,
+        description: desc,
         url: `${SITE_URL}/videos/${slug}`,
         type: 'video.other',
         images: video.thumbnailUrl ? [video.thumbnailUrl] : undefined,
@@ -160,7 +163,9 @@ export default async function VideoDetailPage({ params }: { params: Promise<{ sl
 
             {video.description && (
               <div className="mt-4 p-4 bg-card-bg rounded-xl border border-gray-100">
-                <p className="text-sm text-foreground/70 leading-relaxed whitespace-pre-line break-words">{video.description}</p>
+                {/* description is sanitized server-side (DOMPurify) before storage */}
+                <div className="prose prose-sm max-w-none text-foreground/70 leading-relaxed break-words"
+                     dangerouslySetInnerHTML={{ __html: video.description }} />
               </div>
             )}
 
@@ -169,7 +174,7 @@ export default async function VideoDetailPage({ params }: { params: Promise<{ sl
               <ShareButtons
                 url={`${SITE_URL}/videos/${video.slug}`}
                 title={video.title}
-                description={video.description || undefined}
+                description={video.description ? stripHtml(video.description) : undefined}
               />
             </div>
           </div>

@@ -8,6 +8,7 @@ import { revalidateFrontend } from '../lib/revalidate';
 import { generateUniqueSlug } from '../lib/slug';
 import { audit } from '../lib/audit';
 import { parsePagination, paginatedResponse, parseSearch } from '../lib/pagination';
+import { sanitizeHtml } from '../lib/sanitize';
 
 const router = Router();
 
@@ -17,7 +18,10 @@ const httpUrl = z.string().url().refine((u) => /^https?:\/\//i.test(u), 'Only ht
 
 const createSchema = z.object({
   title: z.string().min(1).max(300),
-  description: z.string().max(5000).optional(),
+  description: z.string().max(200000).optional(),
+  metaTitle: z.string().max(500).optional().nullable(),
+  metaDescription: z.string().max(5000).optional().nullable(),
+  metaKeywords: z.string().max(500).optional().nullable(),
   videoUrl: httpUrl,
   thumbnailUrl: httpUrl.optional().or(z.literal('')),
   platform: z.enum(['youtube', 'vimeo', 'dailymotion', 'other']).optional(),
@@ -190,7 +194,10 @@ router.post('/', requireAuth, requirePermission('videos', 'create'), async (req:
       data: {
         title: parsed.data.title,
         slug,
-        description: parsed.data.description,
+        description: parsed.data.description ? sanitizeHtml(parsed.data.description) : null,
+        metaTitle: parsed.data.metaTitle || null,
+        metaDescription: parsed.data.metaDescription || null,
+        metaKeywords: parsed.data.metaKeywords || null,
         videoUrl: parsed.data.videoUrl,
         thumbnailUrl: parsed.data.thumbnailUrl || autoThumb || undefined,
         platform: parsed.data.platform || detectedPlatform,
@@ -223,6 +230,9 @@ router.put('/:id', requireAuth, requirePermission('videos', 'edit'), async (req:
   }
   try {
     const data: Record<string, unknown> = { ...parsed.data };
+    if (typeof data.description === 'string') {
+      data.description = data.description ? sanitizeHtml(data.description) : null;
+    }
     if (data.videoUrl) {
       const { platform: detectedPlatform, thumbnailUrl: autoThumb } = parseVideoUrl(data.videoUrl as string);
       if (!data.platform) data.platform = detectedPlatform;

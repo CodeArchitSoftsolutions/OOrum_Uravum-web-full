@@ -81,8 +81,8 @@ interface FieldErrors {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 // Snapshot of the article form used to detect unsaved changes.
-const formSnapshot = (t: string, c: string, e: string, cat: string, tags: string[], img: string, brk: boolean, st: string, si = true) =>
-  JSON.stringify([t, c, e, cat, [...tags].sort(), img, brk, st, si]);
+const formSnapshot = (t: string, c: string, e: string, cat: string, tags: string[], img: string, brk: boolean, st: string, si = true, pub = '') =>
+  JSON.stringify([t, c, e, cat, [...tags].sort(), img, brk, st, si, pub]);
 const EMPTY_FORM_SNAPSHOT = formSnapshot('', '', '', '', [], '', false, 'DRAFT');
 
 export default function ArticlesPage() {
@@ -115,6 +115,7 @@ export default function ArticlesPage() {
   const [formIsBreaking, setFormIsBreaking] = useState(false);
   const [formShowImage, setFormShowImage] = useState(true);
   const [formStatus, setFormStatus] = useState<ArticleStatus>('DRAFT');
+  const [formPublishedAt, setFormPublishedAt] = useState('');
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -137,7 +138,7 @@ export default function ArticlesPage() {
 
   const isFormDirty = showForm && formSnapshot(
     formTitle, formContent, formExcerpt, formCategoryId, formTagIds,
-    formFeaturedImage, formIsBreaking, formStatus, formShowImage,
+    formFeaturedImage, formIsBreaking, formStatus, formShowImage, formPublishedAt,
   ) !== formBaseline;
 
   const requestCloseForm = () => {
@@ -208,6 +209,7 @@ export default function ArticlesPage() {
     setFormIsBreaking(false);
     setFormShowImage(true);
     setFormStatus('DRAFT');
+    setFormPublishedAt('');
     setEditingId(null);
     setFormError('');
     setFieldErrors({});
@@ -225,12 +227,14 @@ export default function ArticlesPage() {
     setFormIsBreaking(article.isBreaking);
     setFormShowImage(article.showImage !== false);
     setFormStatus(article.status);
+    setFormPublishedAt(article.publishedAt ? new Date(article.publishedAt).toISOString().slice(0, 16) : '');
     setFormBaseline(formSnapshot(
       article.title, article.content, article.excerpt || '',
       article.categoryId || article.category?.id || '',
       article.tags?.map((t) => t.id) || [],
       article.featuredImage || '', article.isBreaking, article.status,
       article.showImage !== false,
+      article.publishedAt ? new Date(article.publishedAt).toISOString().slice(0, 16) : '',
     ));
     setFormError('');
     setFieldErrors({});
@@ -256,6 +260,7 @@ export default function ArticlesPage() {
     if (formFeaturedImage) body.featuredImage = formFeaturedImage;
     body.isBreaking = formIsBreaking;
     body.showImage = formShowImage;
+    body.publishedAt = formPublishedAt ? new Date(formPublishedAt).toISOString() : null;
 
     try {
       if (editingId) {
@@ -574,7 +579,21 @@ export default function ArticlesPage() {
             <p className="text-red-600 text-xs mt-1">{fieldErrors.featuredImage.join(', ')}</p>
           )}
 
-          {/* Breaking news toggle + Status */}
+          {/* Publish date + Breaking news toggle + Status */}
+          <div>
+            <label htmlFor="article-published-at" className="block text-sm font-medium text-gray-700 mb-1">
+              Publish date <span className="text-gray-400 font-normal">(shown on the article page)</span>
+            </label>
+            <input
+              id="article-published-at"
+              type="datetime-local"
+              value={formPublishedAt}
+              onChange={(e) => setFormPublishedAt(e.target.value)}
+              className="border rounded px-3 py-2 text-sm"
+            />
+            <p className="text-xs text-gray-400 mt-1">Leave empty to use the publish time automatically.</p>
+          </div>
+
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm">
               <input

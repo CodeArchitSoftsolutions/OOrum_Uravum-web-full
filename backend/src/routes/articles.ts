@@ -29,6 +29,7 @@ const createArticleSchema = z.object({
   showImage: z.boolean().optional(),
   sourceUrl: z.string().url().optional(),
   isBreaking: z.boolean().optional(),
+  publishedAt: z.string().datetime({ offset: true }).optional().nullable(),
   tagIds: z.array(z.string()).optional(),
 });
 
@@ -42,6 +43,7 @@ const updateArticleSchema = z.object({
   sourceUrl: z.string().url().nullable().optional(),
   isBreaking: z.boolean().optional(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional(),
+  publishedAt: z.string().datetime({ offset: true }).optional().nullable(),
   tagIds: z.array(z.string()).optional(),
 });
 
@@ -302,7 +304,7 @@ router.post(
     }
 
     try {
-      const { title, content, excerpt, categoryId, featuredImage, showImage, sourceUrl, isBreaking, tagIds } =
+      const { title, content, excerpt, categoryId, featuredImage, showImage, sourceUrl, isBreaking, publishedAt, tagIds } =
         parsed.data;
 
       // Verify category exists
@@ -328,6 +330,7 @@ router.post(
           featuredImage: featuredImage ?? null,
           showImage: showImage ?? true,
           sourceUrl: sourceUrl ?? null,
+          publishedAt: publishedAt ? new Date(publishedAt) : null,
           authorId: req.user!.userId,
           categoryId,
           tags: tagIds?.length
@@ -421,7 +424,7 @@ router.put(
         return;
       }
 
-      const { title, content, excerpt, categoryId, featuredImage, showImage, sourceUrl, isBreaking, status, tagIds } =
+      const { title, content, excerpt, categoryId, featuredImage, showImage, sourceUrl, isBreaking, status, publishedAt: publishedAtInput, tagIds } =
         parsed.data;
 
       // Verify category if changing
@@ -441,11 +444,14 @@ router.put(
         newSlug = await generateUniqueSlug(title, 'article');
       }
 
-      // Handle publish: set publishedAt when transitioning to PUBLISHED
-      let publishedAt: Date | undefined;
+      // Handle publish date: explicit value wins; on publish transition fall
+      // back to the date already stored (e.g. set while drafting) or now.
       const isPublishing = status === 'PUBLISHED' && existing.status !== 'PUBLISHED';
-      if (isPublishing) {
-        publishedAt = new Date();
+      let publishedAt: Date | null | undefined;
+      if (publishedAtInput !== undefined) {
+        publishedAt = publishedAtInput ? new Date(publishedAtInput) : null;
+      } else if (isPublishing) {
+        publishedAt = existing.publishedAt ?? new Date();
       }
 
       // Update tags if provided

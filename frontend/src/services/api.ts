@@ -507,6 +507,9 @@ export interface VideoPost {
   title: string;
   slug: string;
   description: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  metaKeywords: string | null;
   videoUrl: string;
   thumbnailUrl: string | null;
   platform: string;

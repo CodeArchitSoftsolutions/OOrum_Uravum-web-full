@@ -437,7 +437,10 @@ model VideoPost {
   id          String   @id @default(cuid()) @db.VarChar(30)
   title       String   @db.VarChar(500)
   slug        String   @unique @db.VarChar(500)
-  description String?  @db.Text
+  description String?  @db.MediumText
+  metaTitle       String?     @map("meta_title") @db.VarChar(500)
+  metaDescription String?     @map("meta_description") @db.Text
+  metaKeywords    String?     @map("meta_keywords") @db.VarChar(500)
   videoUrl    String   @map("video_url") @db.VarChar(2048)
   thumbnailUrl String? @map("thumbnail_url") @db.VarChar(2048)
   platform    String   @default("youtube") @db.VarChar(50) // youtube, vimeo, dailymotion, other

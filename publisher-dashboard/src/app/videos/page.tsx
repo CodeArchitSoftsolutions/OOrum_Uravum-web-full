@@ -8,6 +8,8 @@ import Modal from '@/components/ui/Modal';
 import Pagination from '@/components/ui/Pagination';
 import SearchInput from '@/components/ui/SearchInput';
 import CategoryCascadeSelect, { flattenCategoryTree, type CategoryNode } from '@/components/CategoryCascadeSelect';
+import RichTextEditor from '@/components/RichTextEditor';
+import ImageUploadField from '@/components/ImageUploadField';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import { ToastContainer, useToast } from '@/components/Toast';
@@ -30,6 +32,9 @@ interface VideoPost {
   id: string;
   title: string;
   description: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  metaKeywords: string | null;
   videoUrl: string;
   thumbnailUrl: string | null;
   platform: string;
@@ -97,7 +102,13 @@ export default function VideosPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [metaTitle, setMetaTitle] = useState('');
+  const [metaDescription, setMetaDescription] = useState('');
+  const [metaKeywords, setMetaKeywords] = useState('');
+  const [showSeo, setShowSeo] = useState(false);
   const [videoUrl, setVideoUrl] = useState('');
+  const [thumbnailUrl, setThumbnailUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [platform, setPlatform] = useState('youtube');
   const [active, setActive] = useState(true);
   const [order, setOrder] = useState(0);
@@ -156,13 +167,17 @@ export default function VideosPage() {
   }, [fetchVideos, fetchCategories]);
 
   const resetForm = () => {
-    setTitle(''); setDescription(''); setVideoUrl(''); setPlatform('youtube');
+    setTitle(''); setDescription(''); setMetaTitle(''); setMetaDescription(''); setMetaKeywords('');
+    setShowSeo(false); setVideoUrl(''); setThumbnailUrl(''); setPlatform('youtube');
     setActive(true); setOrder(0); setCategoryId(''); setArticleCategoryId(''); setTagIds([]);
     setEditingId(null); setShowForm(false);
   };
 
   const handleEdit = (v: VideoPost) => {
-    setTitle(v.title); setDescription(v.description || ''); setVideoUrl(v.videoUrl);
+    setTitle(v.title); setDescription(v.description || '');
+    setMetaTitle(v.metaTitle || ''); setMetaDescription(v.metaDescription || ''); setMetaKeywords(v.metaKeywords || '');
+    setShowSeo(!!(v.metaTitle || v.metaDescription || v.metaKeywords));
+    setVideoUrl(v.videoUrl); setThumbnailUrl(v.thumbnailUrl || '');
     setPlatform(v.platform); setActive(v.active); setOrder(v.order);
     setCategoryId(v.categoryId || '');
     setArticleCategoryId(v.articleCategoryId || '');
@@ -179,7 +194,9 @@ export default function VideosPage() {
     if (!token) return;
     setSubmitting(true); setError(''); setSuccess('');
     const body = {
-      title, description: description || undefined, videoUrl, platform, active, order,
+      title, description: description || undefined,
+      metaTitle: metaTitle || null, metaDescription: metaDescription || null, metaKeywords: metaKeywords || null,
+      videoUrl, thumbnailUrl: thumbnailUrl || undefined, platform, active, order,
       categoryId: categoryId || null,
       articleCategoryId: articleCategoryId || null,
       tagIds,
@@ -326,8 +343,53 @@ export default function VideosPage() {
             </div>
           )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Brief description of the video" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">Description / Content</label>
+            <RichTextEditor
+              value={description}
+              onChange={setDescription}
+              placeholder="Write a detailed description — headings, lists, images and links supported…"
+              rows={14}
+            />
+            <p className="text-xs text-gray-400 mt-1">Use the toolbar to format text, insert images and links. This content appears on the video page.</p>
+          </div>
+
+          {/* Thumbnail image */}
+          <ImageUploadField
+            label="Thumbnail image (optional)"
+            value={thumbnailUrl}
+            onChange={setThumbnailUrl}
+            onUploadingChange={setUploadingImage}
+            prefer="large"
+          />
+          <p className="text-xs text-gray-400 -mt-2">Leave empty to auto-use the video platform thumbnail (e.g. YouTube).</p>
+
+          {/* Page settings (SEO) */}
+          <div className="border rounded-lg">
+            <button
+              type="button"
+              onClick={() => setShowSeo(!showSeo)}
+              className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
+              aria-expanded={showSeo}
+            >
+              <span>Page settings (SEO)</span>
+              <span className="text-gray-400 text-xs">{showSeo ? '▲' : '▼'}</span>
+            </button>
+            {showSeo && (
+              <div className="px-4 pb-4 space-y-3 border-t pt-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Meta title</label>
+                  <input type="text" value={metaTitle} onChange={(e) => setMetaTitle(e.target.value)} maxLength={500} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Browser/search title (defaults to video title)" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Meta description</label>
+                  <textarea value={metaDescription} onChange={(e) => setMetaDescription(e.target.value)} maxLength={5000} rows={2} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Search result snippet (~155 chars)" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Meta keywords</label>
+                  <input type="text" value={metaKeywords} onChange={(e) => setMetaKeywords(e.target.value)} maxLength={500} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="keyword1, keyword2, …" />
+                </div>
+              </div>
+            )}
           </div>
           {/* Site category: appears on /category/[slug] listings */}
           <div>
@@ -393,7 +455,7 @@ export default function VideosPage() {
             </div>
           </div>
           <div className="flex gap-3 pt-2">
-            <button type="submit" disabled={submitting} className="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50">{submitting ? 'Saving…' : editingId ? 'Update Video' : 'Add Video'}</button>
+            <button type="submit" disabled={submitting || uploadingImage} className="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50">{uploadingImage ? 'Uploading image…' : submitting ? 'Saving…' : editingId ? 'Update Video' : 'Add Video'}</button>
             <button type="button" onClick={resetForm} className="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg text-sm font-medium hover:bg-gray-300">Cancel</button>
           </div>
         </form>
