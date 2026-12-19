@@ -9,6 +9,8 @@ const expectedRoutes = [
   'GET /articles',
   'POST /articles',
   'GET /articles/{idOrSlug}',
+  'GET /articles/{idOrSlug}/related',
+  'POST /articles/{id}/view',
   'PUT /articles/{idOrSlug}',
   'DELETE /articles/{idOrSlug}',
   'GET /categories',

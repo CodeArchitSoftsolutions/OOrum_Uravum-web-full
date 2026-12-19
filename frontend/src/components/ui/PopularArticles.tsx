@@ -16,7 +16,7 @@ export default function PopularArticles() {
   const [articles, setArticles] = useState<Article[]>([]);
 
   useEffect(() => {
-    fetch(`${API_URL}/articles?pageSize=4&status=PUBLISHED`)
+    fetch(`${API_URL}/articles?pageSize=4&sort=most_read&status=PUBLISHED`)
       .then((r) => r.ok ? r.json() : null)
       .then((data: PaginatedResponse<Article> | null) => {
         if (data?.data) setArticles(data.data);
@@ -60,6 +60,12 @@ export default function PopularArticles() {
                   <span>{a.author.name}</span>
                   <span>·</span>
                   <time dateTime={dt}>{fmtDate(dt)}</time>
+                  {!!a.viewCount && (
+                    <>
+                      <span>·</span>
+                      <span title="Views (பார்வைகள்)">{a.viewCount.toLocaleString("en-IN")} views</span>
+                    </>
+                  )}
                 </div>
               </div>
             </article>

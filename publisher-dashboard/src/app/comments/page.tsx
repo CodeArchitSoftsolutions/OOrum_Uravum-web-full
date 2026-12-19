@@ -20,6 +20,7 @@ interface Comment {
   articleId: string;
   createdAt: string;
   article?: { title: string };
+  parent?: { id: string; displayName: string } | null;
 }
 
 interface PaginatedComments {
@@ -217,6 +218,11 @@ export default function CommentsPage() {
                   {c.article?.title && (
                     <span className="text-xs text-blue-600">
                       Article: {c.article.title}
+                    </span>
+                  )}
+                  {c.parent && (
+                    <span className="text-xs text-purple-600">
+                      ↳ Reply to {c.parent.displayName}
                     </span>
                   )}
                 </div>

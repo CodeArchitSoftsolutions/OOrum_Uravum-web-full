@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { VideoPost } from "@/services/api";
+import { stripHtml } from "@/lib/seo";
 
 export function getVideoThumbnail(video: VideoPost): string {
   if (video.thumbnailUrl) return video.thumbnailUrl;
@@ -64,7 +65,7 @@ export default function VideoCard({ video }: { video: VideoPost }) {
         <Link href={`/videos/${video.slug}`} className="block">
           <h3 className="text-base font-bold leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-accent-red transition-colors">{video.title}</h3>
         </Link>
-        {video.description && <p className="mt-1.5 text-xs text-foreground/50 line-clamp-2">{video.description}</p>}
+        {video.description && <p className="mt-1.5 text-xs text-foreground/50 line-clamp-2">{stripHtml(video.description)}</p>}
         {video.tags?.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {video.tags.slice(0, 4).map((t) => (

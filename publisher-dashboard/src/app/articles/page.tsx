@@ -48,6 +48,7 @@ interface Article {
   showImage: boolean;
   featuredImage: string | null;
   publishedAt: string | null;
+  viewCount?: number;
   updatedAt: string;
   author: Author;
   category: Category;
@@ -659,7 +660,7 @@ export default function ArticlesPage() {
       {/* Article list — table stays mounted so column filters remain usable
           even when the current filter set returns zero rows. */}
       {loading ? (
-        <TableSkeleton rows={8} cols={6} />
+        <TableSkeleton rows={8} cols={7} />
       ) : !articles ? (
         <EmptyState message="No articles found." />
       ) : (
@@ -687,13 +688,14 @@ export default function ArticlesPage() {
                     </div>
                   </th>
                   <th className="text-left px-4 py-2">Status</th>
+                  <th className="text-left px-4 py-2">Views</th>
                   <th className="text-left px-4 py-2">Updated</th>
                   <th className="text-left px-4 py-2">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {articles.data.length === 0 && (
-                  <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
+                  <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No records match the current filters.</td></tr>
                 )}
                 {articles.data.map((a) => (
                   <tr key={a.id}>
@@ -715,6 +717,9 @@ export default function ArticlesPage() {
                       ) : (
                         statusBadge(a.status)
                       )}
+                    </td>
+                    <td className="px-4 py-2 text-gray-600">
+                      {(a.viewCount ?? 0).toLocaleString()}
                     </td>
                     <td className="px-4 py-2 text-gray-500">
                       {new Date(a.updatedAt).toLocaleDateString()}

@@ -231,6 +231,7 @@ export const swaggerSpec = {
           { name: 'tag', in: 'query', schema: { type: 'string' }, description: 'Tag slug' },
           { name: 'author', in: 'query', schema: { type: 'string' }, description: 'Author slug' },
           { name: 'isBreaking', in: 'query', schema: { type: 'boolean' } },
+          { name: 'sort', in: 'query', schema: { type: 'string', enum: ['latest', 'most_read'] }, description: "'most_read' orders by view count" },
         ],
         responses: { '200': { description: 'Paginated articles', content: { 'application/json': { schema: { $ref: '#/components/schemas/PaginatedResponse' } } } } },
       },
@@ -240,6 +241,23 @@ export const swaggerSpec = {
         security: [{ BearerAuth: [] }],
         requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['title', 'content', 'categoryId'], properties: { title: { type: 'string' }, content: { type: 'string' }, excerpt: { type: 'string' }, categoryId: { type: 'string' }, tagIds: { type: 'array', items: { type: 'string' } }, featuredImage: { type: 'string' }, isBreaking: { type: 'boolean' }, status: { type: 'string', enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] } } } } } },
         responses: { '201': { description: 'Created', content: { 'application/json': { schema: { $ref: '#/components/schemas/Article' } } } }, '400': { description: 'Validation error' } },
+      },
+    },
+    '/articles/{idOrSlug}/related': {
+      get: {
+        tags: ['Articles'],
+        summary: 'List articles related by shared tags or category',
+        parameters: [{ name: 'idOrSlug', in: 'path', required: true, schema: { type: 'string' }, description: 'Article slug' }],
+        responses: { '200': { description: 'Up to 6 related articles' }, '404': { description: 'Not found' } },
+      },
+    },
+    '/articles/{id}/view': {
+      post: {
+        tags: ['Articles'],
+        summary: 'Record a view (deduplicated per session)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'Article ID' }],
+        requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['sessionId'], properties: { sessionId: { type: 'string' } } } } } },
+        responses: { '200': { description: 'View counted or already counted' }, '400': { description: 'Invalid sessionId' }, '404': { description: 'Not found' } },
       },
     },
     '/articles/{idOrSlug}': {
@@ -385,10 +403,10 @@ export const swaggerSpec = {
       get: { tags: ['Media'], summary: 'Get a media image by ID', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Image bytes', content: { 'image/*': { schema: { type: 'string', format: 'binary' } } } }, '404': { description: 'Media not found' } } },
     },
     '/comments': {
-      post: { tags: ['Comments'], summary: 'Submit a comment for moderation', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['articleId', 'displayName', 'email', 'content'], properties: { articleId: { type: 'string' }, displayName: { type: 'string' }, email: { type: 'string', format: 'email' }, content: { type: 'string' } } } } } }, responses: { '201': { description: 'Comment accepted for moderation' }, '400': { description: 'Validation error' }, '404': { description: 'Article not found' } } },
+      post: { tags: ['Comments'], summary: 'Submit a comment for moderation', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['articleId', 'displayName', 'email', 'content'], properties: { articleId: { type: 'string' }, displayName: { type: 'string' }, email: { type: 'string', format: 'email' }, content: { type: 'string' }, parentId: { type: 'string', description: 'Optional: reply to an approved comment on the same article' } } } } } }, responses: { '201': { description: 'Comment accepted for moderation' }, '400': { description: 'Validation error' }, '404': { description: 'Article not found' } } },
     },
     '/comments/{articleId}': {
-      get: { tags: ['Comments'], summary: 'List approved comments for an article', parameters: [{ name: 'articleId', in: 'path', required: true, schema: { type: 'string' } }, { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } }], responses: { '200': { description: 'Paginated approved comments' } } },
+      get: { tags: ['Comments'], summary: 'List approved comments for an article (flat list with parentId for threading)', parameters: [{ name: 'articleId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Approved comments including parentId' } } },
     },
     '/ingest': {
       post: { tags: ['Ingest'], summary: 'Ingest an article (Admin)', security: [{ BearerAuth: [] }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['title', 'content', 'sourceUrl', 'categoryId', 'authorId'], properties: { title: { type: 'string' }, content: { type: 'string' }, excerpt: { type: 'string' }, sourceUrl: { type: 'string', format: 'uri' }, categoryId: { type: 'string' }, authorId: { type: 'string' }, tagIds: { type: 'array', items: { type: 'string' } }, featuredImage: { type: 'string' }, isBreaking: { type: 'boolean' }, status: { type: 'string', enum: ['DRAFT', 'PUBLISHED'] } } } } } }, responses: { '201': { description: 'Article created' }, '400': { description: 'Validation error or invalid category/author' }, '409': { description: 'Duplicate source URL or title' } } },

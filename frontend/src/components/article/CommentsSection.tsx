@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useUserAuth } from "@/contexts/UserAuthContext";
 import AuthModal from "@/components/ui/AuthModal";
 
@@ -11,18 +11,15 @@ interface Comment {
   displayName: string;
   content: string;
   createdAt: string;
-}
-
-interface PaginatedComments {
-  data: Comment[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
+  parentId: string | null;
 }
 
 interface CommentsSectionProps {
   articleId: string;
+}
+
+interface ThreadNode extends Comment {
+  replies: ThreadNode[];
 }
 
 function formatCommentDate(dateStr: string): string {
@@ -35,44 +32,100 @@ function formatCommentDate(dateStr: string): string {
   });
 }
 
+/** Nest the flat approved list into threads. Orphans (parent rejected or
+ *  beyond the fetch cap) are promoted to top level so no comment disappears. */
+function buildThreads(comments: Comment[]): ThreadNode[] {
+  const byId = new Map<string, ThreadNode>();
+  for (const c of comments) byId.set(c.id, { ...c, replies: [] });
+  const roots: ThreadNode[] = [];
+  for (const node of byId.values()) {
+    const parent = node.parentId ? byId.get(node.parentId) : undefined;
+    if (parent && parent !== node) parent.replies.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+function CommentItem({
+  node,
+  depth,
+  onReply,
+}: {
+  node: ThreadNode;
+  depth: number;
+  onReply: (c: Comment) => void;
+}) {
+  return (
+    <div className={depth > 0 ? "ml-6 border-l-2 border-foreground/10 pl-4" : ""}>
+      <div className="rounded-lg border border-foreground/10 p-4">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="font-semibold">{node.displayName}</span>
+          <span className="text-foreground/40">·</span>
+          <time className="text-foreground/50" dateTime={node.createdAt}>
+            {formatCommentDate(node.createdAt)}
+          </time>
+          <button
+            type="button"
+            onClick={() => onReply(node)}
+            className="ml-auto text-xs font-medium text-blue-600 hover:underline"
+          >
+            Reply (பதிலளி)
+          </button>
+        </div>
+        <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{node.content}</p>
+      </div>
+      {node.replies.length > 0 && (
+        <div className="mt-3 space-y-3">
+          {node.replies.map((r) => (
+            <CommentItem key={r.id} node={r} depth={depth + 1} onReply={onReply} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CommentsSection({ articleId }: CommentsSectionProps) {
   const { user, token, loading: authLoading } = useUserAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [comments, setComments] = useState<Comment[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Form state
+  // Form state — replyTo is the comment being replied to (null = top level)
   const [content, setContent] = useState("");
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  async function fetchComments(p: number) {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/comments/${articleId}?page=${p}`);
-      if (res.ok) {
-        const data: PaginatedComments = await res.json();
-        setComments(data.data);
-        setTotalPages(data.totalPages);
-        setTotal(data.total);
-        setPage(data.page);
-      }
-    } catch {
-      // silently fail
-    } finally {
-      setLoading(false);
-    }
-  }
+  const threads = useMemo(() => buildThreads(comments), [comments]);
 
   useEffect(() => {
-    fetchComments(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/comments/${articleId}`);
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setComments(data.data ?? []);
+        }
+      } catch {
+        // silently fail
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [articleId]);
+
+  function startReply(c: Comment) {
+    setReplyTo(c);
+    setSubmitMessage(null);
+    setSubmitError(null);
+    // scroll the form into view so the reply target is obvious
+    document.getElementById("comment-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -91,12 +144,17 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ articleId, content }),
+        body: JSON.stringify({
+          articleId,
+          content,
+          ...(replyTo ? { parentId: replyTo.id } : {}),
+        }),
       });
 
       if (res.ok) {
         setSubmitMessage("Comment submitted. It will appear after approval. (கருத்து சமர்ப்பிக்கப்பட்டது. அங்கீகரிக்கப்பட்ட பிறகு காண்பிக்கப்படும்.)");
         setContent("");
+        setReplyTo(null);
       } else if (res.status === 401) {
         setSubmitError("Session expired. Please log in again. (உள்நுழைவு காலாவதியானது. மீண்டும் உள்நுழையவும்.)");
       } else {
@@ -112,56 +170,26 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
 
   return (
     <section className="mt-12 border-t border-foreground/10 pt-8">
-      <h2 className="text-2xl font-bold">Comments (கருத்துகள்) {total > 0 && <span className="text-base font-normal text-foreground/50">({total})</span>}</h2>
+      <h2 className="text-2xl font-bold">Comments (கருத்துகள்) {comments.length > 0 && <span className="text-base font-normal text-foreground/50">({comments.length})</span>}</h2>
 
       {/* Comment list */}
       {loading ? (
         <p className="mt-4 text-sm text-foreground/50">Loading... (ஏற்றுகிறது...)</p>
-      ) : comments.length === 0 ? (
+      ) : threads.length === 0 ? (
         <p className="mt-4 text-sm text-foreground/50">No comments yet. (இன்னும் கருத்துகள் இல்லை.)</p>
       ) : (
         <div className="mt-4 space-y-4">
-          {comments.map((c) => (
-            <div key={c.id} className="rounded-lg border border-foreground/10 p-4">
-              <div className="flex items-center gap-2 text-sm">
-                <span className="font-semibold">{c.displayName}</span>
-                <span className="text-foreground/40">·</span>
-                <time className="text-foreground/50" dateTime={c.createdAt}>
-                  {formatCommentDate(c.createdAt)}
-                </time>
-              </div>
-              <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{c.content}</p>
-            </div>
+          {threads.map((c) => (
+            <CommentItem key={c.id} node={c} depth={0} onReply={startReply} />
           ))}
         </div>
       )}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="mt-4 flex items-center gap-2">
-          <button
-            onClick={() => fetchComments(page - 1)}
-            disabled={page <= 1}
-            className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
-          >
-            Previous (முந்தைய)
-          </button>
-          <span className="text-sm text-foreground/60">
-            {page} / {totalPages}
-          </span>
-          <button
-            onClick={() => fetchComments(page + 1)}
-            disabled={page >= totalPages}
-            className="rounded border border-foreground/20 px-3 py-1 text-sm disabled:opacity-40"
-          >
-            Next (அடுத்த)
-          </button>
-        </div>
-      )}
-
       {/* Comment submission */}
-      <div className="mt-8">
-        <h3 className="text-lg font-semibold">Write a Comment (கருத்து எழுதுங்கள்)</h3>
+      <div id="comment-form" className="mt-8">
+        <h3 className="text-lg font-semibold">
+          {replyTo ? `Reply to ${replyTo.displayName} (பதிலளி)` : "Write a Comment (கருத்து எழுதுங்கள்)"}
+        </h3>
 
         {authLoading ? (
           <p className="mt-3 text-sm text-foreground/50">Loading... (ஏற்றுகிறது...)</p>
@@ -170,6 +198,20 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
             <p className="text-sm text-foreground/60">
               <span className="font-medium text-foreground">{user.name}</span>  logged in
             </p>
+            {replyTo && (
+              <div className="flex items-center justify-between rounded border border-foreground/15 bg-foreground/[0.03] px-3 py-2 text-sm">
+                <span className="text-foreground/70">
+                  Replying to <span className="font-medium">{replyTo.displayName}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  className="text-xs font-medium text-blue-600 hover:underline"
+                >
+                  Cancel (ரத்து செய்)
+                </button>
+              </div>
+            )}
             <textarea
               placeholder="Your comment * (உங்கள் கருத்து)"
               value={content}
@@ -185,7 +227,7 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
               disabled={submitting}
               className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {submitting ? "Submitting... (சமர்ப்பிக்கிறது...)" : "Post Comment (கருத்தை சமர்ப்பி)"}
+              {submitting ? "Submitting... (சமர்ப்பிக்கிறது...)" : replyTo ? "Post Reply (பதிலை சமர்ப்பி)" : "Post Comment (கருத்தை சமர்ப்பி)"}
             </button>
 
             {submitMessage && <p className="text-sm text-green-600">{submitMessage}</p>}

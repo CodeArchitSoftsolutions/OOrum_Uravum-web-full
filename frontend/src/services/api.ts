@@ -57,6 +57,7 @@ export interface Article {
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   publishedAt: string | null;
   isBreaking: boolean;
+  viewCount?: number;
   showImage?: boolean;
   featuredImage: string | null;
   author: Pick<Author, 'id' | 'name' | 'slug' | 'profileImage'>;
@@ -171,6 +172,7 @@ export interface GetArticlesParams {
   dateFrom?: string;
   dateTo?: string;
   isBreaking?: boolean;
+  sort?: 'latest' | 'most_read';
 }
 
 export async function getArticles(
@@ -190,6 +192,12 @@ export async function getArticleBySlug(slug: string): Promise<Article> {
 
 export async function getBreakingArticles(): Promise<PaginatedResponse<Article>> {
   return getArticles({ isBreaking: true, status: 'PUBLISHED' });
+}
+
+export async function getRelatedArticles(slug: string): Promise<Article[]> {
+  return fetchApi<Article[]>(`/articles/${encodeURIComponent(slug)}/related`, {
+    next: { revalidate: 60, tags: ['articles'] },
+  });
 }
 
 // ─── Category endpoints ──────────────────────────────────────────────────────

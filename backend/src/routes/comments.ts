@@ -39,6 +39,7 @@ function containsProhibitedContent(text: string): boolean {
 const submitCommentSchema = z.object({
   articleId: z.string().min(1, 'Article ID is required'),
   content: z.string().min(1, 'Comment content is required').max(5000),
+  parentId: z.string().min(1).max(30).optional(),
 });
 
 // ─── POST / — Submit comment (requires public-site login) ────────────────────
@@ -57,7 +58,7 @@ router.post('/', commentLimiter, requireFrontendUser, async (req: FrontendAuthen
   }
 
   try {
-    const { articleId, content } = parsed.data;
+    const { articleId, content, parentId } = parsed.data;
     const user = req.frontendUser!;
 
     // Verify article exists
@@ -67,6 +68,21 @@ router.post('/', commentLimiter, requireFrontendUser, async (req: FrontendAuthen
         error: { code: 'NOT_FOUND', message: 'Article not found' },
       });
       return;
+    }
+
+    // Replies must attach to an approved comment on the same article —
+    // anything else would create an invisible or cross-article thread.
+    if (parentId) {
+      const parent = await prisma.comment.findUnique({
+        where: { id: parentId },
+        select: { articleId: true, status: true },
+      });
+      if (!parent || parent.articleId !== articleId || parent.status !== 'APPROVED') {
+        res.status(400).json({
+          error: { code: 'INVALID_PARENT', message: 'Reply target not found' },
+        });
+        return;
+      }
     }
 
     // Keyword filter: flag if prohibited content detected
@@ -79,6 +95,7 @@ router.post('/', commentLimiter, requireFrontendUser, async (req: FrontendAuthen
         content,
         status: isFlagged ? 'FLAGGED' : 'PENDING',
         articleId,
+        parentId: parentId ?? null,
       },
     });
 
@@ -86,7 +103,7 @@ router.post('/', commentLimiter, requireFrontendUser, async (req: FrontendAuthen
     createAdminNotification({
       type: 'comment_pending',
       title: 'புதிய கருத்து',
-      message: `${user.name} posted a comment${isFlagged ? ' (FLAGGED)' : ''}`,
+      message: `${user.name} posted a comment${parentId ? ' (reply)' : ''}${isFlagged ? ' (FLAGGED)' : ''}`,
       link: '/comments',
     });
 
@@ -134,6 +151,9 @@ router.get(
             article: {
               select: { title: true },
             },
+            parent: {
+              select: { id: true, displayName: true },
+            },
           },
         }),
         prisma.comment.count({ where }),
@@ -149,29 +169,23 @@ router.get(
   },
 );
 
-// ─── GET /:articleId — Get approved comments for article, paginated ──────────
+// ─── GET /:articleId — Get approved comments for article ─────────────────────
+// Returns the full approved thread (flat list with parentId) so the client can
+// nest replies. Moderated comments keep volumes small; 1000 is a hard cap.
 
 router.get('/:articleId', async (req: Request, res: Response) => {
   try {
     const articleId = req.params.articleId as string;
-    const page = Math.max(1, parseInt(req.query.page as string) || 1);
-    const pageSize = 20;
-    const skip = (page - 1) * pageSize;
 
-    const [data, total] = await Promise.all([
-      prisma.comment.findMany({
-        where: { articleId, status: 'APPROVED' },
-        orderBy: { createdAt: 'asc' },
-        skip,
-        take: pageSize,
-        // Never expose commenter email addresses on the public endpoint
-        select: { id: true, displayName: true, content: true, createdAt: true },
-      }),
-      prisma.comment.count({ where: { articleId, status: 'APPROVED' } }),
-    ]);
+    const data = await prisma.comment.findMany({
+      where: { articleId, status: 'APPROVED' },
+      orderBy: { createdAt: 'asc' },
+      take: 1000,
+      // Never expose commenter email addresses on the public endpoint
+      select: { id: true, displayName: true, content: true, createdAt: true, parentId: true },
+    });
 
-    const totalPages = Math.ceil(total / pageSize);
-    res.json({ data, total, page, pageSize, totalPages });
+    res.json({ data, total: data.length, page: 1, pageSize: data.length, totalPages: 1 });
   } catch (err) {
     console.error('[comments] GET /:articleId error:', err);
     res.status(500).json({

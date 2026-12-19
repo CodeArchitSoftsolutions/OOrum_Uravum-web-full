@@ -180,6 +180,7 @@ model Article {
   metaKeywords    String?     @map("meta_keywords") @db.VarChar(500)
   status        ArticleStatus @default(DRAFT)
   isBreaking    Boolean       @default(false) @map("is_breaking")
+  viewCount     Int           @default(0) @map("view_count")
   featuredImage String?       @map("featured_image") @db.VarChar(500)
   showImage     Boolean       @default(true) @map("show_image")
   sourceUrl     String?       @unique @map("source_url") @db.VarChar(2048)
@@ -261,10 +262,28 @@ model Comment {
   status      CommentStatus @default(PENDING)
   articleId   String        @map("article_id") @db.VarChar(30)
   article     Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  parentId    String?       @map("parent_id") @db.VarChar(30)
+  parent      Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Comment[]     @relation("CommentReplies")
   createdAt   DateTime      @default(now()) @map("created_at")
 
   @@index([articleId, status])
+  @@index([parentId])
   @@map("comments")
+}
+
+// ─── ArticleView ─────────────────────────────────────────────────────────────
+// One row per (visitor session, article) — the dedupe record behind
+// Article.viewCount. Stores no IP/user agent; session ids are random UUIDs.
+
+model ArticleView {
+  sessionId String   @map("session_id") @db.VarChar(36)
+  articleId String   @map("article_id") @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([sessionId, articleId])
+  @@index([articleId])
+  @@map("article_views")
 }
 
 // ─── Media ───────────────────────────────────────────────────────────────────

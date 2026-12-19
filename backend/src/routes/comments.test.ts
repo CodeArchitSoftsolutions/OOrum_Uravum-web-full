@@ -177,14 +177,50 @@ describe('POST /api/comments', () => {
     expect(res.body.error.code).toBe('UNAUTHORIZED');
     expect(mockCommentCreate).not.toHaveBeenCalled();
   });
+
+  it('creates a reply when parentId points to an approved comment on the same article', async () => {
+    mockArticleFindUnique.mockResolvedValue({ id: 'art-1' });
+    mockCommentFindUnique.mockResolvedValue({ articleId: 'art-1', status: 'APPROVED' });
+    mockCommentCreate.mockResolvedValue({ ...sampleComment, parentId: 'cmt-parent' });
+
+    const app = createApp();
+    const res = await auth(request(app).post('/api/comments'))
+      .send({ ...validBody, parentId: 'cmt-parent' });
+
+    expect(res.status).toBe(201);
+    expect(mockCommentCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ parentId: 'cmt-parent' }),
+      }),
+    );
+  });
+
+  it('rejects a reply whose parent is missing, on another article, or not approved', async () => {
+    mockArticleFindUnique.mockResolvedValue({ id: 'art-1' });
+
+    for (const parent of [
+      null,
+      { articleId: 'art-2', status: 'APPROVED' },
+      { articleId: 'art-1', status: 'PENDING' },
+    ]) {
+      mockCommentFindUnique.mockResolvedValue(parent);
+
+      const app = createApp();
+      const res = await auth(request(app).post('/api/comments'))
+        .send({ ...validBody, parentId: 'cmt-x' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_PARENT');
+    }
+    expect(mockCommentCreate).not.toHaveBeenCalled();
+  });
 });
 
-// ─── GET /:articleId — Approved comments, paginated ──────────────────────────
+// ─── GET /:articleId — Approved comments (full thread, flat list) ────────────
 
 describe('GET /api/comments/:articleId', () => {
-  it('returns only APPROVED comments with pagination', async () => {
-    mockCommentFindMany.mockResolvedValue([{ ...sampleComment, status: 'APPROVED' }]);
-    mockCommentCount.mockResolvedValue(1);
+  it('returns only APPROVED comments including parentId for threading', async () => {
+    mockCommentFindMany.mockResolvedValue([{ ...sampleComment, status: 'APPROVED', parentId: null }]);
 
     const app = createApp();
     const res = await request(app).get('/api/comments/art-1');
@@ -193,29 +229,15 @@ describe('GET /api/comments/:articleId', () => {
     expect(res.body).toHaveProperty('data');
     expect(res.body).toHaveProperty('total', 1);
     expect(res.body).toHaveProperty('page', 1);
-    expect(res.body).toHaveProperty('pageSize', 20);
     expect(res.body).toHaveProperty('totalPages', 1);
-    // Verify the query filters by APPROVED status
+    // Verify the query filters by APPROVED status and selects parentId
     expect(mockCommentFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { articleId: 'art-1', status: 'APPROVED' },
         orderBy: { createdAt: 'asc' },
+        take: 1000,
+        select: expect.objectContaining({ parentId: true }),
       }),
-    );
-  });
-
-  it('supports pagination via page query param', async () => {
-    mockCommentFindMany.mockResolvedValue([]);
-    mockCommentCount.mockResolvedValue(40);
-
-    const app = createApp();
-    const res = await request(app).get('/api/comments/art-1?page=2');
-
-    expect(res.status).toBe(200);
-    expect(res.body.page).toBe(2);
-    expect(res.body.totalPages).toBe(2);
-    expect(mockCommentFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 20, take: 20 }),
     );
   });
 });

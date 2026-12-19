@@ -16,6 +16,21 @@ import { ToastContainer, useToast } from '@/components/Toast';
 
 interface Paginated<T> { data: T[]; total: number; page: number; pageSize: number; totalPages: number; }
 
+function stripHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 interface VideoCat {
   id: string;
   name: string;
@@ -512,7 +527,7 @@ export default function VideosPage() {
                 </div>
                 <div className="p-4">
                   <h3 className="font-semibold text-sm line-clamp-2 mb-1">{v.title}</h3>
-                  {v.description && <p className="text-xs text-gray-500 line-clamp-2 mb-2">{v.description}</p>}
+                  {v.description && <p className="text-xs text-gray-500 line-clamp-2 mb-2">{stripHtml(v.description)}</p>}
                   {v.tags?.length > 0 && (
                     <div className="flex flex-wrap gap-1 mb-2">
                       {v.tags.map((t) => (

@@ -6,6 +6,8 @@ import { ApiRequestError } from "@/services/api";
 import JsonLd from "@/components/seo/JsonLd";
 import { articleMetaDescription, articleMetaKeywords, articleMetaTitle } from "@/lib/seo";
 import CommentsSection from "@/components/article/CommentsSection";
+import RelatedArticles from "@/components/article/RelatedArticles";
+import ViewTracker from "@/components/article/ViewTracker";
 import { ArticleImage } from "@/components/article/ArticleCard";
 import ShareButtons from "@/components/ui/ShareButtons";
 import Breadcrumb from "@/components/ui/Breadcrumb";
@@ -90,6 +92,7 @@ export default async function ArticleDetailPage({
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <JsonLd article={article} siteUrl={SITE_URL} />
+      <ViewTracker articleId={article.id} />
       <Breadcrumb items={[
         { label: 'Home (முகப்பு)', href: '/' },
         { label: article.category.name, href: `/category/${article.category.slug}` },
@@ -164,6 +167,9 @@ export default async function ArticleDetailPage({
           description={article.excerpt || undefined}
         />
       </div>
+
+      {/* Related articles — same category or shared tags */}
+      <RelatedArticles slug={article.slug} />
 
       {/* Comments section */}
       <CommentsSection articleId={article.id} />

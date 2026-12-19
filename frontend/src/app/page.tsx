@@ -23,6 +23,7 @@ import SponsoredSidebar from '@/components/ui/SponsoredSidebar';
 import CategoryCards from '@/components/ui/CategoryCards';
 import type { CategoryCardItem } from '@/components/ui/CategoryCards';
 import ObituaryPhoto from '@/components/ui/ObituaryPhoto';
+import { stripHtml } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 const PAGE_SIZE = 12;
@@ -279,7 +280,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       id: `v-${v.id}`,
       kind: 'video' as const,
       title: v.title,
-      description: v.description || '',
+      description: v.description ? stripHtml(v.description) : '',
       href: `/videos/${v.slug}`,
       image: videoThumb(v),
       categoryName: v.category?.name || 'Video (வீடியோ)',
@@ -305,7 +306,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       ? {
           title: c.video.title,
           href: `/videos/${c.video.slug}`,
-          excerpt: c.video.description || '',
+          excerpt: c.video.description ? stripHtml(c.video.description) : '',
           image: videoThumb(c.video),
           publishedAt: c.video.publishedAt,
         }

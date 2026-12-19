@@ -1,4 +1,5 @@
-import { Router, Response } from 'express';
+import { Router, Response, Request } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { requireAuth, resolveCmsUser, AuthenticatedRequest, AuthPayload } from '../lib/auth';
@@ -17,6 +18,22 @@ import { ensureArticleSeo } from '../lib/seo';
 import { audit } from '../lib/audit';
 
 const router = Router();
+
+// View pings are anonymous and each unique session/article pair writes a row,
+// so they need a tighter limit than the global public limiter.
+const viewLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Too many view pings.' },
+    });
+  },
+});
+
+const SESSION_ID_RE = /^[0-9a-fA-F-]{36}$/;
 
 // ─── Zod Schemas ─────────────────────────────────────────────────────────────
 
@@ -99,7 +116,8 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize as string) || 10));
     const skip = (page - 1) * pageSize;
 
-    const { category, tag, author, status, dateFrom, dateTo, search, categoryId, authorId } = req.query;
+    const { category, tag, author, status, dateFrom, dateTo, search, categoryId, authorId, sort } = req.query;
+    const sortBy = sort === 'most_read' ? 'most_read' : 'latest';
 
     // Verified CMS identity — a bare Authorization header proves nothing.
     const cmsUser = cmsUserFrom(req);
@@ -107,7 +125,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     // Build cache key (only anonymous/PUBLISHED queries are cached)
     const cacheKey = buildCacheKey('articles:list', {
       page, pageSize, category, tag, author, status: cmsUser ? status : undefined, dateFrom, dateTo,
-      search, categoryId, authorId,
+      search, categoryId, authorId, sort: sortBy,
     });
 
     if (!cmsUser) {
@@ -198,7 +216,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       prisma.article.findMany({
         where,
         include: articleInclude,
-        orderBy: { publishedAt: 'desc' },
+        orderBy: sortBy === 'most_read'
+          ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }]
+          : { publishedAt: 'desc' },
         skip,
         take: pageSize,
       }),
@@ -279,6 +299,119 @@ router.get('/:slug', async (req: AuthenticatedRequest, res: Response) => {
     console.error('[articles] GET /:slug error:', err);
     res.status(500).json({
       error: { code: 'INTERNAL_ERROR', message: 'Failed to fetch article' },
+    });
+  }
+});
+
+
+// ─── GET /:slug/related — Articles sharing tags or category ──────────────────
+
+router.get('/:slug/related', async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+
+    const article = await prisma.article.findUnique({
+      where: { slug },
+      include: { tags: { select: { tagId: true } } },
+    });
+
+    if (!article || article.status !== 'PUBLISHED') {
+      res.status(404).json({
+        error: { code: 'NOT_FOUND', message: 'Article not found' },
+      });
+      return;
+    }
+
+    const tagIds = article.tags.map((t) => t.tagId);
+    const candidates = await prisma.article.findMany({
+      where: {
+        status: 'PUBLISHED',
+        id: { not: article.id },
+        OR: [
+          { categoryId: article.categoryId },
+          ...(tagIds.length ? [{ tags: { some: { tagId: { in: tagIds } } } }] : []),
+        ],
+      },
+      include: {
+        ...articleInclude,
+        tags: { include: { tag: { select: { id: true, name: true, slug: true } } } },
+      },
+      take: 40,
+    });
+
+    // Score: shared tags count double, same category counts once; newest wins ties.
+    const tagSet = new Set(tagIds);
+    const scored = candidates
+      .map((a) => {
+        const sharedTags = a.tags.filter((at) => tagSet.has(at.tagId)).length;
+        const sameCategory = a.categoryId === article.categoryId ? 1 : 0;
+        return { article: a, score: sharedTags * 2 + sameCategory };
+      })
+      .sort((x, y) =>
+        y.score - x.score ||
+        new Date(y.article.publishedAt ?? 0).getTime() - new Date(x.article.publishedAt ?? 0).getTime());
+
+    res.json(scored.slice(0, 6).map(({ article: a }) => serializeArticle(a)));
+  } catch (err) {
+    console.error('[articles] GET /:slug/related error:', err);
+    res.status(500).json({
+      error: { code: 'INTERNAL_ERROR', message: 'Failed to fetch related articles' },
+    });
+  }
+});
+
+
+// ─── POST /:id/view — Count one view per visitor session ────────────────────
+
+router.post('/:id/view', viewLimiter, async (req: Request, res: Response) => {
+  try {
+    const id = req.params.id as string;
+    const sessionId = typeof req.body?.sessionId === 'string' && SESSION_ID_RE.test(req.body.sessionId)
+      ? req.body.sessionId
+      : null;
+
+    if (!sessionId) {
+      res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'A valid sessionId is required' },
+      });
+      return;
+    }
+
+    const article = await prisma.article.findUnique({
+      where: { id },
+      select: { id: true, status: true, viewCount: true },
+    });
+
+    // Drafts/archived articles are not countable and don't leak existence.
+    if (!article || article.status !== 'PUBLISHED') {
+      res.status(404).json({
+        error: { code: 'NOT_FOUND', message: 'Article not found' },
+      });
+      return;
+    }
+
+    try {
+      await prisma.articleView.create({ data: { sessionId, articleId: id } });
+    } catch (err) {
+      // P2002 = this session already viewed the article — not a new view.
+      if ((err as { code?: string }).code === 'P2002') {
+        res.json({ counted: false, viewCount: article.viewCount });
+        return;
+      }
+      throw err;
+    }
+
+    const updated = await prisma.article.update({
+      where: { id },
+      data: { viewCount: { increment: 1 } },
+      select: { viewCount: true },
+    });
+
+    res.json({ counted: true, viewCount: updated.viewCount });
+  } catch (err) {
+    console.error('[articles] POST /:id/view error:', err);
+    res.status(500).json({
+      error: { code: 'INTERNAL_ERROR', message: 'Failed to record view' },
     });
   }
 });
