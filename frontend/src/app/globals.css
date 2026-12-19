@@ -12,6 +12,17 @@
   --nav-bg: var(--primary-dark);
   --section-border: var(--accent-red);
   --muted: #6b7280;
+
+  /* Configurable surfaces — each falls back to the base palette so existing
+     themeColors payloads keep working unchanged. */
+  --header-bg: var(--primary-dark);
+  --header-text: #ffffff;
+  --nav-text: #ffffff;
+  --footer-bg: var(--primary-dark);
+  --footer-text: #ffffff;
+  --hub-bg: var(--nav-bg);
+  --hub-title: #ffffff;
+  --hub-text: #ffffff;
 }
 
 @theme inline {
@@ -22,13 +33,21 @@
   --color-link-blue:    var(--link-blue);
   --color-card-bg:      var(--card-bg);
   --color-nav-bg:       var(--nav-bg);
+  --color-header-bg:    var(--header-bg);
+  --color-header-text:  var(--header-text);
+  --color-nav-text:     var(--nav-text);
+  --color-footer-bg:    var(--footer-bg);
+  --color-footer-text:  var(--footer-text);
+  --color-hub-bg:       var(--hub-bg);
+  --color-hub-title:    var(--hub-title);
+  --color-hub-text:     var(--hub-text);
   --font-sans: var(--font-noto-sans-tamil), var(--font-mukta-malar),
                "Noto Sans Tamil", "Mukta Malar", sans-serif;
 }
 
 /* ── Featured hub card background (site green palette) ─────────────────────── */
 .bg-hub-gradient {
-  background-image: radial-gradient(ellipse at center, var(--nav-bg) 0%, var(--primary-dark) 100%);
+  background-image: radial-gradient(ellipse at center, var(--hub-bg) 0%, var(--primary-dark) 100%);
 }
 
 /* ── Base ──────────────────────────────────────────────────────────────────

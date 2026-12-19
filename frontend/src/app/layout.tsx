@@ -8,7 +8,7 @@ import ScrollToTop from "@/components/ui/ScrollToTop";
 import { UserAuthProvider } from "@/contexts/UserAuthContext";
 import ForcePasswordChangeGate from "@/components/ui/ForcePasswordChangeGate";
 import { SiteSettingsPreviewProvider } from "@/contexts/SiteSettingsPreviewContext";
-import { getCategories, getSiteSettings, getHomeLayout, parseThemeColors, DEFAULT_LOGO_SRC } from "@/services/api";
+import { getCategories, getSiteSettings, getHomeLayout, parseThemeColors, themeCssVariables, DEFAULT_LOGO_SRC } from "@/services/api";
 import type { Category, SiteSettings } from "@/services/api";
 import GoogleAnalytics from "@/components/ui/GoogleAnalytics";
 import "./globals.css";
@@ -65,7 +65,8 @@ export async function generateViewport(): Promise<Viewport> {
   let themeColor = '#285430';
   try {
     const settings = await getSiteSettings();
-    themeColor = parseThemeColors(settings.themeColors)?.primaryDark ?? themeColor;
+    const colors = parseThemeColors(settings.themeColors);
+    themeColor = colors?.headerBg ?? colors?.primaryDark ?? themeColor;
   } catch (error) {
     console.error('[layout] Failed to load viewport theme color:', error);
   }
@@ -98,6 +99,9 @@ export default async function RootLayout({
     }),
   ]);
   const initialThemeColors = parseThemeColors(settings.themeColors);
+  // Emit configured colors as inline CSS vars on <html> so the first paint
+  // already uses the site theme — no flash of default colors before hydration.
+  const themeStyle = themeCssVariables(initialThemeColors) as React.CSSProperties;
   const popularArticlesSection = homeLayout.find((s) => s.id === 'popularArticles');
   const showPopularArticles = popularArticlesSection ? popularArticlesSection.visible : true;
   // Logo is hardcoded to the bundled palm emblem — dashboard uploads no longer override it.
@@ -108,6 +112,7 @@ export default async function RootLayout({
     <html
       lang="ta"
       dir="ltr"
+      style={themeStyle}
       className={`${notoSansTamil.variable} ${muktaMalar.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">

@@ -14,6 +14,15 @@ interface ThemeColors {
   background: string;
   foreground: string;
   cardBg: string;
+  headerBg: string;
+  headerText: string;
+  navBg: string;
+  navText: string;
+  footerBg: string;
+  footerText: string;
+  hubBg: string;
+  hubTitle: string;
+  hubText: string;
 }
 
 const DEFAULT_COLORS: ThemeColors = {
@@ -22,6 +31,15 @@ const DEFAULT_COLORS: ThemeColors = {
   background: '#F5EFE3',
   foreground: '#171717',
   cardBg: '#ffffff',
+  headerBg: '#285430',
+  headerText: '#ffffff',
+  navBg: '#285430',
+  navText: '#ffffff',
+  footerBg: '#285430',
+  footerText: '#ffffff',
+  hubBg: '#285430',
+  hubTitle: '#ffffff',
+  hubText: '#ffffff',
 };
 
 const DEFAULT_SITE_TITLE = 'OORUM URAVUM';
@@ -322,7 +340,7 @@ export default function SettingsPage() {
           <h2 className="text-lg font-semibold border-b pb-2">Theme Colors</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             {([
-              { key: 'primaryDark' as const, label: 'Primary Dark (Header/Nav)' },
+              { key: 'primaryDark' as const, label: 'Primary Dark (fallback)' },
               { key: 'accentRed' as const, label: 'Accent Color (Buttons/Badges)' },
               { key: 'background' as const, label: 'Background' },
               { key: 'foreground' as const, label: 'Text Color' },
@@ -337,6 +355,80 @@ export default function SettingsPage() {
               </div>
             ))}
           </div>
+
+          <div>
+            <h3 className="text-sm font-semibold mb-1">Header</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {([
+                { key: 'headerBg' as const, label: 'Header Background' },
+                { key: 'headerText' as const, label: 'Header Text' },
+              ]).map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium mb-1">{label}</label>
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={colors[key]} onChange={updateColor(key)} className="w-8 h-8 rounded border cursor-pointer" />
+                    <input value={colors[key]} onChange={updateColor(key)} className="flex-1 border rounded px-2 py-1 text-xs font-mono" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold mb-1">Navigation Bar</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {([
+                { key: 'navBg' as const, label: 'Menubar Background' },
+                { key: 'navText' as const, label: 'Menubar Text' },
+              ]).map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium mb-1">{label}</label>
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={colors[key]} onChange={updateColor(key)} className="w-8 h-8 rounded border cursor-pointer" />
+                    <input value={colors[key]} onChange={updateColor(key)} className="flex-1 border rounded px-2 py-1 text-xs font-mono" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold mb-1">Footer</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {([
+                { key: 'footerBg' as const, label: 'Footer Background' },
+                { key: 'footerText' as const, label: 'Footer Text' },
+              ]).map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium mb-1">{label}</label>
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={colors[key]} onChange={updateColor(key)} className="w-8 h-8 rounded border cursor-pointer" />
+                    <input value={colors[key]} onChange={updateColor(key)} className="flex-1 border rounded px-2 py-1 text-xs font-mono" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold mb-1">Featured Hub</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {([
+                { key: 'hubBg' as const, label: 'Hub Background' },
+                { key: 'hubTitle' as const, label: 'Hub Title' },
+                { key: 'hubText' as const, label: 'Hub Text' },
+              ]).map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium mb-1">{label}</label>
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={colors[key]} onChange={updateColor(key)} className="w-8 h-8 rounded border cursor-pointer" />
+                    <input value={colors[key]} onChange={updateColor(key)} className="flex-1 border rounded px-2 py-1 text-xs font-mono" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <button type="button" onClick={() => setColors(DEFAULT_COLORS)} className="text-xs text-gray-500 hover:text-gray-700 underline">Reset to defaults</button>
         </section>
 

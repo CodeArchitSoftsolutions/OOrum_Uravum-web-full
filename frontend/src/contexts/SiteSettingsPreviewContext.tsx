@@ -46,6 +46,7 @@ function isSiteSettingsPreview(value: unknown): value is SiteSettingsPreview {
     && !!colors
     && ['primaryDark', 'accentRed', 'background', 'foreground', 'cardBg']
       .every((key) => typeof colors[key] === 'string' && /^#[\da-f]{6}$/i.test(colors[key] as string))
+    && Object.values(colors).every((v) => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v))
     && typeof settings.analyticsId === 'string'
     && settings.analyticsId.length <= 64;
 }

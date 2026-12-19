@@ -36,7 +36,7 @@ function ImageGlyph() {
       stroke="currentColor"
       strokeWidth={1.5}
       aria-hidden="true"
-      className="h-8 w-8 text-white/30"
+      className="h-8 w-8 text-hub-text/30"
     >
       <path
         strokeLinecap="round"
@@ -51,7 +51,7 @@ function FallbackTile({ label }: { label: string }) {
   return (
     <span className="flex h-full w-full flex-col items-center justify-center gap-2 bg-primary-dark px-3 text-center">
       <ImageGlyph />
-      <span className="line-clamp-2 text-[11px] font-semibold text-white/50">{label}</span>
+      <span className="line-clamp-2 text-[11px] font-semibold text-hub-text/50">{label}</span>
     </span>
   );
 }
@@ -77,7 +77,7 @@ function HubPostCard({ post }: { post: HubPost }) {
   );
 
   return (
-    <article className="group flex h-full flex-col rounded-2xl border border-white/10 bg-primary-dark p-4 transition-colors hover:border-accent-red/50">
+    <article className="group flex h-full flex-col rounded-2xl border border-hub-text/10 bg-hub-bg p-4 transition-colors hover:border-accent-red/50">
       <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black/45">
         {isPlayable && playing ? (
           <iframe
@@ -94,7 +94,7 @@ function HubPostCard({ post }: { post: HubPost }) {
             type="button"
             onClick={() => setPlaying(true)}
             aria-label={`Play video: ${post.title} (காணொளியை இயக்கு)`}
-            className="absolute inset-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2 focus-visible:ring-offset-primary-dark"
+            className="absolute inset-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2 focus-visible:ring-offset-hub-bg"
           >
             {media}
             <span className="absolute inset-0 bg-black/35 transition-colors group-hover:bg-black/50" />
@@ -107,7 +107,7 @@ function HubPostCard({ post }: { post: HubPost }) {
         ) : (
           <Link
             href={post.href}
-            className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2 focus-visible:ring-offset-primary-dark"
+            className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2 focus-visible:ring-offset-hub-bg"
           >
             {media}
             <span className="absolute inset-0 bg-black/20 transition-colors group-hover:bg-black/40" />
@@ -120,21 +120,21 @@ function HubPostCard({ post }: { post: HubPost }) {
           {post.categoryName}
         </span>
         {fmtDate(post.publishedAt) && (
-          <span className="shrink-0 text-[10px] text-white/40">{fmtDate(post.publishedAt)}</span>
+          <span className="shrink-0 text-[10px] text-hub-text/40">{fmtDate(post.publishedAt)}</span>
         )}
       </div>
 
       <h4 className="mt-2 line-clamp-2 text-lg font-bold leading-snug sm:text-xl">
         <Link
           href={post.href}
-          className="text-white transition-colors hover:text-accent-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red"
+          className="text-hub-title transition-colors hover:text-accent-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red"
         >
           {post.title}
         </Link>
       </h4>
 
       {post.description && (
-        <p className="mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-white/60">
+        <p className="mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-hub-text/60">
           {post.description}
         </p>
       )}
@@ -201,16 +201,16 @@ export default function FeaturedHub({ posts = [] }: { posts?: HubPost[] }) {
   return (
     // Padding steps down on phones: 32px of shell padding plus the inner card's
     // own padding left only ~232px of usable width inside a 360px screen.
-    <div className="rounded-3xl border border-white/10 bg-hub-gradient p-4 shadow-lg sm:p-6 lg:p-10">
+    <div className="rounded-3xl border border-hub-text/10 bg-hub-gradient p-4 shadow-lg sm:p-6 lg:p-10">
       <span className="inline-block rounded-full bg-accent-red px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
         Featured Hub
       </span>
 
-      <h2 className="mt-5 text-2xl font-extrabold leading-tight text-white sm:text-3xl lg:text-4xl">
+      <h2 className="mt-5 text-2xl font-extrabold leading-tight text-hub-title sm:text-3xl lg:text-4xl">
         Tamil civilization, culture and history (தமிழ் நாகரிகம், பண்பாடு மற்றும் வரலாறு)
       </h2>
 
-      <p className="mt-4 text-base leading-relaxed text-white/70 sm:text-lg">
+      <p className="mt-4 text-base leading-relaxed text-hub-text/70 sm:text-lg">
         Explore centuries of rich Tamil literature, sovereign kingdoms, ancient architecture,
         community tribes, and documentary archives preserving the legacy of Tamil people
         worldwide.
@@ -218,7 +218,7 @@ export default function FeaturedHub({ posts = [] }: { posts?: HubPost[] }) {
 
       {posts.length > 0 && (
         <>
-          <div className="my-7 h-px w-full bg-white/15" aria-hidden="true" />
+          <div className="my-7 h-px w-full bg-hub-text/15" aria-hidden="true" />
 
           <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.18em] text-accent-red">
             <span className="h-2 w-2 rounded-full bg-accent-red" aria-hidden="true" />

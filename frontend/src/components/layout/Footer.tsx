@@ -104,7 +104,7 @@ export default function Footer({
   const activeSocials = Object.entries(displaySocialLinks).filter(([, url]) => !!url);
 
   return (
-    <footer className="bg-primary-dark text-white mt-auto">
+    <footer className="bg-footer-bg text-footer-text mt-auto">
       {/* Main footer body */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
@@ -124,11 +124,11 @@ export default function Footer({
                 }}
                 className="h-24 w-auto max-w-[320px] object-contain shrink-0" />
               <div>
-                <span className="block text-xl font-extrabold text-white tracking-wide">{displaySiteName}</span>
-                <span className="block text-[11px] text-white/45 mt-0.5">{displayTagline}</span>
+                <span className="block text-xl font-extrabold text-footer-text tracking-wide">{displaySiteName}</span>
+                <span className="block text-[11px] text-footer-text/45 mt-0.5">{displayTagline}</span>
               </div>
             </Link>
-            <p className="text-sm text-white/55 leading-relaxed max-w-sm">{displayDescription}</p>
+            <p className="text-sm text-footer-text/55 leading-relaxed max-w-sm">{displayDescription}</p>
             {/* Social icons */}
             {activeSocials.length > 0 && (
               <div className="flex gap-2.5 mt-5 flex-wrap">
@@ -137,7 +137,7 @@ export default function Footer({
                   return (
                     <a key={platform} href={url} target="_blank" rel="noopener noreferrer"
                       aria-label={`Follow us on ${icon?.label || platform} (${icon?.label || platform}-இல் எங்களைப் பின்தொடரவும்)`}
-                      className="flex items-center justify-center w-11 h-11 rounded-full bg-white/8 text-white/60 hover:bg-accent-red hover:text-white transition-all">
+                      className="flex items-center justify-center w-11 h-11 rounded-full bg-footer-text/8 text-footer-text/60 hover:bg-accent-red hover:text-white transition-all">
                       {icon?.svg ?? <span className="text-xs font-bold uppercase">{platform.slice(0,2)}</span>}
                     </a>
                   );
@@ -148,7 +148,7 @@ export default function Footer({
 
           {/* Quick links */}
           <div>
-            <h3 className="text-[13px] font-extrabold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
+            <h3 className="text-[13px] font-extrabold text-footer-text uppercase tracking-wider mb-4 flex items-center gap-2">
               <span className="w-1 h-4 bg-accent-red rounded-full inline-block" />
               Links (இணைப்புகள்)
             </h3>
@@ -156,7 +156,7 @@ export default function Footer({
               {quickLinks.slice(0, 5).map((l) => (
                 <li key={l.href}>
                   <Link href={l.href}
-                    className="text-sm text-white/55 hover:text-white hover:translate-x-0.5 transition-all inline-flex items-center gap-1.5">
+                    className="text-sm text-footer-text/55 hover:text-footer-text hover:translate-x-0.5 transition-all inline-flex items-center gap-1.5">
                     <span className="text-accent-red text-[11px]">▶</span>{l.label}
                   </Link>
                 </li>
@@ -166,7 +166,7 @@ export default function Footer({
 
           {/* More links */}
           <div>
-            <h3 className="text-[13px] font-extrabold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
+            <h3 className="text-[13px] font-extrabold text-footer-text uppercase tracking-wider mb-4 flex items-center gap-2">
               <span className="w-1 h-4 bg-accent-red rounded-full inline-block" />
               More (மேலும்)
             </h3>
@@ -174,7 +174,7 @@ export default function Footer({
               {quickLinks.slice(5).map((l) => (
                 <li key={l.href}>
                   <Link href={l.href}
-                    className="text-sm text-white/55 hover:text-white transition-colors inline-flex items-center gap-1.5">
+                    className="text-sm text-footer-text/55 hover:text-footer-text transition-colors inline-flex items-center gap-1.5">
                     <span className="text-accent-red text-[11px]">▶</span>{l.label}
                   </Link>
                 </li>
@@ -186,15 +186,15 @@ export default function Footer({
       </div>
 
       {/* Bottom bar */}
-      <div className="border-t border-white/10">
+      <div className="border-t border-footer-text/10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4">
           <VisitorStats />
-          <div className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/35">
+          <div className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-footer-text/35">
             <p>Copyright © {new Date().getFullYear()} {siteName}. All rights reserved (அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை).</p>
             <p>
               Developed by (உருவாக்கியது){' '}
               <a href="https://casoftsolutions.cyvok.com/" target="_blank" rel="noopener noreferrer"
-                className="text-white/55 hover:text-white underline-offset-2 hover:underline transition-colors">
+                className="text-footer-text/55 hover:text-footer-text underline-offset-2 hover:underline transition-colors">
                 CASoftSolution
               </a>
             </p>

@@ -1,16 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getSiteSettings, parseThemeColors } from '@/services/api';
+import { getSiteSettings, parseThemeColors, themeCssVariables } from '@/services/api';
+import type { ThemeColors } from '@/services/api';
 import { useSiteSettingsPreview } from '@/contexts/SiteSettingsPreviewContext';
-
-interface ThemeColors {
-  primaryDark: string;
-  accentRed: string;
-  background: string;
-  foreground: string;
-  cardBg: string;
-}
 
 export default function ThemeProvider({ children, initialColors }: { children: React.ReactNode; initialColors?: ThemeColors | null }) {
   const [colors, setColors] = useState<ThemeColors | null>(initialColors || null);
@@ -29,11 +22,9 @@ export default function ThemeProvider({ children, initialColors }: { children: R
   useEffect(() => {
     if (!activeColors) return;
     const root = document.documentElement;
-    root.style.setProperty('--primary-dark', activeColors.primaryDark);
-    root.style.setProperty('--accent-red', activeColors.accentRed);
-    root.style.setProperty('--background', activeColors.background);
-    root.style.setProperty('--foreground', activeColors.foreground);
-    root.style.setProperty('--card-bg', activeColors.cardBg);
+    for (const [name, value] of Object.entries(themeCssVariables(activeColors))) {
+      root.style.setProperty(name, value);
+    }
   }, [activeColors]);
 
   return <>{children}</>;

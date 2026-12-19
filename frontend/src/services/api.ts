@@ -464,19 +464,54 @@ export interface ThemeColors {
   background: string;
   foreground: string;
   cardBg: string;
+  /** Optional per-surface overrides — absent keys fall back to the base palette via CSS vars. */
+  headerBg?: string;
+  headerText?: string;
+  navBg?: string;
+  navText?: string;
+  footerBg?: string;
+  footerText?: string;
+  hubBg?: string;
+  hubTitle?: string;
+  hubText?: string;
 }
+
+const THEME_COLOR_KEYS = [
+  'primaryDark', 'accentRed', 'background', 'foreground', 'cardBg',
+  'headerBg', 'headerText', 'navBg', 'navText',
+  'footerBg', 'footerText', 'hubBg', 'hubTitle', 'hubText',
+] as const;
+
+const THEME_VAR_NAMES: Record<(typeof THEME_COLOR_KEYS)[number], string> = {
+  primaryDark: '--primary-dark',
+  accentRed: '--accent-red',
+  background: '--background',
+  foreground: '--foreground',
+  cardBg: '--card-bg',
+  headerBg: '--header-bg',
+  headerText: '--header-text',
+  navBg: '--nav-bg',
+  navText: '--nav-text',
+  footerBg: '--footer-bg',
+  footerText: '--footer-text',
+  hubBg: '--hub-bg',
+  hubTitle: '--hub-title',
+  hubText: '--hub-text',
+};
+
+const isHexColor = (color: unknown): color is string => (
+  typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)
+);
 
 function isThemeColors(value: unknown): value is ThemeColors {
   if (typeof value !== 'object' || value === null) return false;
   const colors = value as Record<string, unknown>;
-  const isHexColor = (color: unknown): color is string => (
-    typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)
-  );
-  return isHexColor(colors.primaryDark)
-    && isHexColor(colors.accentRed)
-    && isHexColor(colors.background)
-    && isHexColor(colors.foreground)
-    && isHexColor(colors.cardBg);
+  return THEME_COLOR_KEYS.every((key) => {
+    const v = colors[key];
+    // The original five keys are required; surface overrides are optional.
+    if (v === undefined) return !['primaryDark', 'accentRed', 'background', 'foreground', 'cardBg'].includes(key);
+    return isHexColor(v);
+  });
 }
 
 export function parseThemeColors(value: string | undefined): ThemeColors | null {
@@ -487,6 +522,21 @@ export function parseThemeColors(value: string | undefined): ThemeColors | null 
   } catch {
     return null;
   }
+}
+
+/**
+ * Maps configured theme colors to CSS custom properties. Only keys present in
+ * the payload are emitted — globals.css supplies the fallback chain, so a
+ * partial themeColors JSON never produces `var(--undefined)`.
+ */
+export function themeCssVariables(colors: ThemeColors | null | undefined): Record<string, string> {
+  if (!colors) return {};
+  const vars: Record<string, string> = {};
+  for (const key of THEME_COLOR_KEYS) {
+    const value = colors[key];
+    if (isHexColor(value)) vars[THEME_VAR_NAMES[key]] = value;
+  }
+  return vars;
 }
 
 export async function getThemeColors(): Promise<ThemeColors | null> {
