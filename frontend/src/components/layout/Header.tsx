@@ -290,6 +290,7 @@ export default function Header({
   }, [flatCategories]);
   const [siteName,      setSiteName]      = useState(initialSiteName || DEFAULT_SITE_NAME);
   const [tagline,       setTagline]       = useState(initialTagline || DEFAULT_TAGLINE);
+  const [ticker,        setTicker]        = useState('');
   const [headerAds,     setHeaderAds]     = useState<HeaderAd[]>([]);
   const preview = useSiteSettingsPreview();
   const { user, logout } = useUserAuth();
@@ -297,6 +298,15 @@ export default function Header({
   const userMenuRef = useRef<HTMLDivElement>(null);
   const displaySiteName = preview?.siteTitle ?? siteName;
   const displayTagline = preview?.siteTagline ?? tagline;
+  const displayTicker = (preview?.headerTicker ?? ticker).trim();
+  // One marquee chunk must be wider than the viewport or the -50% loop jumps.
+  // Repeat the text (with separators) until it clears ~600 characters.
+  const tickerChunk = useMemo(() => {
+    if (!displayTicker) return '';
+    const sep = '  ✦  ';
+    const reps = Math.max(3, Math.ceil(600 / Math.max(1, displayTicker.length)));
+    return Array.from({ length: reps }, () => displayTicker).join(sep) + sep;
+  }, [displayTicker]);
   // Logo is hardcoded to the bundled palm emblem — dashboard uploads/previews are ignored.
   const displayHeaderLogo = DEFAULT_LOGO_SRC;
 
@@ -385,6 +395,7 @@ export default function Header({
     getSiteSettings().then((s) => {
       if (s.siteTitle)   setSiteName(s.siteTitle);
       if (s.siteTagline) setTagline(s.siteTagline);
+      setTicker(s.headerTicker ?? '');
     }).catch(() => {});
     fetch(`${API_URL}/ads`)
       .then((r) => r.json())
@@ -435,8 +446,19 @@ export default function Header({
 
       {/* ── Row 1: top utility bar ─────────────────────────────────────────── */}
       <div className="bg-header-bg">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-4 text-[11px] text-header-text/55">
-          <span className="hidden sm:block">{dateStr}</span>
+        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-1.5 text-[11px] text-header-text/55 sm:px-6 lg:px-8">
+          <span className="hidden shrink-0 sm:block">{dateStr}</span>
+          {displayTicker && (
+            <div className="ticker-viewport min-w-0 flex-1" role="marquee" aria-label="Announcement (அறிவிப்பு)">
+              <div className="ticker-track text-header-text/70">
+                {[0, 1].map((copy) => (
+                  <span key={copy} aria-hidden={copy === 1 || undefined} className="shrink-0">
+                    {tickerChunk}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

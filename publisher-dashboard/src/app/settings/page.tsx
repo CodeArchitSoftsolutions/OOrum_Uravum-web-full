@@ -109,6 +109,7 @@ export default function SettingsPage() {
   const [siteTitle, setSiteTitle] = useState('');
   const [siteTagline, setSiteTagline] = useState('');
   const [siteDescription, setSiteDescription] = useState('');
+  const [headerTicker, setHeaderTicker] = useState('');
 
   // Social
   const [socialFacebook, setSocialFacebook] = useState('');
@@ -159,6 +160,7 @@ export default function SettingsPage() {
     },
     themeColors: colors,
     analyticsId,
+    headerTicker,
   }), [
     siteTitle,
     siteTagline,
@@ -172,6 +174,7 @@ export default function SettingsPage() {
     socialTelegram,
     colors,
     analyticsId,
+    headerTicker,
   ]);
 
   useEffect(() => {
@@ -246,6 +249,7 @@ export default function SettingsPage() {
         setSiteTagline(map['siteTagline'] || '');
         setSiteDescription(map['siteDescription'] || '');
         setAnalyticsId(map['analyticsId'] || '');
+        setHeaderTicker(map['headerTicker'] || '');
         setVisitorMonitoring(map['visitorMonitoring'] === 'on');
         setHeaderLogo(map['headerLogo'] || '');
         setFooterLogo(map['footerLogo'] || '');
@@ -326,6 +330,7 @@ export default function SettingsPage() {
             siteTagline,
             siteDescription,
             analyticsId,
+            headerTicker,
             headerLogo,
             footerLogo,
             socialLinks: JSON.stringify({
@@ -410,6 +415,11 @@ export default function SettingsPage() {
           <div>
             <label className="block text-sm font-medium mb-1">Description</label>
             <textarea value={siteDescription} onChange={(e) => setSiteDescription(e.target.value)} rows={3} className="w-full border rounded px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Header Ticker Text</label>
+            <input value={headerTicker} onChange={(e) => setHeaderTicker(e.target.value)} placeholder="Announcement shown as a scrolling ticker in the header top bar — leave empty to hide" className="w-full border rounded px-3 py-2 text-sm" />
+            <p className="text-xs text-gray-500 mt-1">Appears in the thin bar above the logo, next to the date. Supports Tamil text.</p>
           </div>
         </section>
 

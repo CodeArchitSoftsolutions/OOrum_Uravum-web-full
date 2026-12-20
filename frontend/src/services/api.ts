@@ -373,6 +373,7 @@ export interface SiteSettings {
   videoHeroConfig?: string;
   featuredHubConfig?: string;
   contactPage?: string;
+  headerTicker?: string;
   [key: string]: string | undefined;
 }
 

@@ -12,6 +12,7 @@ export interface SiteSettingsPreview {
   socialLinks: Record<string, string>;
   themeColors: ThemeColors;
   analyticsId: string;
+  headerTicker?: string;
 }
 
 const PREVIEW_UPDATE_MESSAGE = 'oorum:site-settings-preview:update';
@@ -48,7 +49,8 @@ function isSiteSettingsPreview(value: unknown): value is SiteSettingsPreview {
       .every((key) => typeof colors[key] === 'string' && /^#[\da-f]{6}$/i.test(colors[key] as string))
     && Object.values(colors).every((v) => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v))
     && typeof settings.analyticsId === 'string'
-    && settings.analyticsId.length <= 64;
+    && settings.analyticsId.length <= 64
+    && (settings.headerTicker === undefined || typeof settings.headerTicker === 'string');
 }
 
 export function SiteSettingsPreviewProvider({ children }: { children: React.ReactNode }) {

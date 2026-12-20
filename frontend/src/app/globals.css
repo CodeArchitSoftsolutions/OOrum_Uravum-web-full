@@ -64,6 +64,32 @@
   background-color: color-mix(in srgb, var(--hub-card-bg) 78%, #000);
 }
 
+/* ── Header ticker (CMS Settings → Header Ticker Text) ───────────────────────
+   Seamless marquee: the track holds two identical chunks and slides -50%,
+   so the loop has no visible jump as long as one chunk is wider than the
+   viewport. Honors prefers-reduced-motion by rendering static text. */
+.ticker-viewport {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+.ticker-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: ticker-scroll 40s linear infinite;
+  will-change: transform;
+}
+.ticker-viewport:hover .ticker-track {
+  animation-play-state: paused;
+}
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+}
+
 /* ── Base ──────────────────────────────────────────────────────────────────
    These resets MUST live inside `@layer base`. Tailwind v4 declares
    `@layer theme, base, components, utilities;`, and unlayered CSS outranks

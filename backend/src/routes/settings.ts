@@ -29,6 +29,7 @@ const PUBLIC_SETTING_KEYS = [
   'featuredHubConfig',
   'visitorMonitoring',
   'contactPage',
+  'headerTicker',
 ];
 
 // ─── Zod Schema ──────────────────────────────────────────────────────────────
