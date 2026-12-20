@@ -194,7 +194,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const empty     = { data: [] as Article[], total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 0 };
   const emptyObits = { data: [] as Obituary[], total: 0, page: 1, pageSize: 10, totalPages: 0 };
 
-  const [latestRes, heroRes, cats, obitsRes, layoutSections, heroConfig, videoPosts, videoHeroConfig, sidebarAds, categoryLatest, featuredHubConfig] =
+  const [latestRes, heroRes, cats, obitsRes, layoutSections, heroConfig, videoPosts, videoHeroConfig, sidebarAds, categoryLatest, featuredHubConfig, siteSettings] =
     await Promise.all([
       safe(() => getArticles({ page, pageSize: PAGE_SIZE, status: 'PUBLISHED' }), empty),
       safe(() => getArticles({ page: 1, pageSize: 24, status: 'PUBLISHED' }), empty),
@@ -207,6 +207,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       safe(() => getAdvertisements('sidebar'), [] as Advertisement[]),
       safe(() => getCategoriesWithLatest(), [] as CategoryWithLatest[]),
       safe(() => getFeaturedHubConfig(), { latestUpdateCount: FEATURED_HUB_LIMITS.default, ...DEFAULT_FEATURED_HUB_TEXT }),
+      safe(() => getSiteSettings(), {} as Awaited<ReturnType<typeof getSiteSettings>>),
     ]);
 
   const isVisible = (id: string) => {
@@ -465,7 +466,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 )}
                 {showSponsoredSidebar && (
                   <div className={`h-full ${showFeaturedHub ? 'lg:col-span-1' : 'lg:col-span-3'}`}>
-                    <SponsoredSidebar ads={sidebarAds} />
+                    <SponsoredSidebar ads={sidebarAds} rotationSeconds={parseInt(siteSettings.adRotationSeconds || '', 10)} />
                   </div>
                 )}
               </div>

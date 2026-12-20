@@ -110,6 +110,7 @@ export default function SettingsPage() {
   const [siteTagline, setSiteTagline] = useState('');
   const [siteDescription, setSiteDescription] = useState('');
   const [headerTicker, setHeaderTicker] = useState('');
+  const [adRotationSeconds, setAdRotationSeconds] = useState('');
 
   // Social
   const [socialFacebook, setSocialFacebook] = useState('');
@@ -250,6 +251,7 @@ export default function SettingsPage() {
         setSiteDescription(map['siteDescription'] || '');
         setAnalyticsId(map['analyticsId'] || '');
         setHeaderTicker(map['headerTicker'] || '');
+        setAdRotationSeconds(map['adRotationSeconds'] || '');
         setVisitorMonitoring(map['visitorMonitoring'] === 'on');
         setHeaderLogo(map['headerLogo'] || '');
         setFooterLogo(map['footerLogo'] || '');
@@ -331,6 +333,7 @@ export default function SettingsPage() {
             siteDescription,
             analyticsId,
             headerTicker,
+            adRotationSeconds,
             headerLogo,
             footerLogo,
             socialLinks: JSON.stringify({
@@ -420,6 +423,21 @@ export default function SettingsPage() {
             <label className="block text-sm font-medium mb-1">Header Ticker Text</label>
             <input value={headerTicker} onChange={(e) => setHeaderTicker(e.target.value)} placeholder="Announcement shown as a scrolling ticker in the header top bar — leave empty to hide" className="w-full border rounded px-3 py-2 text-sm" />
             <p className="text-xs text-gray-500 mt-1">Appears in the thin bar above the logo, next to the date. Supports Tamil text.</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Ad Rotation Interval (seconds)</label>
+            <input
+              type="number"
+              min={15}
+              max={3600}
+              value={adRotationSeconds}
+              onChange={(e) => setAdRotationSeconds(e.target.value)}
+              placeholder="120"
+              className="w-full border rounded px-3 py-2 text-sm"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              When more than 2 sidebar ads are active, the homepage Advertising panel swaps to the next ad on this interval. Default 120 (2 minutes). Leave empty for the default.
+            </p>
           </div>
         </section>
 

@@ -130,26 +130,32 @@ type GridCell =
   | { kind: 'ad'; ad: Advertisement };
 
 /**
- * Interleaves ad cards between category cards — each ad is used once, spread
- * evenly across the grid so they appear "one by one" rather than bunched.
+ * Interleaves ad cards between category cards in a repeating
+ * "category → ad → category" pattern. Each ad is assigned to the gap
+ * directly after a category card, spread as evenly as possible so ads
+ * never bunch together and never lead the grid.
  */
 function buildCells(items: CategoryCardItem[], ads: Advertisement[]): GridCell[] {
   if (!ads.length) return items.map((item) => ({ kind: 'category' as const, item }));
 
-  // Evenly-spaced insertion points: ad i goes before item index
-  // floor((i + 1) * items.length / (ads.length + 1)).
-  const insertBefore = new Map<number, Advertisement[]>();
+  // Gap g = slot directly after category card g (0-based). Distribute ads
+  // across gaps evenly; on collision push forward to the next free gap so
+  // ordering is preserved and two ads only share a gap as a last resort.
+  const byGap = new Map<number, Advertisement[]>();
+  const usedGaps = new Set<number>();
   ads.forEach((ad, i) => {
-    const idx = Math.min(items.length - 1, Math.floor(((i + 1) * items.length) / (ads.length + 1)));
-    const list = insertBefore.get(idx) ?? [];
+    let gap = Math.min(items.length - 1, Math.floor(((i + 1) * items.length) / (ads.length + 1)));
+    while (usedGaps.has(gap) && gap < items.length - 1) gap += 1;
+    usedGaps.add(gap);
+    const list = byGap.get(gap) ?? [];
     list.push(ad);
-    insertBefore.set(idx, list);
+    byGap.set(gap, list);
   });
 
   const cells: GridCell[] = [];
   items.forEach((item, idx) => {
-    for (const ad of insertBefore.get(idx) ?? []) cells.push({ kind: 'ad', ad });
     cells.push({ kind: 'category', item });
+    for (const ad of byGap.get(idx) ?? []) cells.push({ kind: 'ad', ad });
   });
   return cells;
 }

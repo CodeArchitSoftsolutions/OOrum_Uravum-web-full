@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Advertisement } from '@/services/api';
 import { AdIcon } from '@/components/ui/AdIcon';
@@ -196,11 +199,43 @@ function PartnerCtaCard() {
   );
 }
 
-export default function SponsoredSidebar({ ads = [] }: { ads?: Advertisement[] }) {
+const DEFAULT_ROTATION_SECONDS = 120;
+const MIN_ROTATION_SECONDS = 15;
+const MAX_ROTATION_SECONDS = 3600;
+
+function clampRotation(seconds: number | undefined): number {
+  if (!seconds || !Number.isFinite(seconds)) return DEFAULT_ROTATION_SECONDS;
+  return Math.min(MAX_ROTATION_SECONDS, Math.max(MIN_ROTATION_SECONDS, Math.round(seconds)));
+}
+
+export default function SponsoredSidebar({
+  ads = [],
+  rotationSeconds,
+}: {
+  ads?: Advertisement[];
+  rotationSeconds?: number;
+}) {
   // First AD_PANEL_SLOTS ads fill the panel; remaining slots become
-  // "Advertise With Us" cards. Ads beyond the panel slots are rendered
-  // between the category cards on the homepage instead.
-  const panelAds = ads.slice(0, AD_PANEL_SLOTS);
+  // "Advertise With Us" cards. When more ads exist than slots, the visible
+  // pair rotates to the next ad every `rotationSeconds` (CMS-configurable,
+  // default 120s). Ads beyond the panel slots also render between the
+  // category cards on the homepage.
+  const [offset, setOffset] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const intervalSeconds = clampRotation(rotationSeconds);
+  const rotatable = ads.length > AD_PANEL_SLOTS;
+
+  useEffect(() => {
+    if (!rotatable || paused) return;
+    const timer = setInterval(() => {
+      setOffset((o) => (o + 1) % ads.length);
+    }, intervalSeconds * 1000);
+    return () => clearInterval(timer);
+  }, [rotatable, paused, intervalSeconds, ads.length]);
+
+  const panelAds = rotatable
+    ? Array.from({ length: AD_PANEL_SLOTS }, (_, i) => ads[(offset + i) % ads.length])
+    : ads.slice(0, AD_PANEL_SLOTS);
   const ctaCount = AD_PANEL_SLOTS - panelAds.length;
   const showPlaceholder = panelAds.length === 0;
 
@@ -229,11 +264,16 @@ export default function SponsoredSidebar({ ads = [] }: { ads?: Advertisement[] }
 
       <div className="my-5 h-px w-full shrink-0 bg-accent-red/15" aria-hidden="true" />
 
-      {/* flex-1 + equal-height slots keep the panel as tall as FeaturedHub */}
-      <div className="flex flex-1 flex-col gap-4">
+      {/* flex-1 + equal-height slots keep the panel as tall as FeaturedHub.
+          Hovering pauses the ad rotation so visitors can read a card. */}
+      <div
+        className="flex flex-1 flex-col gap-4"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+      >
         {showPlaceholder && <AdPlaceholder />}
         {panelAds.map((ad) => (
-          <AdModal key={ad.id} ad={ad} className="flex-1">
+          <AdModal key={`${ad.id}-${offset}`} ad={ad} className="flex-1">
             <AdCard ad={ad} />
           </AdModal>
         ))}

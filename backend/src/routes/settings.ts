@@ -30,6 +30,7 @@ const PUBLIC_SETTING_KEYS = [
   'visitorMonitoring',
   'contactPage',
   'headerTicker',
+  'adRotationSeconds',
 ];
 
 // ─── Zod Schema ──────────────────────────────────────────────────────────────

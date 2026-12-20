@@ -374,6 +374,7 @@ export interface SiteSettings {
   featuredHubConfig?: string;
   contactPage?: string;
   headerTicker?: string;
+  adRotationSeconds?: string;
   [key: string]: string | undefined;
 }
 
