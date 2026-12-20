@@ -8,6 +8,7 @@ import RichTextEditor from '@/components/RichTextEditor';
 import ImageUploadField from '@/components/ImageUploadField';
 import { ToastContainer, useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Pagination from '@/components/ui/Pagination';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -137,13 +138,21 @@ export default function ArticlesPage() {
 
   const isAuthor = user?.role === 'AUTHOR';
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
   const isFormDirty = showForm && formSnapshot(
     formTitle, formContent, formExcerpt, formCategoryId, formTagIds,
     formFeaturedImage, formIsBreaking, formStatus, formShowImage, formPublishedAt,
   ) !== formBaseline;
 
+  // Footer Cancel bypasses Modal's built-in dirty check, so it confirms here.
+  // Escape/backdrop/✕ go through Modal's own styled confirm and call onClose
+  // (resetForm) directly — no double prompt.
   const requestCloseForm = () => {
-    if (isFormDirty && !window.confirm('You have unsaved changes. Discard them?')) return;
+    if (isFormDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
     resetForm();
   };
 
@@ -473,7 +482,7 @@ export default function ArticlesPage() {
       {showForm && (
         <Modal
           title={editingId ? 'Edit Article' : 'New Article'}
-          onClose={requestCloseForm}
+          onClose={resetForm}
           isDirty={isFormDirty}
           maxWidth="max-w-6xl"
           footer={
@@ -765,6 +774,17 @@ export default function ArticlesPage() {
           />
         </>
       )}
+
+      {/* Discard-changes confirmation (footer Cancel path) */}
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard unsaved changes?"
+        message="You have unsaved changes. Discard them?"
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        onConfirm={() => { setConfirmDiscard(false); resetForm(); }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
 
       {/* Delete confirmation modal */}
       {deleteId && (

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, ReactNode } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 
 interface ModalProps {
   onClose: () => void;
@@ -28,8 +29,13 @@ export default function Modal({ onClose, title, children, maxWidth = 'max-w-2xl'
   const dirtyRef = useRef(isDirty);
   dirtyRef.current = isDirty;
 
+  const [confirmingClose, setConfirmingClose] = useState(false);
+
   const requestClose = () => {
-    if (dirtyRef.current && !window.confirm(dirtyMessage ?? 'You have unsaved changes. Discard them?')) return;
+    if (dirtyRef.current) {
+      setConfirmingClose(true);
+      return;
+    }
     onClose();
   };
 
@@ -108,6 +114,15 @@ export default function Modal({ onClose, title, children, maxWidth = 'max-w-2xl'
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmingClose}
+        title="Discard unsaved changes?"
+        message={dirtyMessage ?? 'You have unsaved changes. Discard them?'}
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        onConfirm={() => { setConfirmingClose(false); onClose(); }}
+        onCancel={() => setConfirmingClose(false)}
+      />
     </div>
   );
 }
