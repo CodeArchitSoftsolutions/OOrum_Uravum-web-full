@@ -79,7 +79,9 @@ function HubPostCard({ post }: { post: HubPost }) {
 
   return (
     <article className="group flex h-full flex-col rounded-2xl border border-hub-card-text/10 bg-hub-card-bg p-3 shadow-sm transition-shadow hover:shadow-md sm:p-4">
-      <div className="hub-card-tile-bg relative aspect-video w-full overflow-hidden rounded-xl">
+      {/* aspect-video on small screens; on lg the media area flexes to fill
+          whatever height the fixed-height hub panel leaves after the text. */}
+      <div className="hub-card-tile-bg relative aspect-video w-full overflow-hidden rounded-xl lg:aspect-auto lg:min-h-0 lg:flex-1">
         {isPlayable && playing ? (
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${post.youtubeId}?autoplay=1`}
@@ -181,7 +183,7 @@ function ShufflingHubCards({ posts }: { posts: HubPost[] }) {
 
   return (
     <div
-      className="mt-5 grid gap-5 sm:grid-cols-2"
+      className={`mt-5 grid flex-1 auto-rows-[minmax(0,1fr)] gap-5 sm:grid-cols-2 ${count > 0 ? 'min-h-0' : ''}`}
       onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => setHoverPaused(false)}
       onFocusCapture={() => setHoverPaused(true)}
@@ -209,7 +211,9 @@ export default function FeaturedHub({ posts = [], config }: { posts?: HubPost[];
   return (
     // Padding steps down on phones: 32px of shell padding plus the inner card's
     // own padding left only ~232px of usable width inside a 360px screen.
-    <div className="h-full rounded-3xl border border-hub-text/10 bg-hub-bg p-4 shadow-lg sm:p-5 lg:p-6">
+    // Fixed height on desktop so the panel (and the Advertising panel beside
+    // it, via items-stretch) is deterministic; content flexes inside it.
+    <div className={`h-full rounded-3xl border border-hub-text/10 bg-hub-bg p-4 shadow-lg sm:p-5 lg:p-6 ${posts.length ? 'flex flex-col lg:h-[600px]' : ''}`}>
       <span className="inline-block rounded-full bg-accent-red px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
         {text.badgeLabel}
       </span>

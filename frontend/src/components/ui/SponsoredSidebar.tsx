@@ -6,8 +6,6 @@ import type { Advertisement } from '@/services/api';
 import { AdIcon } from '@/components/ui/AdIcon';
 import AdModal from '@/components/ads/AdModal';
 
-type AdVariant = 'default' | 'event' | 'book';
-
 /* Site promo shown in slots not filled by real ads — not an advertisement row */
 export const PARTNER_CTA = {
   title: 'Partner With Oorum Uravum',
@@ -35,10 +33,6 @@ function ArrowGlyph() {
   );
 }
 
-function toVariant(v: string | null | undefined): AdVariant {
-  return v === 'event' || v === 'book' ? v : 'default';
-}
-
 function AdPlaceholder() {
   return (
     <div className="flex h-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-accent-red/25 bg-accent-red/5 px-4 py-6 text-center">
@@ -63,70 +57,62 @@ function AdPlaceholder() {
 }
 
 /**
- * Media block: uploaded image when present, otherwise the chosen icon on a tile.
- * `fit` lets a caller force the image to fill a fixed box instead of sizing to
- * its intrinsic width, which would otherwise floor a flex container's width.
+ * Full-bleed ad card: the creative fills the entire slot (cropped via the
+ * CMS crop position) and the title / CTA sit on a bottom gradient overlay —
+ * no text block below the image. Ads without an image get a branded dark tile.
  */
-function AdMedia({
-  ad,
-  rounded,
-  fit = false,
-}: {
-  ad: Advertisement;
-  rounded: string;
-  fit?: boolean;
-}) {
-  if (ad.imageUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={ad.imageUrl}
-        alt={ad.title}
-        loading="lazy"
-        style={ad.cropPosition ? { objectPosition: ad.cropPosition } : undefined}
-        className={`${rounded} ${fit ? 'h-full w-full object-cover' : 'h-auto w-full object-cover'}`}
-      />
-    );
-  }
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center bg-primary-dark text-white ${rounded} h-14 w-14`}
-    >
-      <AdIcon name={ad.icon || 'megaphone'} className="h-6 w-6" />
-    </span>
-  );
-}
+function AdCard({ ad }: { ad: Advertisement }) {
+  const hasImage = Boolean(ad.imageUrl);
 
-function EventRow({ ad }: { ad: Advertisement }) {
-  if (!ad.badge && !ad.metaText) return null;
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
-      {ad.badge && (
-        <span className="rounded-full bg-accent-red px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
-          {ad.badge}
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-accent-red/20 bg-primary-dark shadow-sm transition-shadow hover:shadow-md">
+      {hasImage ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={ad.imageUrl as string}
+          alt={ad.title}
+          loading="lazy"
+          style={ad.cropPosition ? { objectPosition: ad.cropPosition } : undefined}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      ) : (
+        <span className="absolute inset-0 flex items-center justify-center bg-primary-dark">
+          <AdIcon name={ad.icon || 'megaphone'} className="h-12 w-12 text-white/25" />
         </span>
       )}
-      {ad.metaText && <span className="text-xs font-medium text-gray-500">{ad.metaText}</span>}
-    </div>
-  );
-}
 
-function AdText({ ad }: { ad: Advertisement }) {
-  return (
-    <>
-      <h3 className="text-lg font-bold leading-snug text-primary-dark transition-colors group-hover:text-accent-red">
-        {ad.title}
-      </h3>
-      {ad.description && (
-        <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-foreground/70">{stripAdText(ad.description)}</p>
+      {/* Legibility scrim — stronger at the bottom where the text sits */}
+      <span
+        className={`absolute inset-0 bg-gradient-to-t ${hasImage ? 'from-black/80 via-black/25 to-black/5' : 'from-black/60 via-black/30 to-black/10'}`}
+        aria-hidden="true"
+      />
+
+      {(ad.badge || ad.metaText) && (
+        <div className="relative flex flex-wrap items-center gap-2 p-4 pb-0">
+          {ad.badge && (
+            <span className="rounded-full bg-accent-red px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
+              {ad.badge}
+            </span>
+          )}
+          {ad.metaText && <span className="text-xs font-medium text-white/80">{ad.metaText}</span>}
+        </div>
       )}
-      {ad.linkUrl && (
-        <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent-red">
-          {ad.linkLabel || 'Learn More'}
+
+      <div className="relative mt-auto flex flex-col gap-1.5 p-4">
+        <h3 className="line-clamp-2 text-base font-bold leading-snug text-white drop-shadow-sm sm:text-lg">
+          {ad.title}
+        </h3>
+        {ad.description && (
+          <p className="line-clamp-2 text-sm leading-relaxed text-white/80">{stripAdText(ad.description)}</p>
+        )}
+        <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-white">
+          <span className="rounded-full bg-accent-red px-3 py-1 transition-colors group-hover:bg-accent-red/85">
+            {ad.linkLabel || 'Learn More'}
+          </span>
           <ArrowGlyph />
         </span>
-      )}
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -136,52 +122,6 @@ function stripAdText(html: string): string {
     .replace(/&nbsp;/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-function AdCard({ ad }: { ad: Advertisement }) {
-  const variant = toVariant(ad.variant);
-  const hasMedia = Boolean(ad.imageUrl || ad.icon);
-
-  let content: React.ReactNode;
-  if (variant === 'event') {
-    content = (
-      <>
-        <EventRow ad={ad} />
-        <AdText ad={ad} />
-      </>
-    );
-  } else if (variant === 'book') {
-    content = (
-      <div className="flex items-center gap-3 sm:gap-4">
-        {hasMedia && (
-          <span className="flex h-16 w-16 shrink-0 overflow-hidden rounded-2xl">
-            <AdMedia ad={ad} rounded="rounded-2xl" fit />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <AdText ad={ad} />
-        </div>
-      </div>
-    );
-  } else {
-    content = (
-      <>
-        {hasMedia && (
-          <div className="mb-3">
-            <AdMedia ad={ad} rounded="rounded-xl" />
-          </div>
-        )}
-        <AdText ad={ad} />
-      </>
-    );
-  }
-
-  // Not a link anymore — AdModal wraps this and opens the detail popup on click.
-  return (
-    <div className="group flex h-full flex-col rounded-2xl border border-accent-red/20 bg-accent-red/5 p-4 transition-colors hover:border-accent-red/50 hover:bg-accent-red/10">
-      {content}
-    </div>
-  );
 }
 
 function PartnerCtaCard() {
