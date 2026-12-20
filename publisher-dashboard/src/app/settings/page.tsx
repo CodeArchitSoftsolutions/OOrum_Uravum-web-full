@@ -23,6 +23,9 @@ interface ThemeColors {
   hubBg: string;
   hubTitle: string;
   hubText: string;
+  hubCardBg: string;
+  hubCardTitle: string;
+  hubCardText: string;
 }
 
 const DEFAULT_COLORS: ThemeColors = {
@@ -40,6 +43,11 @@ const DEFAULT_COLORS: ThemeColors = {
   hubBg: '#285430',
   hubTitle: '#ffffff',
   hubText: '#ffffff',
+  // Card colors intentionally mirror the panel defaults; on load they inherit
+  // whatever hub* colors are actually saved so cards don't shift unexpectedly.
+  hubCardBg: '#285430',
+  hubCardTitle: '#ffffff',
+  hubCardText: '#ffffff',
 };
 
 const DEFAULT_SITE_TITLE = 'OORUM URAVUM';
@@ -253,7 +261,17 @@ export default function SettingsPage() {
           } catch { /* ignore */ }
         }
         if (map['themeColors']) {
-          try { setColors({ ...DEFAULT_COLORS, ...JSON.parse(map['themeColors']) }); } catch { /* ignore */ }
+          try {
+            const saved = JSON.parse(map['themeColors']) as Partial<ThemeColors>;
+            const merged = { ...DEFAULT_COLORS, ...saved };
+            // Card colors not yet saved inherit the effective panel colors.
+            setColors({
+              ...merged,
+              hubCardBg: saved.hubCardBg ?? merged.hubBg,
+              hubCardTitle: saved.hubCardTitle ?? merged.hubTitle,
+              hubCardText: saved.hubCardText ?? merged.hubText,
+            });
+          } catch { /* ignore */ }
         }
         if (map['contactPage']) {
           try {
@@ -511,7 +529,27 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-500">Inner article cards, borders and image placeholders follow these colors automatically.</p>
+            <p className="text-xs text-gray-500">Panel gradient, heading and body text. Leave card colors matching the panel to keep the current look.</p>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold mb-1">Hub Article Cards</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {([
+                { key: 'hubCardBg' as const, label: 'Card Background' },
+                { key: 'hubCardTitle' as const, label: 'Card Title' },
+                { key: 'hubCardText' as const, label: 'Card Text' },
+              ]).map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium mb-1">{label}</label>
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={colors[key]} onChange={updateColor(key)} className="w-8 h-8 rounded border cursor-pointer" />
+                    <input value={colors[key]} onChange={updateColor(key)} className="flex-1 border rounded px-2 py-1 text-xs font-mono" />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500">Inner post cards inside the Featured Hub — borders, dates and image placeholders follow Card Text/Background.</p>
           </div>
 
           <button type="button" onClick={() => setColors(DEFAULT_COLORS)} className="text-xs text-gray-500 hover:text-gray-700 underline">Reset to defaults</button>

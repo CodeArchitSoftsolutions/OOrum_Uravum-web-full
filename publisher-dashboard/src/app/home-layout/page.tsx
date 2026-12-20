@@ -48,6 +48,10 @@ export default function HomeLayoutPage() {
     return Math.min(LATEST_UPDATE_MAX, Math.max(LATEST_UPDATE_MIN, Math.round(n)));
   };
   const [latestUpdateCount, setLatestUpdateCount] = useState(LATEST_UPDATE_DEFAULT);
+  const [hubBadgeLabel, setHubBadgeLabel] = useState('Featured Hub');
+  const [hubTitle, setHubTitle] = useState('Tamil civilization, culture and history (தமிழ் நாகரிகம், பண்பாடு மற்றும் வரலாறு)');
+  const [hubDescription, setHubDescription] = useState('Explore centuries of rich Tamil literature, sovereign kingdoms, ancient architecture, community tribes, and documentary archives preserving the legacy of Tamil people worldwide.');
+  const [hubLatestLabel, setHubLatestLabel] = useState('Latest Update');
 
   // Live preview state
   const [previewUrl, setPreviewUrl] = useState('');
@@ -149,10 +153,18 @@ export default function HomeLayoutPage() {
 
     const hubEntry = data.find((setting) => setting.key === 'featuredHubConfig');
     setLatestUpdateCount(LATEST_UPDATE_DEFAULT);
+    setHubBadgeLabel('Featured Hub');
+    setHubTitle('Tamil civilization, culture and history (தமிழ் நாகரிகம், பண்பாடு மற்றும் வரலாறு)');
+    setHubDescription('Explore centuries of rich Tamil literature, sovereign kingdoms, ancient architecture, community tribes, and documentary archives preserving the legacy of Tamil people worldwide.');
+    setHubLatestLabel('Latest Update');
     if (hubEntry?.value) {
       try {
-        const hubConfig = JSON.parse(hubEntry.value) as { latestUpdateCount?: unknown };
+        const hubConfig = JSON.parse(hubEntry.value) as Record<string, unknown>;
         setLatestUpdateCount(clampLatestUpdateCount(hubConfig.latestUpdateCount));
+        if (typeof hubConfig.badgeLabel === 'string' && hubConfig.badgeLabel.trim()) setHubBadgeLabel(hubConfig.badgeLabel);
+        if (typeof hubConfig.title === 'string' && hubConfig.title.trim()) setHubTitle(hubConfig.title);
+        if (typeof hubConfig.description === 'string' && hubConfig.description.trim()) setHubDescription(hubConfig.description);
+        if (typeof hubConfig.latestUpdateLabel === 'string' && hubConfig.latestUpdateLabel.trim()) setHubLatestLabel(hubConfig.latestUpdateLabel);
       } catch {
         warnings.push('Saved featured hub settings were invalid; defaults were loaded.');
       }
@@ -274,13 +286,23 @@ export default function HomeLayoutPage() {
     setMessage('');
     setSaving(true);
     try {
-      const config = { latestUpdateCount: clampLatestUpdateCount(latestUpdateCount) };
+      const config = {
+        latestUpdateCount: clampLatestUpdateCount(latestUpdateCount),
+        badgeLabel: hubBadgeLabel.trim() || 'Featured Hub',
+        title: hubTitle.trim() || 'Tamil civilization, culture and history (தமிழ் நாகரிகம், பண்பாடு மற்றும் வரலாறு)',
+        description: hubDescription.trim() || 'Explore centuries of rich Tamil literature, sovereign kingdoms, ancient architecture, community tribes, and documentary archives preserving the legacy of Tamil people worldwide.',
+        latestUpdateLabel: hubLatestLabel.trim() || 'Latest Update',
+      };
       await adminFetch('/settings', {
         token,
         method: 'PUT',
         body: JSON.stringify({ key: 'featuredHubConfig', value: JSON.stringify(config) }),
       });
       setLatestUpdateCount(config.latestUpdateCount);
+      setHubBadgeLabel(config.badgeLabel);
+      setHubTitle(config.title);
+      setHubDescription(config.description);
+      setHubLatestLabel(config.latestUpdateLabel);
       setMessage('Featured hub config saved successfully.');
       refreshPreview();
     } catch {
@@ -485,6 +507,27 @@ export default function HomeLayoutPage() {
             className="w-32 border rounded px-3 py-2 text-sm"
           />
         </div>
+
+        <div className="border-t pt-4 space-y-4">
+          <p className="text-xs text-gray-500">Panel text shown above the rotating post cards.</p>
+          <div>
+            <label className="block text-sm font-medium mb-1">Badge Label</label>
+            <input value={hubBadgeLabel} onChange={(e) => setHubBadgeLabel(e.target.value)} disabled={saving} className="w-full border rounded px-3 py-2 text-sm" placeholder="Featured Hub" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Heading</label>
+            <input value={hubTitle} onChange={(e) => setHubTitle(e.target.value)} disabled={saving} className="w-full border rounded px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Description</label>
+            <textarea value={hubDescription} onChange={(e) => setHubDescription(e.target.value)} disabled={saving} rows={3} className="w-full border rounded px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">&quot;Latest Update&quot; Heading</label>
+            <input value={hubLatestLabel} onChange={(e) => setHubLatestLabel(e.target.value)} disabled={saving} className="w-full border rounded px-3 py-2 text-sm" placeholder="Latest Update" />
+          </div>
+        </div>
+
         <button type="button" onClick={() => void saveFeaturedHubConfig()} disabled={saving} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 disabled:opacity-50">
           {saving ? 'Saving…' : 'Save Featured Hub Config'}
         </button>

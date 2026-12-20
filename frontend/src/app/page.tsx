@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {
   getArticles, getCategories, getSiteSettings,
   getObituaries, getObituaryCardImageUrl, getHomeLayout, getHeroConfig, getVideoPosts, getVideoHeroConfig,
-  getAdvertisements, getCategoriesWithLatest, getFeaturedHubConfig, FEATURED_HUB_LIMITS,
+  getAdvertisements, getCategoriesWithLatest, getFeaturedHubConfig, FEATURED_HUB_LIMITS, DEFAULT_FEATURED_HUB_TEXT,
 } from '@/services/api';
 import type {
   Article, Category, Obituary, HomeLayoutSection, HeroConfig, VideoPost, VideoHeroConfig,
@@ -206,7 +206,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       safe(() => getVideoHeroConfig(), { categorySlugs: [], infoRowTitle: 'All Videos (அனைத்து வீடியோக்கள்)' } as VideoHeroConfig),
       safe(() => getAdvertisements('sidebar'), [] as Advertisement[]),
       safe(() => getCategoriesWithLatest(), [] as CategoryWithLatest[]),
-      safe(() => getFeaturedHubConfig(), { latestUpdateCount: FEATURED_HUB_LIMITS.default }),
+      safe(() => getFeaturedHubConfig(), { latestUpdateCount: FEATURED_HUB_LIMITS.default, ...DEFAULT_FEATURED_HUB_TEXT }),
     ]);
 
   const isVisible = (id: string) => {
@@ -460,7 +460,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <div className="grid items-stretch gap-6 lg:grid-cols-3 lg:gap-10">
                 {showFeaturedHub && (
                   <div className={`h-full ${showSponsoredSidebar ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-                    <FeaturedHub posts={hubPosts} />
+                    <FeaturedHub posts={hubPosts} config={featuredHubConfig} />
                   </div>
                 )}
                 {showSponsoredSidebar && (

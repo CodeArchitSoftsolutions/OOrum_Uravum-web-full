@@ -520,12 +520,17 @@ export interface ThemeColors {
   hubBg?: string;
   hubTitle?: string;
   hubText?: string;
+  /** Inner article-card colors inside the hub — fall back to hub* when absent. */
+  hubCardBg?: string;
+  hubCardTitle?: string;
+  hubCardText?: string;
 }
 
 const THEME_COLOR_KEYS = [
   'primaryDark', 'accentRed', 'background', 'foreground', 'cardBg',
   'headerBg', 'headerText', 'navBg', 'navText',
   'footerBg', 'footerText', 'hubBg', 'hubTitle', 'hubText',
+  'hubCardBg', 'hubCardTitle', 'hubCardText',
 ] as const;
 
 const THEME_VAR_NAMES: Record<(typeof THEME_COLOR_KEYS)[number], string> = {
@@ -543,6 +548,9 @@ const THEME_VAR_NAMES: Record<(typeof THEME_COLOR_KEYS)[number], string> = {
   hubBg: '--hub-bg',
   hubTitle: '--hub-title',
   hubText: '--hub-text',
+  hubCardBg: '--hub-card-bg',
+  hubCardTitle: '--hub-card-title',
+  hubCardText: '--hub-card-text',
 };
 
 const isHexColor = (color: unknown): color is string => (
@@ -717,6 +725,22 @@ export const FEATURED_HUB_LIMITS = { min: 2, max: 12, default: 6 } as const;
 
 export interface FeaturedHubConfig {
   latestUpdateCount: number;
+  /** Editable panel copy — empty strings fall back to the built-in defaults. */
+  badgeLabel: string;
+  title: string;
+  description: string;
+  latestUpdateLabel: string;
+}
+
+export const DEFAULT_FEATURED_HUB_TEXT = {
+  badgeLabel: 'Featured Hub',
+  title: 'Tamil civilization, culture and history (தமிழ் நாகரிகம், பண்பாடு மற்றும் வரலாறு)',
+  description: 'Explore centuries of rich Tamil literature, sovereign kingdoms, ancient architecture, community tribes, and documentary archives preserving the legacy of Tamil people worldwide.',
+  latestUpdateLabel: 'Latest Update',
+} as const;
+
+function hubText(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback;
 }
 
 function clampLatestUpdateCount(value: unknown): number {
@@ -727,13 +751,22 @@ function clampLatestUpdateCount(value: unknown): number {
 
 export async function getFeaturedHubConfig(): Promise<FeaturedHubConfig> {
   const settings = await getSiteSettings();
-  const defaults: FeaturedHubConfig = { latestUpdateCount: FEATURED_HUB_LIMITS.default };
+  const defaults: FeaturedHubConfig = {
+    latestUpdateCount: FEATURED_HUB_LIMITS.default,
+    ...DEFAULT_FEATURED_HUB_TEXT,
+  };
   if (!settings.featuredHubConfig) return defaults;
   try {
     const parsed: unknown = JSON.parse(settings.featuredHubConfig);
     if (typeof parsed !== 'object' || parsed === null) return defaults;
-    const count = (parsed as Record<string, unknown>).latestUpdateCount;
-    return { latestUpdateCount: clampLatestUpdateCount(count ?? defaults.latestUpdateCount) };
+    const p = parsed as Record<string, unknown>;
+    return {
+      latestUpdateCount: clampLatestUpdateCount(p.latestUpdateCount ?? defaults.latestUpdateCount),
+      badgeLabel: hubText(p.badgeLabel, defaults.badgeLabel),
+      title: hubText(p.title, defaults.title),
+      description: hubText(p.description, defaults.description),
+      latestUpdateLabel: hubText(p.latestUpdateLabel, defaults.latestUpdateLabel),
+    };
   } catch {
     return defaults;
   }

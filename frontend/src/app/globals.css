@@ -23,6 +23,11 @@
   --hub-bg: var(--nav-bg);
   --hub-title: #ffffff;
   --hub-text: #ffffff;
+  /* Inner article cards inside the hub — fall back to the panel colors so
+     existing themeColors payloads render unchanged. */
+  --hub-card-bg: var(--hub-bg);
+  --hub-card-title: var(--hub-title);
+  --hub-card-text: var(--hub-text);
 }
 
 @theme inline {
@@ -41,6 +46,9 @@
   --color-hub-bg:       var(--hub-bg);
   --color-hub-title:    var(--hub-title);
   --color-hub-text:     var(--hub-text);
+  --color-hub-card-bg:    var(--hub-card-bg);
+  --color-hub-card-title: var(--hub-card-title);
+  --color-hub-card-text:  var(--hub-card-text);
   --font-sans: var(--font-noto-sans-tamil), var(--font-mukta-malar),
                "Noto Sans Tamil", "Mukta Malar", sans-serif;
 }
@@ -57,10 +65,10 @@
   );
 }
 
-/* Slightly darker shade of the hub color, for media fallback tiles inside
-   hub cards — keeps the whole panel on one hue. */
-.hub-tile-bg {
-  background-color: color-mix(in srgb, var(--hub-bg) 78%, #000);
+/* Slightly darker shade of the hub color, for media fallback tiles.
+   Card tiles use --hub-card-bg so cards can differ from the panel. */
+.hub-card-tile-bg {
+  background-color: color-mix(in srgb, var(--hub-card-bg) 78%, #000);
 }
 
 /* ── Base ──────────────────────────────────────────────────────────────────
