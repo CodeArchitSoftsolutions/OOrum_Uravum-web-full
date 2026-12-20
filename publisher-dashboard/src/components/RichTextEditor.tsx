@@ -257,7 +257,7 @@ export default function RichTextEditor({ value, onChange, placeholder = 'Write c
   return (
     <div className="border rounded-lg overflow-hidden bg-white">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b bg-gray-50">
+      <div className={`flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b bg-gray-50 ${view === 'preview' ? 'opacity-50 pointer-events-none' : ''}`}>
         <ToolbarButton onClick={() => exec('bold')} title="Bold (Ctrl+B)" active={formats.bold}>
           <span className="font-bold">B</span>
         </ToolbarButton>
@@ -348,20 +348,21 @@ export default function RichTextEditor({ value, onChange, placeholder = 'Write c
         </button>
       </div>
 
-      {/* Editable area / preview */}
-      {view === 'write' ? (
-        <div className="relative">
-          <div
-            ref={editorRef}
-            contentEditable
-            suppressContentEditableWarning
-            onInput={() => { emitChange(); refreshFormats(); }}
-            onKeyUp={refreshFormats}
-            onMouseUp={refreshFormats}
-            className={`px-4 py-3 text-sm outline-none prose prose-sm max-w-none ${expanded ? 'min-h-[65vh] overflow-y-auto' : ''}`}
-            style={expanded ? undefined : { minHeight: `${(rows || 10) * 1.5}em` }}
-            data-placeholder={placeholder}
-          />
+      {/* Editable area — kept mounted (hidden, not unmounted) when Preview is
+          active so switching views never wipes the DOM, the caret, or the
+          browser's undo history. */}
+      <div className={view === 'write' ? 'relative' : 'hidden'}>
+        <div
+          ref={editorRef}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={() => { emitChange(); refreshFormats(); }}
+          onKeyUp={refreshFormats}
+          onMouseUp={refreshFormats}
+          className={`px-4 py-3 text-sm outline-none prose prose-sm max-w-none ${expanded ? 'min-h-[65vh] overflow-y-auto' : ''}`}
+          style={expanded ? undefined : { minHeight: `${(rows || 10) * 1.5}em` }}
+          data-placeholder={placeholder}
+        />
 
           {/* Link dialog */}
           {linkOpen && (
@@ -441,8 +442,10 @@ export default function RichTextEditor({ value, onChange, placeholder = 'Write c
               </div>
             </div>
           )}
-        </div>
-      ) : (
+      </div>
+
+      {/* Preview — pure render of `value`, safe to mount/unmount freely */}
+      {view === 'preview' && (
         <div
           className={`px-4 py-3 text-sm prose prose-sm max-w-none ${expanded ? 'min-h-[65vh]' : ''}`}
           style={expanded ? undefined : { minHeight: `${(rows || 10) * 1.5}em` }}
