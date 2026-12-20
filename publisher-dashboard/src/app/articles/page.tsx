@@ -475,7 +475,7 @@ export default function ArticlesPage() {
           title={editingId ? 'Edit Article' : 'New Article'}
           onClose={requestCloseForm}
           isDirty={isFormDirty}
-          maxWidth="max-w-3xl"
+          maxWidth="max-w-5xl"
         >
         <form onSubmit={handleSubmit} className="space-y-3">
 
