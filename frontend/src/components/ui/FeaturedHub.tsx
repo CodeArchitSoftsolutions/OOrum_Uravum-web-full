@@ -78,8 +78,8 @@ function HubPostCard({ post }: { post: HubPost }) {
   );
 
   return (
-    <article className="group flex h-full flex-col rounded-2xl border border-hub-card-text/10 bg-hub-card-bg p-4 transition-colors hover:border-accent-red/50">
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black/45">
+    <article className="group flex h-full flex-col rounded-2xl border border-hub-card-text/10 bg-hub-card-bg p-3 shadow-sm transition-shadow hover:shadow-md sm:p-4">
+      <div className="hub-card-tile-bg relative aspect-video w-full overflow-hidden rounded-xl">
         {isPlayable && playing ? (
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${post.youtubeId}?autoplay=1`}
@@ -116,7 +116,7 @@ function HubPostCard({ post }: { post: HubPost }) {
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="max-w-full truncate rounded-full bg-accent-red/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-red">
           {post.categoryName}
         </span>
@@ -125,7 +125,7 @@ function HubPostCard({ post }: { post: HubPost }) {
         )}
       </div>
 
-      <h4 className="mt-2 line-clamp-2 text-lg font-bold leading-snug sm:text-xl">
+      <h4 className="mt-2 line-clamp-2 text-base font-bold leading-snug sm:text-lg">
         <Link
           href={post.href}
           className="text-hub-card-title transition-colors hover:text-accent-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red"
@@ -135,7 +135,7 @@ function HubPostCard({ post }: { post: HubPost }) {
       </h4>
 
       {post.description && (
-        <p className="mt-1.5 line-clamp-2 text-[15px] leading-relaxed text-hub-card-text/60">
+        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-hub-card-text/60">
           {post.description}
         </p>
       )}
@@ -209,22 +209,22 @@ export default function FeaturedHub({ posts = [], config }: { posts?: HubPost[];
   return (
     // Padding steps down on phones: 32px of shell padding plus the inner card's
     // own padding left only ~232px of usable width inside a 360px screen.
-    <div className="h-full rounded-3xl border border-hub-text/10 bg-hub-gradient p-4 shadow-lg sm:p-6 lg:p-10">
+    <div className="h-full rounded-3xl border border-hub-text/10 bg-hub-bg p-4 shadow-lg sm:p-5 lg:p-6">
       <span className="inline-block rounded-full bg-accent-red px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
         {text.badgeLabel}
       </span>
 
-      <h2 className="mt-5 text-2xl font-extrabold leading-tight text-hub-title sm:text-3xl lg:text-4xl">
+      <h2 className="mt-4 text-2xl font-extrabold leading-tight text-hub-title sm:text-3xl">
         {text.title}
       </h2>
 
-      <p className="mt-4 text-base leading-relaxed text-hub-text/70 sm:text-lg">
+      <p className="mt-3 text-sm leading-relaxed text-hub-text/70 sm:text-base">
         {text.description}
       </p>
 
       {posts.length > 0 && (
         <>
-          <div className="my-7 h-px w-full bg-hub-text/15" aria-hidden="true" />
+          <div className="my-5 h-px w-full bg-hub-text/15" aria-hidden="true" />
 
           <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.18em] text-accent-red">
             <span className="h-2 w-2 rounded-full bg-accent-red" aria-hidden="true" />
