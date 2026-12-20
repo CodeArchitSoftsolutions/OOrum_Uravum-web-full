@@ -475,9 +475,28 @@ export default function ArticlesPage() {
           title={editingId ? 'Edit Article' : 'New Article'}
           onClose={requestCloseForm}
           isDirty={isFormDirty}
-          maxWidth="max-w-5xl"
+          maxWidth="max-w-6xl"
+          footer={
+            <div className="flex gap-2 justify-end">
+              <button
+                type="submit"
+                form="article-form"
+                disabled={submitting || uploadingImage}
+                className="bg-blue-600 text-white px-6 py-2.5 rounded text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+              >
+                {uploadingImage ? 'Uploading image…' : submitting ? 'Saving…' : editingId ? 'Save Changes' : 'Create Article'}
+              </button>
+              <button
+                type="button"
+                onClick={requestCloseForm}
+                className="bg-gray-200 px-6 py-2.5 rounded text-sm font-medium hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+            </div>
+          }
         >
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form id="article-form" onSubmit={handleSubmit} className="space-y-4">
 
           {formError && <p className="text-red-600 text-sm">{formError}</p>}
 
@@ -504,7 +523,7 @@ export default function ArticlesPage() {
               value={formContent}
               onChange={setFormContent}
               placeholder="Write your article content..."
-              rows={12}
+              rows={16}
             />
             {fieldErrors.content && (
               <p className="text-red-600 text-xs mt-1">{fieldErrors.content.join(', ')}</p>
@@ -628,23 +647,6 @@ export default function ArticlesPage() {
             </select>
           </div>
 
-          {/* Form actions */}
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={submitting || uploadingImage}
-              className="bg-blue-600 text-white px-4 py-2.5 min-h-[44px] rounded text-sm hover:bg-blue-700 disabled:opacity-50"
-            >
-              {uploadingImage ? 'Uploading image…' : submitting ? 'Saving…' : 'Save'}
-            </button>
-            <button
-              type="button"
-              onClick={requestCloseForm}
-              className="bg-gray-200 px-4 py-2.5 min-h-[44px] rounded text-sm"
-            >
-              Cancel
-            </button>
-          </div>
         </form>
         </Modal>
       )}

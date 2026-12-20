@@ -14,12 +14,14 @@ interface ModalProps {
   isDirty?: boolean;
   /** Custom confirm message when isDirty is set */
   dirtyMessage?: string;
+  /** Sticky footer rendered below the scrollable content — use for primary actions */
+  footer?: ReactNode;
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export default function Modal({ onClose, title, children, maxWidth = 'max-w-2xl', hideClose, isDirty, dirtyMessage }: ModalProps) {
+export default function Modal({ onClose, title, children, maxWidth = 'max-w-2xl', hideClose, isDirty, dirtyMessage, footer }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const openerRef = useRef<Element | null>(null);
@@ -100,6 +102,11 @@ export default function Modal({ onClose, title, children, maxWidth = 'max-w-2xl'
         <div className="overflow-y-auto flex-1 p-5">
           {children}
         </div>
+        {footer && (
+          <div className="shrink-0 border-t bg-gray-50 px-5 py-4 rounded-b-xl">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
