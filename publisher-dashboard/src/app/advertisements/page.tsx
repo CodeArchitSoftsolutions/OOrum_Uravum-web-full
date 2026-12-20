@@ -313,7 +313,7 @@ export default function AdvertisementsPage() {
               </select>
               {position === 'sidebar' && (
                 <p className="text-xs text-gray-400 mt-1">
-                  First 3 appear in the homepage Advertising panel; the rest are interleaved between category cards. Click opens a detail popup.
+                  First 2 appear in the homepage Advertising panel; the rest are interleaved between category cards. Click opens a detail popup.
                 </p>
               )}
             </div>

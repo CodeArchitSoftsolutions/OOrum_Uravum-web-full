@@ -35,7 +35,7 @@ export default function AdSidebar() {
       <div className="rounded-xl bg-card-bg shadow-sm overflow-hidden">
         <div className="bg-accent-red px-4 py-2.5"><h3 className="text-sm font-bold text-white">Advertisement (விளம்பரம்)</h3></div>
         <div className="p-2 space-y-2">
-          {ads.map((ad) => (
+          {ads.slice(0, 2).map((ad) => (
             <button
               key={ad.id}
               type="button"

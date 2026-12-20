@@ -15,7 +15,7 @@ export const PARTNER_CTA = {
 };
 
 /** Number of ad cards the Advertising panel always tries to fill. */
-export const AD_PANEL_SLOTS = 3;
+export const AD_PANEL_SLOTS = 2;
 
 function ArrowGlyph() {
   return (
