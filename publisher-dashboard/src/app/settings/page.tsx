@@ -49,6 +49,46 @@ const ANALYTICS_ID_PATTERN = /^G-[A-Z0-9]{6,20}$/i;
 const PREVIEW_UPDATE_MESSAGE = 'oorum:site-settings-preview:update';
 const PREVIEW_READY_MESSAGE = 'oorum:site-settings-preview:ready';
 
+interface ContactPageSettings {
+  title: string;
+  intro: string;
+  email: string;
+  phone: string;
+  address: string;
+  hours: string;
+  socialHeading: string;
+}
+
+const DEFAULT_CONTACT_PAGE: ContactPageSettings = {
+  title: 'Contact Us (தொடர்பு கொள்ள)',
+  intro: 'Use the information below to contact us. (எங்களைத் தொடர்புகொள்ள கீழே உள்ள தகவல்களைப் பயன்படுத்தவும்.)',
+  email: 'contact@oorumuravum.today',
+  phone: '',
+  address: '',
+  hours: '',
+  socialHeading: 'Social Media (சமூக ஊடகங்கள்)',
+};
+
+const CONTACT_FIELDS: Array<{ key: keyof ContactPageSettings; label: string; textarea?: boolean }> = [
+  { key: 'title', label: 'Page Title' },
+  { key: 'intro', label: 'Intro Text', textarea: true },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'address', label: 'Address', textarea: true },
+  { key: 'hours', label: 'Office Hours' },
+  { key: 'socialHeading', label: 'Social Media Heading' },
+];
+
+type SettingsTab = 'general' | 'colors' | 'contact' | 'social' | 'monitoring';
+
+const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
+  { id: 'general', label: 'General' },
+  { id: 'colors', label: 'Theme Colors' },
+  { id: 'contact', label: 'Contact Page' },
+  { id: 'social', label: 'Social Links' },
+  { id: 'monitoring', label: 'Monitoring & Analytics' },
+];
+
 export default function SettingsPage() {
   const { token } = useAuth();
   const { canAccess } = usePermissions();
@@ -79,6 +119,10 @@ export default function SettingsPage() {
 
   // Theme colors
   const [colors, setColors] = useState<ThemeColors>(DEFAULT_COLORS);
+
+  // Contact page content
+  const [contact, setContact] = useState<ContactPageSettings>(DEFAULT_CONTACT_PAGE);
+  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
 
   // Analytics
   const [analyticsId, setAnalyticsId] = useState('');
@@ -211,6 +255,20 @@ export default function SettingsPage() {
         if (map['themeColors']) {
           try { setColors({ ...DEFAULT_COLORS, ...JSON.parse(map['themeColors']) }); } catch { /* ignore */ }
         }
+        if (map['contactPage']) {
+          try {
+            const parsed = JSON.parse(map['contactPage']) as Record<string, unknown>;
+            setContact({
+              title: typeof parsed.title === 'string' ? parsed.title : DEFAULT_CONTACT_PAGE.title,
+              intro: typeof parsed.intro === 'string' ? parsed.intro : DEFAULT_CONTACT_PAGE.intro,
+              email: typeof parsed.email === 'string' ? parsed.email : DEFAULT_CONTACT_PAGE.email,
+              phone: typeof parsed.phone === 'string' ? parsed.phone : DEFAULT_CONTACT_PAGE.phone,
+              address: typeof parsed.address === 'string' ? parsed.address : DEFAULT_CONTACT_PAGE.address,
+              hours: typeof parsed.hours === 'string' ? parsed.hours : DEFAULT_CONTACT_PAGE.hours,
+              socialHeading: typeof parsed.socialHeading === 'string' ? parsed.socialHeading : DEFAULT_CONTACT_PAGE.socialHeading,
+            });
+          } catch { /* ignore */ }
+        }
       }
     } catch { setError('Failed to load settings.'); }
     finally { setLoading(false); }
@@ -260,6 +318,7 @@ export default function SettingsPage() {
               telegram: socialTelegram,
             }),
             themeColors: JSON.stringify(colors),
+            contactPage: JSON.stringify(contact),
             visitorMonitoring: visitorMonitoring ? 'on' : 'off',
           },
         }),
@@ -297,7 +356,29 @@ export default function SettingsPage() {
         {error && <p className="text-red-600 text-sm bg-red-50 px-3 py-2 rounded">{error}</p>}
         {message && <p className="text-green-600 text-sm bg-green-50 px-3 py-2 rounded">{message}</p>}
 
-        {/* General */}
+        {/* Tabs */}
+        <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-3" role="tablist">
+          {SETTINGS_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                activeTab === tab.id
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* General + Logos */}
+        {activeTab === 'general' && (
+        <>
         <section className="bg-white p-5 rounded-lg shadow space-y-4">
           <h2 className="text-lg font-semibold border-b pb-2">General</h2>
           <div>
@@ -334,8 +415,11 @@ export default function SettingsPage() {
             />
           </div>
         </section>
+        </>
+        )}
 
         {/* Theme Colors */}
+        {activeTab === 'colors' && (
         <section className="bg-white p-5 rounded-lg shadow space-y-4">
           <h2 className="text-lg font-semibold border-b pb-2">Theme Colors</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -427,12 +511,47 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
+            <p className="text-xs text-gray-500">Inner article cards, borders and image placeholders follow these colors automatically.</p>
           </div>
 
           <button type="button" onClick={() => setColors(DEFAULT_COLORS)} className="text-xs text-gray-500 hover:text-gray-700 underline">Reset to defaults</button>
         </section>
+        )}
+
+        {/* Contact Page */}
+        {activeTab === 'contact' && (
+        <section className="bg-white p-5 rounded-lg shadow space-y-4">
+          <h2 className="text-lg font-semibold border-b pb-2">Contact Page</h2>
+          <p className="text-xs text-gray-500">
+            Content shown on the public /contact page. Leave a field empty to hide that row.
+            Social links themselves are managed under the Social Links tab.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {CONTACT_FIELDS.map(({ key, label, textarea }) => (
+              <div key={key} className={textarea ? 'sm:col-span-2' : ''}>
+                <label className="block text-sm font-medium mb-1">{label}</label>
+                {textarea ? (
+                  <textarea
+                    value={contact[key]}
+                    onChange={(e) => setContact((prev) => ({ ...prev, [key]: e.target.value }))}
+                    rows={2}
+                    className="w-full border rounded px-3 py-2 text-sm"
+                  />
+                ) : (
+                  <input
+                    value={contact[key]}
+                    onChange={(e) => setContact((prev) => ({ ...prev, [key]: e.target.value }))}
+                    className="w-full border rounded px-3 py-2 text-sm"
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+        )}
 
         {/* Social Links */}
+        {activeTab === 'social' && (
         <section className="bg-white p-5 rounded-lg shadow space-y-4">
           <h2 className="text-lg font-semibold border-b pb-2">Social Links</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -443,8 +562,11 @@ export default function SettingsPage() {
             <div><label className="block text-xs font-medium mb-1">Telegram</label><input value={socialTelegram} onChange={(e) => setSocialTelegram(e.target.value)} placeholder="https://t.me/..." className="w-full border rounded px-3 py-2 text-sm" /></div>
           </div>
         </section>
+        )}
 
         {/* Monitoring */}
+        {activeTab === 'monitoring' && (
+        <>
         <section className="bg-white p-5 rounded-lg shadow space-y-4">
           <h2 className="text-lg font-semibold border-b pb-2">Monitoring</h2>
           <label className="flex items-start gap-3 cursor-pointer">
@@ -472,6 +594,8 @@ export default function SettingsPage() {
             <input value={analyticsId} onChange={(e) => setAnalyticsId(e.target.value)} placeholder="G-XXXXXXXXXX" className="w-full border rounded px-3 py-2 text-sm" />
           </div>
         </section>
+        </>
+        )}
 
         <button type="submit" disabled={saving || uploadingHeader || uploadingFooter} className="bg-blue-600 text-white px-8 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors">
           {(uploadingHeader || uploadingFooter) ? 'Uploading image…' : saving ? 'Saving…' : 'Save All Settings'}

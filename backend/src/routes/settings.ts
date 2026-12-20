@@ -28,6 +28,7 @@ const PUBLIC_SETTING_KEYS = [
   'videoHeroConfig',
   'featuredHubConfig',
   'visitorMonitoring',
+  'contactPage',
 ];
 
 // ─── Zod Schema ──────────────────────────────────────────────────────────────

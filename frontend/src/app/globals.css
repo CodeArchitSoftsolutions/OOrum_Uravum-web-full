@@ -45,9 +45,22 @@
                "Noto Sans Tamil", "Mukta Malar", sans-serif;
 }
 
-/* ── Featured hub card background (site green palette) ─────────────────────── */
+/* ── Featured hub surfaces (site green palette) ──────────────────────────────
+   The deep end is derived from --hub-bg itself (color-mix) so a CMS-configured
+   hub color produces a single-hue panel — previously it blended into
+   --primary-dark, which showed as a visible two-tone "double color". */
 .bg-hub-gradient {
-  background-image: radial-gradient(ellipse at center, var(--hub-bg) 0%, var(--primary-dark) 100%);
+  background-image: radial-gradient(
+    ellipse at center,
+    var(--hub-bg) 0%,
+    color-mix(in srgb, var(--hub-bg) 72%, #000) 100%
+  );
+}
+
+/* Slightly darker shade of the hub color, for media fallback tiles inside
+   hub cards — keeps the whole panel on one hue. */
+.hub-tile-bg {
+  background-color: color-mix(in srgb, var(--hub-bg) 78%, #000);
 }
 
 /* ── Base ──────────────────────────────────────────────────────────────────

@@ -372,6 +372,7 @@ export interface SiteSettings {
   themeColors?: string;
   videoHeroConfig?: string;
   featuredHubConfig?: string;
+  contactPage?: string;
   [key: string]: string | undefined;
 }
 
@@ -453,6 +454,51 @@ export async function getHeroConfig(): Promise<HeroConfig> {
   if (!settings.heroConfig) return defaults;
   try {
     return { ...defaults, ...JSON.parse(settings.heroConfig) };
+  } catch {
+    return defaults;
+  }
+}
+
+// ─── Contact page content (CMS Settings → Contact Page) ─────────────────────
+
+export interface ContactPageConfig {
+  title: string;
+  intro: string;
+  email: string;
+  phone: string;
+  address: string;
+  hours: string;
+  socialHeading: string;
+}
+
+export const DEFAULT_CONTACT_PAGE: ContactPageConfig = {
+  title: 'Contact Us (தொடர்பு கொள்ள)',
+  intro: 'Use the information below to contact us. (எங்களைத் தொடர்புகொள்ள கீழே உள்ள தகவல்களைப் பயன்படுத்தவும்.)',
+  email: 'contact@oorumuravum.today',
+  phone: '',
+  address: '',
+  hours: '',
+  socialHeading: 'Social Media (சமூக ஊடகங்கள்)',
+};
+
+export async function getContactPageConfig(): Promise<ContactPageConfig> {
+  const settings = await getSiteSettings();
+  const defaults = DEFAULT_CONTACT_PAGE;
+  if (!settings.contactPage) return defaults;
+  try {
+    const parsed: unknown = JSON.parse(settings.contactPage);
+    if (typeof parsed !== 'object' || parsed === null) return defaults;
+    const p = parsed as Record<string, unknown>;
+    const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
+    return {
+      title: str(p.title, defaults.title),
+      intro: str(p.intro, defaults.intro),
+      email: str(p.email, defaults.email),
+      phone: str(p.phone, defaults.phone),
+      address: str(p.address, defaults.address),
+      hours: str(p.hours, defaults.hours),
+      socialHeading: str(p.socialHeading, defaults.socialHeading),
+    };
   } catch {
     return defaults;
   }

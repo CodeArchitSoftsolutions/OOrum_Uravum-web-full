@@ -49,7 +49,7 @@ function ImageGlyph() {
 
 function FallbackTile({ label }: { label: string }) {
   return (
-    <span className="flex h-full w-full flex-col items-center justify-center gap-2 bg-primary-dark px-3 text-center">
+    <span className="hub-tile-bg flex h-full w-full flex-col items-center justify-center gap-2 px-3 text-center">
       <ImageGlyph />
       <span className="line-clamp-2 text-[11px] font-semibold text-hub-text/50">{label}</span>
     </span>
