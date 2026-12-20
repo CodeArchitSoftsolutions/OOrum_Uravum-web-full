@@ -19,7 +19,7 @@ import Breadcrumb from '@/components/ui/Breadcrumb';
 import Divider from '@/components/ui/Divider';
 import FeaturedHub from '@/components/ui/FeaturedHub';
 import type { HubPost } from '@/components/ui/FeaturedHub';
-import SponsoredSidebar from '@/components/ui/SponsoredSidebar';
+import SponsoredSidebar, { AD_PANEL_SLOTS } from '@/components/ui/SponsoredSidebar';
 import CategoryCards from '@/components/ui/CategoryCards';
 import type { CategoryCardItem } from '@/components/ui/CategoryCards';
 import ObituaryPhoto from '@/components/ui/ObituaryPhoto';
@@ -457,21 +457,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         {(showFeaturedHub || showSponsoredSidebar || showCategoryCards) && (
           <section aria-label="Featured homepage content (முகப்புப் பக்கத்தின் சிறப்புப் பதிவுகள்)" className="mb-8">
             {(showFeaturedHub || showSponsoredSidebar) && (
-              <div className="grid items-start gap-6 lg:grid-cols-3 lg:gap-10">
+              <div className="grid items-stretch gap-6 lg:grid-cols-3 lg:gap-10">
                 {showFeaturedHub && (
-                  <div className={showSponsoredSidebar ? 'lg:col-span-2' : 'lg:col-span-3'}>
+                  <div className={`h-full ${showSponsoredSidebar ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
                     <FeaturedHub posts={hubPosts} />
                   </div>
                 )}
                 {showSponsoredSidebar && (
-                  <div className={showFeaturedHub ? 'lg:col-span-1' : 'lg:col-span-3'}>
+                  <div className={`h-full ${showFeaturedHub ? 'lg:col-span-1' : 'lg:col-span-3'}`}>
                     <SponsoredSidebar ads={sidebarAds} />
                   </div>
                 )}
               </div>
             )}
 
-            {showCategoryCards && <CategoryCards items={categoryCards} />}
+            {showCategoryCards && <CategoryCards items={categoryCards} ads={sidebarAds.slice(AD_PANEL_SLOTS)} />}
           </section>
         )}
 

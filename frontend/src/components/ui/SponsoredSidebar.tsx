@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { Advertisement } from '@/services/api';
 import { AdIcon } from '@/components/ui/AdIcon';
+import AdModal from '@/components/ads/AdModal';
 
 type AdVariant = 'default' | 'event' | 'book';
 
-/* Site promo shown under the DB ads — not an advertisement row */
+/* Site promo shown in slots not filled by real ads — not an advertisement row */
 export const PARTNER_CTA = {
   title: 'Partner With Oorum Uravum',
   description:
@@ -12,6 +13,9 @@ export const PARTNER_CTA = {
   buttonLabel: 'Advertise With Us',
   href: '/contact',
 };
+
+/** Number of ad cards the Advertising panel always tries to fill. */
+export const AD_PANEL_SLOTS = 3;
 
 function ArrowGlyph() {
   return (
@@ -28,17 +32,13 @@ function ArrowGlyph() {
   );
 }
 
-function isExternal(href: string): boolean {
-  return /^https?:\/\//i.test(href);
-}
-
 function toVariant(v: string | null | undefined): AdVariant {
   return v === 'event' || v === 'book' ? v : 'default';
 }
 
 function AdPlaceholder() {
   return (
-    <div className="rounded-2xl border-2 border-dashed border-accent-red/25 bg-accent-red/5 px-4 py-8 text-center">
+    <div className="flex h-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-accent-red/25 bg-accent-red/5 px-4 py-6 text-center">
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -115,7 +115,7 @@ function AdText({ ad }: { ad: Advertisement }) {
         {ad.title}
       </h3>
       {ad.description && (
-        <p className="mt-1.5 text-sm leading-relaxed text-foreground/70">{ad.description}</p>
+        <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-foreground/70">{stripAdText(ad.description)}</p>
       )}
       {ad.linkUrl && (
         <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent-red">
@@ -127,9 +127,16 @@ function AdText({ ad }: { ad: Advertisement }) {
   );
 }
 
+function stripAdText(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function AdCard({ ad }: { ad: Advertisement }) {
   const variant = toVariant(ad.variant);
-  const hasLink = Boolean(ad.linkUrl);
   const hasMedia = Boolean(ad.imageUrl || ad.icon);
 
   let content: React.ReactNode;
@@ -166,36 +173,46 @@ function AdCard({ ad }: { ad: Advertisement }) {
     );
   }
 
-  const shell =
-    'rounded-2xl border border-accent-red/20 bg-accent-red/5 p-4 transition-colors hover:border-accent-red/50 hover:bg-accent-red/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2';
-
-  if (!hasLink) {
-    return <div className={shell}>{content}</div>;
-  }
-
-  const external = isExternal(ad.linkUrl as string);
+  // Not a link anymore — AdModal wraps this and opens the detail popup on click.
   return (
-    <a
-      href={ad.linkUrl as string}
-      {...(external ? { target: '_blank' as const, rel: 'noopener noreferrer' } : {})}
-      className={`group block ${shell}`}
-      aria-label={`${ad.title}${external ? ' (opens in a new tab; புதிய தாவலில் திறக்கும்)' : ''}`}
-    >
+    <div className="group flex h-full flex-col rounded-2xl border border-accent-red/20 bg-accent-red/5 p-4 transition-colors hover:border-accent-red/50 hover:bg-accent-red/10">
       {content}
-    </a>
+    </div>
+  );
+}
+
+function PartnerCtaCard() {
+  return (
+    <article className="flex h-full flex-col justify-center rounded-2xl bg-primary-dark p-4 text-center sm:p-5">
+      <h3 className="text-lg font-bold leading-snug text-white">{PARTNER_CTA.title}</h3>
+      <p className="mt-2 text-sm leading-relaxed text-white/70">{PARTNER_CTA.description}</p>
+      <Link
+        href={PARTNER_CTA.href}
+        className="mt-4 block w-full rounded-lg bg-accent-red px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-red/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2 focus-visible:ring-offset-primary-dark"
+      >
+        {PARTNER_CTA.buttonLabel}
+      </Link>
+    </article>
   );
 }
 
 export default function SponsoredSidebar({ ads = [] }: { ads?: Advertisement[] }) {
+  // First AD_PANEL_SLOTS ads fill the panel; remaining slots become
+  // "Advertise With Us" cards. Ads beyond the panel slots are rendered
+  // between the category cards on the homepage instead.
+  const panelAds = ads.slice(0, AD_PANEL_SLOTS);
+  const ctaCount = AD_PANEL_SLOTS - panelAds.length;
+  const showPlaceholder = panelAds.length === 0;
+
   return (
     <aside
       aria-labelledby="advertising-heading"
-      className="rounded-3xl border border-accent-red/20 bg-card-bg p-4 shadow-sm sm:p-6"
+      className="flex h-full flex-col rounded-3xl border border-accent-red/20 bg-card-bg p-4 shadow-sm sm:p-6"
     >
       {/* Wraps and lets the heading shrink: this row's natural min-content width
           (tile + "Advertising" + "Sponsored" pill) is wider than a phone column,
           which used to push the whole page into a horizontal scroll. */}
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent-red text-[11px] font-extrabold uppercase text-white">
           Ad
         </span>
@@ -210,25 +227,19 @@ export default function SponsoredSidebar({ ads = [] }: { ads?: Advertisement[] }
         </span>
       </div>
 
-      <div className="my-5 h-px w-full bg-accent-red/15" aria-hidden="true" />
+      <div className="my-5 h-px w-full shrink-0 bg-accent-red/15" aria-hidden="true" />
 
-      <div className="space-y-4">
-        {ads.length > 0 ? (
-          ads.map((ad) => <AdCard key={ad.id} ad={ad} />)
-        ) : (
-          <AdPlaceholder />
-        )}
-
-        <article className="rounded-2xl bg-primary-dark p-4 text-center sm:p-6">
-          <h3 className="text-lg font-bold leading-snug text-white sm:text-xl">{PARTNER_CTA.title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-white/70">{PARTNER_CTA.description}</p>
-          <Link
-            href={PARTNER_CTA.href}
-            className="mt-5 block w-full rounded-lg bg-accent-red px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-red/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red focus-visible:ring-offset-2 focus-visible:ring-offset-primary-dark"
-          >
-            {PARTNER_CTA.buttonLabel}
-          </Link>
-        </article>
+      {/* flex-1 + equal-height slots keep the panel as tall as FeaturedHub */}
+      <div className="flex flex-1 flex-col gap-4">
+        {showPlaceholder && <AdPlaceholder />}
+        {panelAds.map((ad) => (
+          <AdModal key={ad.id} ad={ad} className="flex-1">
+            <AdCard ad={ad} />
+          </AdModal>
+        ))}
+        {Array.from({ length: ctaCount }, (_, i) => (
+          <PartnerCtaCard key={`cta-${i}`} />
+        ))}
       </div>
     </aside>
   );

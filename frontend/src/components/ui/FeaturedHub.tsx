@@ -201,7 +201,7 @@ export default function FeaturedHub({ posts = [] }: { posts?: HubPost[] }) {
   return (
     // Padding steps down on phones: 32px of shell padding plus the inner card's
     // own padding left only ~232px of usable width inside a 360px screen.
-    <div className="rounded-3xl border border-hub-text/10 bg-hub-gradient p-4 shadow-lg sm:p-6 lg:p-10">
+    <div className="h-full rounded-3xl border border-hub-text/10 bg-hub-gradient p-4 shadow-lg sm:p-6 lg:p-10">
       <span className="inline-block rounded-full bg-accent-red px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
         Featured Hub
       </span>

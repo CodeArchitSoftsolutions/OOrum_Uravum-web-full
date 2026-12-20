@@ -307,10 +307,15 @@ export default function AdvertisementsPage() {
             <div>
               <label className="block text-xs text-gray-500 mb-1">Placement</label>
               <select value={position} onChange={(e) => setPosition(e.target.value)} className="border rounded px-3 py-2 text-sm">
-                <option value="sidebar">Sidebar</option>
+                <option value="sidebar">Sidebar — homepage ads</option>
                 <option value="banner">Banner</option>
                 <option value="header">Header Banner</option>
               </select>
+              {position === 'sidebar' && (
+                <p className="text-xs text-gray-400 mt-1">
+                  First 3 appear in the homepage Advertising panel; the rest are interleaved between category cards. Click opens a detail popup.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Card style</label>

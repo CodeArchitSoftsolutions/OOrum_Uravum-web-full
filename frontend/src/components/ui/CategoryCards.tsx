@@ -4,6 +4,8 @@ import ObituaryPlaceholder from '@/components/ui/ObituaryPlaceholder';
 import ObituaryPhoto from '@/components/ui/ObituaryPhoto';
 import CategoryCardSlideshow from '@/components/ui/CategoryCardSlideshow';
 import type { CategoryCardSlide } from '@/components/ui/CategoryCardSlideshow';
+import AdGridCard from '@/components/ads/AdGridCard';
+import type { Advertisement } from '@/services/api';
 
 export interface CategoryCardItem {
   id: string;
@@ -123,8 +125,39 @@ function CategoryCard({ item }: { item: CategoryCardItem }) {
   );
 }
 
-export default function CategoryCards({ items = [] }: { items?: CategoryCardItem[] }) {
+type GridCell =
+  | { kind: 'category'; item: CategoryCardItem }
+  | { kind: 'ad'; ad: Advertisement };
+
+/**
+ * Interleaves ad cards between category cards — each ad is used once, spread
+ * evenly across the grid so they appear "one by one" rather than bunched.
+ */
+function buildCells(items: CategoryCardItem[], ads: Advertisement[]): GridCell[] {
+  if (!ads.length) return items.map((item) => ({ kind: 'category' as const, item }));
+
+  // Evenly-spaced insertion points: ad i goes before item index
+  // floor((i + 1) * items.length / (ads.length + 1)).
+  const insertBefore = new Map<number, Advertisement[]>();
+  ads.forEach((ad, i) => {
+    const idx = Math.min(items.length - 1, Math.floor(((i + 1) * items.length) / (ads.length + 1)));
+    const list = insertBefore.get(idx) ?? [];
+    list.push(ad);
+    insertBefore.set(idx, list);
+  });
+
+  const cells: GridCell[] = [];
+  items.forEach((item, idx) => {
+    for (const ad of insertBefore.get(idx) ?? []) cells.push({ kind: 'ad', ad });
+    cells.push({ kind: 'category', item });
+  });
+  return cells;
+}
+
+export default function CategoryCards({ items = [], ads = [] }: { items?: CategoryCardItem[]; ads?: Advertisement[] }) {
   if (items.length === 0) return null;
+
+  const cells = buildCells(items, ads);
 
   return (
     <div className="mt-10">
@@ -135,16 +168,18 @@ export default function CategoryCards({ items = [] }: { items?: CategoryCardItem
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) =>
-          item.isObituary && item.slides ? (
+        {cells.map((cell) =>
+          cell.kind === 'ad' ? (
+            <AdGridCard key={`ad-${cell.ad.id}`} ad={cell.ad} />
+          ) : cell.item.isObituary && cell.item.slides ? (
             <CategoryCardSlideshow
-              key={item.id}
-              name={item.name}
+              key={cell.item.id}
+              name={cell.item.name}
               badgeHref="/obituary"
-              slides={item.slides}
+              slides={cell.item.slides}
             />
           ) : (
-            <CategoryCard key={item.id} item={item} />
+            <CategoryCard key={cell.item.id} item={cell.item} />
           )
         )}
       </div>
