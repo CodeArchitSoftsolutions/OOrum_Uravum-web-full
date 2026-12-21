@@ -230,7 +230,7 @@ export default function FeaturedHub({ posts = [], config }: { posts?: HubPost[];
         <>
           <div className="my-5 h-px w-full bg-hub-text/15" aria-hidden="true" />
 
-          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.18em] text-accent-red">
+          <h3 className="flex items-center gap-2 whitespace-nowrap text-sm font-bold uppercase tracking-[0.18em] text-accent-red">
             <span className="h-2 w-2 rounded-full bg-accent-red" aria-hidden="true" />
             {text.latestUpdateLabel}
           </h3>
