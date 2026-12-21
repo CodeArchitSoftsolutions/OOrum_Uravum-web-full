@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import type { Advertisement } from '@/services/api';
+import { adDescriptionHtml } from '@/lib/adHtml';
 
 export function isExternalAdUrl(href: string): boolean {
   return /^https?:\/\//i.test(href);
@@ -83,7 +84,7 @@ export default function AdDetailModal({ ad, onClose }: Props) {
               <div
                 className="prose prose-sm mt-3 max-w-none text-gray-700"
                 // Sanitized server-side on save (sanitizeHtml in the ads route)
-                dangerouslySetInnerHTML={{ __html: ad.description }}
+                dangerouslySetInnerHTML={{ __html: adDescriptionHtml(ad.description) }}
               />
             )}
           </div>

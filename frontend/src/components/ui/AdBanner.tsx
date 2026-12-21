@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { adDescriptionHtml } from '@/lib/adHtml';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
@@ -61,7 +62,7 @@ export default function AdBanner() {
             )}
             <div className="p-4">
               {selectedAd.description && (
-                <div className="prose prose-sm max-w-none text-gray-700 mb-4" dangerouslySetInnerHTML={{ __html: selectedAd.description }} />
+                <div className="prose prose-sm max-w-none text-gray-700 mb-4" dangerouslySetInnerHTML={{ __html: adDescriptionHtml(selectedAd.description) }} />
               )}
               {selectedAd.linkUrl && (
                 <a href={selectedAd.linkUrl} target="_blank" rel="noopener noreferrer" className="inline-block bg-accent-red text-white px-4 py-2 rounded text-sm font-medium hover:bg-accent-red/90 transition-colors">
