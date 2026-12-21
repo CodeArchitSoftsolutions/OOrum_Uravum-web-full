@@ -213,12 +213,12 @@ export default function FeaturedHub({ posts = [], config }: { posts?: HubPost[];
     // own padding left only ~232px of usable width inside a 360px screen.
     // Fixed height on desktop so the panel (and the Advertising panel beside
     // it, via items-stretch) is deterministic; content flexes inside it.
-    <div className={`h-full rounded-3xl border border-hub-text/10 bg-hub-bg p-4 shadow-lg sm:p-5 lg:p-6 ${posts.length ? 'flex flex-col lg:h-[600px]' : ''}`}>
-      <span className="inline-flex items-center justify-center rounded-full bg-accent-red px-3 py-1 text-center text-[10px] font-extrabold uppercase leading-none tracking-wider text-white">
+    <div className={`relative h-full rounded-3xl border border-hub-text/10 bg-hub-bg p-4 shadow-lg sm:p-5 lg:p-6 ${posts.length ? 'flex flex-col lg:h-[600px]' : ''}`}>
+      <span className="absolute left-4 top-4 z-10 inline-flex items-center justify-center rounded-full bg-accent-red px-2.5 py-1 text-center text-[10px] font-extrabold uppercase leading-none tracking-wider text-white sm:left-5 sm:top-5">
         {text.badgeLabel}
       </span>
 
-      <h2 className="mt-4 text-2xl font-extrabold leading-tight text-hub-title sm:text-3xl">
+      <h2 className="mt-9 text-2xl font-extrabold leading-tight text-hub-title sm:mt-10 sm:text-3xl">
         {text.title}
       </h2>
 
