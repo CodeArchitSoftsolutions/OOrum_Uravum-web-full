@@ -7,6 +7,7 @@ import { adminFetch, AdminApiError, toQueryString } from '@/lib/api';
 import ImageUploadField from '@/components/ImageUploadField';
 import { ToastContainer, useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
+import RichTextEditor from '@/components/RichTextEditor';
 import Pagination from '@/components/ui/Pagination';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -300,7 +301,15 @@ export default function AdvertisementsPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="text-red-600 text-sm">{formError}</p>}
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required className="w-full border rounded px-3 py-2 text-sm" />
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (shown in popup)" rows={3} className="w-full border rounded px-3 py-2 text-sm" />
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Description (shown in popup — formatting is preserved)</label>
+            <RichTextEditor
+              value={description}
+              onChange={setDescription}
+              placeholder="Write the advertisement details..."
+              rows={6}
+            />
+          </div>
 
           {/* Placement + card style */}
           <div className="flex flex-wrap items-end gap-4">
