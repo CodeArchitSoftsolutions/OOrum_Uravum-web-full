@@ -64,7 +64,7 @@ export default function AdDetailModal({ ad, onClose }: Props) {
               src={ad.imageUrl}
               alt={ad.title}
               style={ad.cropPosition ? { objectPosition: ad.cropPosition } : undefined}
-              className="max-h-72 w-full object-cover"
+              className="max-h-[60vh] w-full bg-gray-100 object-contain"
             />
           )}
           <div className="p-5">

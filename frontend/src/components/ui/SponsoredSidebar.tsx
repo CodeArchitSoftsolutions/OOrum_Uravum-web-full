@@ -57,15 +57,15 @@ function AdPlaceholder() {
 }
 
 /**
- * Full-bleed ad card: the creative fills the entire slot (cropped via the
- * CMS crop position) and the title / CTA sit on a bottom gradient overlay —
- * no text block below the image. Ads without an image get a branded dark tile.
+ * Full-bleed ad card: only the creative shows — no text block. The badge
+ * stays top-left; hovering (or keyboard focus) reveals a "Learn More"
+ * button over a scrim. Clicking anywhere opens the detail popup.
  */
 function AdCard({ ad }: { ad: Advertisement }) {
   const hasImage = Boolean(ad.imageUrl);
 
   return (
-    <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-accent-red/20 bg-primary-dark shadow-sm transition-shadow hover:shadow-md">
+    <div className="group relative h-full w-full overflow-hidden rounded-2xl border border-accent-red/20 bg-primary-dark shadow-sm transition-shadow hover:shadow-md">
       {hasImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -81,47 +81,24 @@ function AdCard({ ad }: { ad: Advertisement }) {
         </span>
       )}
 
-      {/* Legibility scrim — stronger at the bottom where the text sits */}
-      <span
-        className={`absolute inset-0 bg-gradient-to-t ${hasImage ? 'from-black/80 via-black/25 to-black/5' : 'from-black/60 via-black/30 to-black/10'}`}
-        aria-hidden="true"
-      />
-
-      {(ad.badge || ad.metaText) && (
-        <div className="relative flex flex-wrap items-center gap-2 p-4 pb-0">
-          {ad.badge && (
-            <span className="rounded-full bg-accent-red px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
-              {ad.badge}
-            </span>
-          )}
-          {ad.metaText && <span className="text-xs font-medium text-white/80">{ad.metaText}</span>}
-        </div>
+      {ad.badge && (
+        <span className="absolute left-3 top-3 rounded-full bg-accent-red px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
+          {ad.badge}
+        </span>
       )}
 
-      <div className="relative mt-auto flex flex-col gap-1.5 p-4">
-        <h3 className="line-clamp-2 text-base font-bold leading-snug text-white drop-shadow-sm sm:text-lg">
-          {ad.title}
-        </h3>
-        {ad.description && (
-          <p className="line-clamp-2 text-sm leading-relaxed text-white/80">{stripAdText(ad.description)}</p>
-        )}
-        <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-white">
-          <span className="rounded-full bg-accent-red px-3 py-1 transition-colors group-hover:bg-accent-red/85">
-            {ad.linkLabel || 'Learn More'}
-          </span>
+      {/* Hover/focus reveal — the only text on the card is the CTA button */}
+      <span
+        className={`absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 ${hasImage ? '' : 'bg-black/40'}`}
+        aria-hidden="true"
+      >
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-red px-5 py-2.5 text-sm font-bold text-white shadow-lg">
+          {ad.linkLabel || 'Learn More'}
           <ArrowGlyph />
         </span>
-      </div>
+      </span>
     </div>
   );
-}
-
-function stripAdText(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function PartnerCtaCard() {

@@ -214,7 +214,7 @@ export default function FeaturedHub({ posts = [], config }: { posts?: HubPost[];
     // Fixed height on desktop so the panel (and the Advertising panel beside
     // it, via items-stretch) is deterministic; content flexes inside it.
     <div className={`h-full rounded-3xl border border-hub-text/10 bg-hub-bg p-4 shadow-lg sm:p-5 lg:p-6 ${posts.length ? 'flex flex-col lg:h-[600px]' : ''}`}>
-      <span className="inline-block rounded-full bg-accent-red px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
+      <span className="inline-flex items-center justify-center rounded-full bg-accent-red px-3 py-1 text-center text-[10px] font-extrabold uppercase leading-none tracking-wider text-white">
         {text.badgeLabel}
       </span>
 
