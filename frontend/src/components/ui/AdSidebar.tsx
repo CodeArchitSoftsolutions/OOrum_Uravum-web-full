@@ -6,15 +6,26 @@ import AdDetailModal from '@/components/ads/AdDetailModal';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
+// Both the desktop sidebars and the mobile ad rail mount AdSidebar; share a
+// single in-flight/completed fetch instead of hitting the API twice.
+let adsPromise: Promise<Advertisement[]> | null = null;
+function loadSidebarAds(): Promise<Advertisement[]> {
+  if (!adsPromise) {
+    adsPromise = fetch(`${API_URL}/ads?position=sidebar`)
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => [] as Advertisement[]);
+  }
+  return adsPromise;
+}
+
 export default function AdSidebar() {
   const [ads, setAds] = useState<Advertisement[]>([]);
   const [selectedAd, setSelectedAd] = useState<Advertisement | null>(null);
 
   useEffect(() => {
-    fetch(`${API_URL}/ads?position=sidebar`)
-      .then((r) => r.ok ? r.json() : [])
-      .then((data: Advertisement[]) => setAds(data))
-      .catch(() => {});
+    let active = true;
+    loadSidebarAds().then((data) => { if (active) setAds(data); });
+    return () => { active = false; };
   }, []);
 
   if (!ads.length) {

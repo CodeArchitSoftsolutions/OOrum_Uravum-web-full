@@ -25,7 +25,11 @@ import type { CategoryCardItem } from '@/components/ui/CategoryCards';
 import ObituaryPhoto from '@/components/ui/ObituaryPhoto';
 import { stripHtml } from '@/lib/seo';
 
-export const dynamic = 'force-dynamic';
+// ISR: serve cached HTML instantly and regenerate in the background every
+// 60s — far better TTFB than force-dynamic SSR on every request. Article
+// fetches carry their own shorter revalidate windows, so fresh news still
+// appears within ~a minute.
+export const revalidate = 60;
 const PAGE_SIZE = 12;
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -497,6 +501,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </aside>
           )}
         </div>
+
+        {/* Mobile ad rail — the desktop sidebars are hidden below lg, so the
+            advertisement block would otherwise never appear on phones. */}
+        {isVisible('adSidebar') && (
+          <div className="mt-6 lg:hidden">
+            <AdSidebar />
+          </div>
+        )}
 
         {/* Empty state */}
         {!latestArticles.length && !heroArticles.length && (
