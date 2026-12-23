@@ -20,6 +20,7 @@ import Divider from '@/components/ui/Divider';
 import FeaturedHub from '@/components/ui/FeaturedHub';
 import type { HubPost } from '@/components/ui/FeaturedHub';
 import SponsoredSidebar, { AD_PANEL_SLOTS } from '@/components/ui/SponsoredSidebar';
+import AdBannerStrip from '@/components/ads/AdBannerStrip';
 import CategoryCards from '@/components/ui/CategoryCards';
 import type { CategoryCardItem } from '@/components/ui/CategoryCards';
 import ObituaryPhoto from '@/components/ui/ObituaryPhoto';
@@ -198,7 +199,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const empty     = { data: [] as Article[], total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 0 };
   const emptyObits = { data: [] as Obituary[], total: 0, page: 1, pageSize: 10, totalPages: 0 };
 
-  const [latestRes, heroRes, cats, obitsRes, layoutSections, heroConfig, videoPosts, videoHeroConfig, sidebarAds, categoryLatest, featuredHubConfig, siteSettings] =
+  const [latestRes, heroRes, cats, obitsRes, layoutSections, heroConfig, videoPosts, videoHeroConfig, sidebarAds, bannerAds, categoryLatest, featuredHubConfig, siteSettings] =
     await Promise.all([
       safe(() => getArticles({ page, pageSize: PAGE_SIZE, status: 'PUBLISHED' }), empty),
       safe(() => getArticles({ page: 1, pageSize: 24, status: 'PUBLISHED' }), empty),
@@ -209,6 +210,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       safe(() => getVideoPosts(), [] as VideoPost[]),
       safe(() => getVideoHeroConfig(), { categorySlugs: [], infoRowTitle: 'All Videos (அனைத்து வீடியோக்கள்)' } as VideoHeroConfig),
       safe(() => getAdvertisements('sidebar'), [] as Advertisement[]),
+      safe(() => getAdvertisements('banner'), [] as Advertisement[]),
       safe(() => getCategoriesWithLatest(), [] as CategoryWithLatest[]),
       safe(() => getFeaturedHubConfig(), { latestUpdateCount: FEATURED_HUB_LIMITS.default, ...DEFAULT_FEATURED_HUB_TEXT }),
       safe(() => getSiteSettings(), {} as Awaited<ReturnType<typeof getSiteSettings>>),
@@ -458,6 +460,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <Divider className="mb-6" />
           </>
         )}
+
+        {/* Banner ads — the CMS "Banner" position renders here on every
+            viewport. When none exist, phones still get a compact poster strip
+            from the first sidebar ad so advertisements stay visible above the
+            fold on mobile (the sidebar panel sits below the tall FeaturedHub). */}
+        {bannerAds.length > 0 ? (
+          <AdBannerStrip ads={bannerAds} />
+        ) : sidebarAds.length > 0 ? (
+          <div className="lg:hidden">
+            <AdBannerStrip ads={sidebarAds.slice(0, 1)} />
+          </div>
+        ) : null}
 
         {(showFeaturedHub || showSponsoredSidebar || showCategoryCards) && (
           <section aria-label="Featured homepage content (முகப்புப் பக்கத்தின் சிறப்புப் பதிவுகள்)" className="mb-8">

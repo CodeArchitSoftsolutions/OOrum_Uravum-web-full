@@ -21,37 +21,35 @@ function fmtDate(d: string | null): string {
   return new Date(d).toLocaleDateString("ta-IN", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
-function excerptOf(content: string): string {
-  const text = content.replace(/\s+/g, " ").trim();
-  return text.length > 140 ? `${text.slice(0, 140)}…` : text;
-}
 
 function ObituaryCard({ obit }: { obit: Obituary }) {
   const imageUrl = getObituaryCardImageUrl(obit);
 
+  // The card IS the image: a fixed 3:4 frame with the memorial details
+  // overlaid on a bottom scrim, so every card in the grid is the same
+  // compact height regardless of how long the name or excerpt is.
   return (
     <Link
       href={`/obituary/${obit.slug}`}
-      className="group bg-card-bg rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 flex flex-col"
+      className="group relative block aspect-[3/4] w-full overflow-hidden rounded-xl bg-gray-100 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red"
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-gray-100">
-        <ObituaryPhoto
-          src={imageUrl}
-          alt={obit.name}
-          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-        />
-      </div>
-      <div className="p-3 flex-1 flex flex-col">
-        <h2 className="text-[13px] font-bold leading-snug line-clamp-2 group-hover:text-accent-red transition-colors">
+      <ObituaryPhoto
+        src={imageUrl}
+        alt={obit.name}
+        className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+      />
+      <span
+        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-3 pb-2.5 pt-10"
+        aria-hidden="true"
+      />
+      <span className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 px-3 pb-2.5">
+        <span className="line-clamp-2 text-[13px] font-bold leading-snug text-white drop-shadow">
           {obit.name}
-        </h2>
-        {obit.content && (
-          <p className="mt-1.5 text-[11px] text-foreground/50 line-clamp-2">{excerptOf(obit.content)}</p>
-        )}
-        <span className="text-[10px] text-foreground/40 block mt-auto pt-2">
+        </span>
+        <span className="text-[10px] font-medium text-white/75">
           {obit.dateOfDeath ? `Passed away ${fmtDate(obit.dateOfDeath)}` : fmtDate(obit.publishedAt)}
         </span>
-      </div>
+      </span>
     </Link>
   );
 }
