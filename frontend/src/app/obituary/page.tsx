@@ -36,7 +36,7 @@ function ObituaryCard({ obit }: { obit: Obituary }) {
       <ObituaryPhoto
         src={imageUrl}
         alt={obit.name}
-        className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+        className="absolute inset-0 h-full w-full object-contain object-top transition-transform duration-300 group-hover:scale-105"
       />
       <span
         className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-3 pb-2.5 pt-10"
