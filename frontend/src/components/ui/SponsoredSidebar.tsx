@@ -190,7 +190,11 @@ export default function SponsoredSidebar({
       >
         {showPlaceholder && <AdPlaceholder />}
         {panelAds.map((ad) => (
-          <AdModal key={`${ad.id}-${offset}`} ad={ad} className="flex-1">
+          // min-h is required: on mobile the panel stacks in its own grid row
+          // with auto height, and the card's image is absolutely positioned —
+          // without a floor the flex-1 slot collapses to 0px and the ad
+          // becomes invisible. Desktop still stretches slots to fill the hub.
+          <AdModal key={`${ad.id}-${offset}`} ad={ad} className="min-h-[180px] flex-1">
             <AdCard ad={ad} />
           </AdModal>
         ))}
