@@ -48,8 +48,62 @@ function getSecret(): string {
   return getFrontendJwtSecret();
 }
 
+// ─── Session cookie ──────────────────────────────────────────────────────────
+// The public-site session token is issued as an HttpOnly cookie so it is never
+// readable by JavaScript (XSS cannot exfiltrate it). The Bearer path is kept
+// for backward compatibility with clients/tokens issued before the migration.
+
+export const FRONTEND_SESSION_COOKIE = 'oorum_session';
+// Must match the JWT expiry (7d) used when signing tokens.
+export const FRONTEND_SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+
+function sessionCookieOptions() {
+  return {
+    httpOnly: true,
+    // Secure cookies require HTTPS — disabled only outside production so local
+    // http://localhost development keeps working.
+    secure: process.env.NODE_ENV === 'production',
+    // Frontend (www/apex) and API (api.*) share the same site, so Lax still
+    // sends the cookie on same-site fetch() calls while blocking cross-site CSRF.
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: FRONTEND_SESSION_MAX_AGE_SECONDS * 1000,
+  };
+}
+
+export function setFrontendSessionCookie(res: Response, token: string): void {
+  res.cookie(FRONTEND_SESSION_COOKIE, token, sessionCookieOptions());
+}
+
+export function clearFrontendSessionCookie(res: Response): void {
+  res.clearCookie(FRONTEND_SESSION_COOKIE, { path: '/' });
+}
+
+function readSessionCookie(req: Request): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() === FRONTEND_SESSION_COOKIE) {
+      return decodeURIComponent(part.slice(eq + 1).trim());
+    }
+  }
+  return null;
+}
+
 /**
- * Verifies the Bearer token and resolves it to an active FrontendUser row.
+ * Extracts the frontend session token from the request: the HttpOnly session
+ * cookie first, then the legacy Authorization Bearer header.
+ */
+export function getFrontendSessionToken(req: Request): string | null {
+  const header = req.headers.authorization;
+  if (header?.startsWith('Bearer ')) return header.slice(7);
+  return readSessionCookie(req);
+}
+
+/**
+ * Verifies the session token and resolves it to an active FrontendUser row.
  * Returns null when the token is missing, invalid, expired, or does not belong
  * to an active public-site user (admin tokens are rejected because their
  * userId does not exist in frontend_users).
@@ -57,12 +111,12 @@ function getSecret(): string {
 export async function resolveFrontendUser(
   req: Request,
 ): Promise<FrontendUserRecord | null> {
-  const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) return null;
+  const token = getFrontendSessionToken(req);
+  if (!token) return null;
 
   let decoded: FrontendUserPayload;
   try {
-    decoded = jwt.verify(header.slice(7), getSecret(), {
+    decoded = jwt.verify(token, getSecret(), {
       algorithms: ['HS256'],
     }) as FrontendUserPayload;
   } catch {

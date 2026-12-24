@@ -13,6 +13,7 @@ import { generateUniqueSlug } from '../lib/slug';
 import { revalidateFrontend } from '../lib/revalidate';
 import { createAdminNotification } from '../lib/notify';
 import { encryptImage, safeDecryptImage } from '../lib/imageEncryption';
+import { validateUploadedImages } from '../lib/imageUpload';
 
 const router = Router();
 
@@ -214,7 +215,7 @@ const uploadObituaryMedia = (req: Request, res: Response, next: NextFunction) =>
       res.status(400).json({ error: { code: 'UPLOAD_ERROR', message: err.message } });
       return;
     }
-    next();
+    validateUploadedImages(req, res, next);
   });
 };
 
@@ -461,7 +462,7 @@ router.put(
         res.status(400).json({ error: { code: 'UPLOAD_ERROR', message: err.message } });
         return;
       }
-      next();
+      validateUploadedImages(req, res, next);
     });
   },
   async (req: FrontendAuthenticatedRequest, res: Response) => {
@@ -731,7 +732,7 @@ router.post(
         res.status(400).json({ error: { code: 'UPLOAD_ERROR', message: err.message } });
         return;
       }
-      next();
+      validateUploadedImages(req, res, next);
     });
   },
   async (req: FrontendAuthenticatedRequest, res: Response) => {
@@ -816,7 +817,7 @@ router.post(
         res.status(400).json({ error: { code: 'UPLOAD_ERROR', message: err.message } });
         return;
       }
-      next();
+      validateUploadedImages(req, res, next);
     });
   },
   async (req: FrontendAuthenticatedRequest, res: Response) => {

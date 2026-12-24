@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import sharp from 'sharp';
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
 
@@ -158,6 +159,19 @@ const authorUser = JSON.stringify({
 });
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
+
+// Upload routes now verify the real image bytes (sharp), so fixtures must be
+// genuine images — a text buffer is correctly rejected with 400.
+let pngBytes: Buffer;
+let jpegBytes: Buffer;
+
+beforeAll(async () => {
+  const base = sharp({
+    create: { width: 4, height: 4, channels: 3, background: { r: 200, g: 30, b: 30 } },
+  });
+  pngBytes = await base.clone().png().toBuffer();
+  jpegBytes = await base.clone().jpeg().toBuffer();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -392,7 +406,7 @@ describe('POST /api/obituaries/submit', () => {
       .field('lifeStory', 'A life story')
       .field('submitterName', 'Forged Name')
       .field('submitterEmail', 'forged@example.com')
-      .attach('photo', Buffer.from('fake-image-data'), 'portrait.png');
+      .attach('photo', pngBytes, 'portrait.png');
 
     expect(res.status).toBe(201);
     expect(res.body.obituary.status).toBe('PENDING');
@@ -581,7 +595,7 @@ describe('POST /api/obituaries', () => {
       .set('x-test-user', editorUser)
       .field('name', validBody.name)
       .field('content', validBody.content)
-      .attach('image', Buffer.from('fake-image-data'), 'photo.jpg');
+      .attach('image', jpegBytes, 'photo.jpg');
 
     expect(res.status).toBe(201);
     expect(mockObituaryCreate).toHaveBeenCalledWith(
@@ -609,7 +623,7 @@ describe('POST /api/obituaries', () => {
       .field('surname', 'Last')
       .field('dateOfDeath', '2020-01-01')
       .field('lifeStory', 'Life story submitted with the details')
-      .attach('image', Buffer.from('fake-image-data'), 'portrait.png');
+      .attach('image', pngBytes, 'portrait.png');
 
     expect(res.status).toBe(201);
     expect(mockObituaryCreate).toHaveBeenCalledWith(
@@ -807,7 +821,7 @@ describe('PUT /api/obituaries/:id', () => {
       .set('Authorization', 'Bearer test-token')
       .set('x-test-user', editorUser)
       .field('name', 'Updated')
-      .attach('image', Buffer.from('new-image-data'), 'new-photo.jpg');
+      .attach('image', jpegBytes, 'new-photo.jpg');
 
     expect(res.status).toBe(200);
     expect(mockObituaryUpdate).toHaveBeenCalledWith(

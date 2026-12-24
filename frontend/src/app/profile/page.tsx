@@ -83,14 +83,23 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
 
+  const authRequest = useCallback((extra?: RequestInit): RequestInit => ({
+    credentials: 'include',
+    ...extra,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(extra?.headers as Record<string, string> | undefined),
+    },
+  }), [token]);
+
   const fetchData = useCallback(async () => {
-    if (!token) return;
+    if (!user) return;
     setLoadingData(true);
     setError('');
     try {
       const [meRes, actRes] = await Promise.all([
-        fetch(`${API_URL}/public-auth/me`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
-        fetch(`${API_URL}/public-auth/me/activity`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
+        fetch(`${API_URL}/public-auth/me`, authRequest({ cache: 'no-store' })),
+        fetch(`${API_URL}/public-auth/me/activity`, authRequest({ cache: 'no-store' })),
       ]);
       if (meRes.status === 401 || actRes.status === 401) {
         logout();
@@ -104,12 +113,17 @@ export default function ProfilePage() {
     } finally {
       setLoadingData(false);
     }
-  }, [token, logout]);
+  }, [user, authRequest, logout]);
 
   useEffect(() => {
-    if (!authLoading && user && token) fetchData();
-    else if (!authLoading) setLoadingData(false);
-  }, [authLoading, user, token, fetchData]);
+    // Deferred a tick so state updates don't run synchronously inside the
+    // effect body (react-hooks/set-state-in-effect).
+    const timeoutId = setTimeout(() => {
+      if (!authLoading && user) fetchData();
+      else if (!authLoading) setLoadingData(false);
+    }, 0);
+    return () => clearTimeout(timeoutId);
+  }, [authLoading, user, fetchData]);
 
   const startEdit = () => {
     setEditName(profile?.name ?? '');
@@ -120,14 +134,16 @@ export default function ProfilePage() {
   };
 
   const saveProfile = async () => {
-    if (!token) return;
+    if (!user) return;
     setSaving(true);
     setSaveMessage('');
     try {
       const res = await fetch(`${API_URL}/public-auth/me`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name: editName, phone: editPhone || null, address: editAddress || null }),
+        ...authRequest({
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: editName, phone: editPhone || null, address: editAddress || null }),
+        }),
       });
       if (res.status === 401) {
         logout();

@@ -91,7 +91,10 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
   }
 
   useEffect(() => {
-    fetchTributes(1);
+    // Deferred a tick so setLoading doesn't run synchronously inside the
+    // effect body (react-hooks/set-state-in-effect).
+    const timeoutId = setTimeout(() => fetchTributes(1), 0);
+    return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obituaryId]);
 
@@ -111,7 +114,7 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!user || !token) {
+    if (!user) {
       setAuthModalOpen(true);
       return;
     }
@@ -126,9 +129,10 @@ export default function TributesSection({ obituaryId }: TributesSectionProps) {
     try {
       const res = await fetch(`${API_URL}/tributes`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           obituaryId,

@@ -71,10 +71,15 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="4. Cookies and Local Storage (குக்கீகள் மற்றும் உள்ளகச் சேமிப்பு)">
-          <p>We use browser local storage to keep you signed in (your session token) and to remember
-          preferences such as your theme choice. These stay on your device and are not shared with
-          advertisers. You can clear them at any time through your browser settings, though you will
-          need to sign in again. (உங்களை உள்நுழைந்த நிலையில் வைத்திருக்க (உங்கள் அமர்வு டோக்கன்) மற்றும் தீம் விருப்பம் போன்றவற்றை நினைவில் கொள்ள உலாவியின் உள்ளகச் சேமிப்பைப் பயன்படுத்துகிறோம். இவை உங்கள் சாதனத்திலேயே இருக்கும்; விளம்பரதாரர்களுடன் பகிரப்படாது. உலாவி அமைப்புகள் மூலம் எப்போது வேண்டுமானாலும் அழிக்கலாம்; அதன் பிறகு மீண்டும் உள்நுழைய வேண்டும்.)</p>
+          <p>We keep you signed in with a secure, HttpOnly session cookie that browser scripts
+          cannot read, and we use browser local storage only for non-sensitive preferences such as
+          your theme choice. These stay on your device and are not shared with advertisers. You can
+          clear them at any time through your browser settings, though you will need to sign in
+          again. (உங்களை உள்நுழைந்த நிலையில் வைத்திருக்க பாதுகாப்பான HttpOnly அமர்வு குக்கீயைப்
+          பயன்படுத்துகிறோம்; இது உலாவி நிரல்களால் படிக்க முடியாது. தீம் விருப்பம் போன்ற sensitive
+          அல்லாத விருப்பங்களுக்கு மட்டும் உள்ளகச் சேமிப்பைப் பயன்படுத்துகிறோம். இவை உங்கள் சாதனத்திலேயே
+          இருக்கும்; விளம்பரதாரர்களுடன் பகிரப்படாது. உலாவி அமைப்புகள் மூலம் எப்போது வேண்டுமானாலும்
+          அழிக்கலாம்; அதன் பிறகு மீண்டும் உள்நுழைய வேண்டும்.)</p>
         </Section>
 
         <Section title="5. Third-Party Services (மூன்றாம் தரப்புச் சேவைகள்)">

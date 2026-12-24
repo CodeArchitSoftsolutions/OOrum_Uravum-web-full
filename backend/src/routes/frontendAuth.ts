@@ -12,7 +12,7 @@ import { requirePermission } from '../lib/permissions';
 import { audit } from '../lib/audit';
 import { emailVerificationLimits, frontendBaseUrl, isEmailDeliveryConfigured, sendPasswordResetEmail, sendSignupVerificationEmail, sendTempPasswordEmail } from '../lib/emailVerification';
 import { verifyGoogleIdentity } from '../lib/googleIdentity';
-import { resolveFrontendUser, getFrontendJwtSecret } from '../lib/frontendUserAuth';
+import { resolveFrontendUser, getFrontendJwtSecret, setFrontendSessionCookie, clearFrontendSessionCookie } from '../lib/frontendUserAuth';
 import { createAdminNotification } from '../lib/notify';
 
 const router = Router();
@@ -406,6 +406,7 @@ function respondWithFrontendUser(res: Response, user: {
   avatarUrl: string | null;
 }, status = 200) {
   const token = signToken({ userId: user.id, email: user.email, name: user.name });
+  setFrontendSessionCookie(res, token);
   res.status(status).json({
     token,
     user: { id: user.id, name: user.name, email: user.email, phone: user.phone, avatarUrl: user.avatarUrl },
@@ -415,6 +416,16 @@ function respondWithFrontendUser(res: Response, user: {
 router.get('/config', (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '' });
+});
+
+// ─── POST /logout — Clear the HttpOnly session cookie ────────────────────────
+// Stateless JWTs cannot be revoked server-side; clearing the cookie ends the
+// browser session. The legacy Bearer token (if any) is simply dropped by the
+// client. Idempotent and safe to call while logged out.
+
+router.post('/logout', (_req: Request, res: Response) => {
+  clearFrontendSessionCookie(res);
+  res.json({ ok: true });
 });
 
 // ─── POST /register/request-code ────────────────────────────────────────────
@@ -788,6 +799,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 
     auditFrontendAuth(req, { group: 'login', result: 'success', method: 'password', email, name: user.name, userId: user.id });
     const token = signToken({ userId: user.id, email: user.email, name: user.name });
+    setFrontendSessionCookie(res, token);
 
     res.json({
       token,
@@ -1076,6 +1088,14 @@ router.get('/me', async (req: Request, res: Response) => {
   if (!user) {
     res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } });
     return;
+  }
+
+  // Session migration: a client still presenting a legacy Bearer token gets
+  // the same session re-issued as an HttpOnly cookie so the token can be
+  // dropped from browser storage on the next page load.
+  const bearer = req.headers.authorization;
+  if (bearer?.startsWith('Bearer ')) {
+    setFrontendSessionCookie(res, bearer.slice(7));
   }
 
   try {

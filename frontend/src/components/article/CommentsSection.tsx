@@ -129,7 +129,7 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!user || !token) {
+    if (!user) {
       setAuthModalOpen(true);
       return;
     }
@@ -140,9 +140,10 @@ export default function CommentsSection({ articleId }: CommentsSectionProps) {
     try {
       const res = await fetch(`${API_URL}/comments`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           articleId,

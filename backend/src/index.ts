@@ -70,6 +70,26 @@ app.use(cors({
   credentials: true,
 }));
 
+// CSRF defense-in-depth: session cookies are SameSite=Lax, which already blocks
+// cross-site cookie sends. As a second layer, reject state-changing API calls
+// whose Origin header is present but not an approved first-party origin. A
+// missing Origin means a non-browser client (server-to-server, curl, mobile)
+// and is allowed through.
+const isAllowedOrigin = (origin: string) =>
+  corsOriginList.includes(origin) || firstPartyOriginRe.test(origin);
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+    next();
+    return;
+  }
+  const origin = req.headers.origin;
+  if (origin && !isAllowedOrigin(origin)) {
+    res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Origin not allowed' } });
+    return;
+  }
+  next();
+});
+
 // Body parsing
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));

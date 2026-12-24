@@ -11,6 +11,7 @@ import { uploadRateLimiter } from '../middleware/rateLimiter';
 import { encryptImage, safeDecryptImage } from '../lib/imageEncryption';
 import { audit } from '../lib/audit';
 import { parsePagination, paginatedResponse, parseSearch } from '../lib/pagination';
+import { isValidImageUpload } from '../lib/imageUpload';
 
 const router = Router();
 
@@ -167,6 +168,15 @@ router.post(
       if (!file) {
         res.status(400).json({
           error: { code: 'NO_FILE', message: 'No file provided' },
+        });
+        return;
+      }
+
+      // The multipart Content-Type is client-controlled — verify the bytes are
+      // really the claimed image format before writing anything to disk.
+      if (!(await isValidImageUpload(file.buffer, file.mimetype))) {
+        res.status(400).json({
+          error: { code: 'INVALID_IMAGE', message: 'Uploaded file is not a valid image' },
         });
         return;
       }

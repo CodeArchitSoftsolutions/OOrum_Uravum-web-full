@@ -13,7 +13,7 @@ vi.mock('./prisma', () => ({
   },
 }));
 
-import { resolveFrontendUser, getFrontendJwtSecret } from './frontendUserAuth';
+import { resolveFrontendUser, getFrontendJwtSecret, FRONTEND_SESSION_COOKIE } from './frontendUserAuth';
 
 const SECRET = 'frontend-user-auth-test-secret';
 
@@ -71,6 +71,58 @@ describe('resolveFrontendUser password-change invalidation', () => {
     mocks.findUser.mockResolvedValue({ ...userRecord(null), active: false });
 
     const user = await resolveFrontendUser(requestWithToken(signToken()));
+
+    expect(user).toBeNull();
+  });
+});
+
+describe('resolveFrontendUser session cookie', () => {
+  function requestWithCookie(token: string, extraHeaders: Record<string, string> = {}) {
+    return {
+      headers: { cookie: `${FRONTEND_SESSION_COOKIE}=${encodeURIComponent(token)}`, ...extraHeaders },
+    } as never;
+  }
+
+  it('authenticates via the HttpOnly session cookie', async () => {
+    mocks.findUser.mockResolvedValue(userRecord(null));
+
+    const user = await resolveFrontendUser(requestWithCookie(signToken()));
+
+    expect(user?.id).toBe('frontend-user-1');
+  });
+
+  it('reads the session cookie alongside unrelated cookies', async () => {
+    mocks.findUser.mockResolvedValue(userRecord(null));
+    const req = {
+      headers: {
+        cookie: `theme=dark; other=1; ${FRONTEND_SESSION_COOKIE}=${encodeURIComponent(signToken())}; tail=x`,
+      },
+    } as never;
+
+    const user = await resolveFrontendUser(req);
+
+    expect(user?.id).toBe('frontend-user-1');
+  });
+
+  it('prefers a valid Bearer token when both credentials are present', async () => {
+    mocks.findUser.mockResolvedValue(userRecord(null));
+
+    const user = await resolveFrontendUser(
+      requestWithCookie('garbage', { authorization: `Bearer ${signToken()}` }),
+    );
+
+    expect(user?.id).toBe('frontend-user-1');
+  });
+
+  it('rejects an invalid session cookie', async () => {
+    const user = await resolveFrontendUser(requestWithCookie('not-a-jwt'));
+
+    expect(user).toBeNull();
+    expect(mocks.findUser).not.toHaveBeenCalled();
+  });
+
+  it('returns null when no credentials are present', async () => {
+    const user = await resolveFrontendUser({ headers: {} } as never);
 
     expect(user).toBeNull();
   });

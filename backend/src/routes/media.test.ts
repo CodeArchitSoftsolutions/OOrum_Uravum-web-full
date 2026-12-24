@@ -18,7 +18,8 @@ vi.mock('../lib/prisma', () => ({
 vi.mock('sharp', () => {
   const mockToFile = vi.fn().mockResolvedValue({});
   const mockResize = vi.fn().mockReturnValue({ toFile: mockToFile });
-  const sharpFn = vi.fn().mockReturnValue({ resize: mockResize });
+  const mockMetadata = vi.fn().mockResolvedValue({ format: 'jpeg', width: 100, height: 100 });
+  const sharpFn = vi.fn().mockReturnValue({ resize: mockResize, metadata: mockMetadata });
   (sharpFn as any).__mockResize = mockResize;
   (sharpFn as any).__mockToFile = mockToFile;
   return { default: sharpFn };

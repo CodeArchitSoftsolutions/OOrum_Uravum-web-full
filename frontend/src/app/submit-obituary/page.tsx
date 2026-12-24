@@ -116,53 +116,19 @@ export default function SubmitObituaryPage() {
     };
   }, [imagePreview]);
 
-  const authHeaders = useCallback(
-    () => (token ? { Authorization: `Bearer ${token}` } : undefined),
+  // Auth goes through the HttpOnly session cookie (credentials:'include');
+  // a legacy Bearer token is attached only while an old session migrates.
+  const authRequest = useCallback(
+    (extra?: RequestInit): RequestInit => ({
+      credentials: 'include',
+      ...extra,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(extra?.headers as Record<string, string> | undefined),
+      },
+    }),
     [token],
   );
-
-  // Handle ?edit=<obituaryId> — load the user's saved obituary/draft back into the form
-  useEffect(() => {
-    if (!token) return;
-    const params = new URLSearchParams(window.location.search);
-    const editParam = params.get('edit');
-    let cancelled = false;
-
-    if (editParam) {
-      setEditLoading(true);
-      fetch(`${API_URL}/obituaries/mine/${encodeURIComponent(editParam)}`, { headers: authHeaders() })
-        .then(async (res) => {
-          if (cancelled) return;
-          if (res.status === 401) {
-            logout();
-            return;
-          }
-          if (!res.ok) {
-            setError('You cannot edit or access this obituary. (இந்த இரங்கலைத் திருத்த அல்லது அணுக முடியவில்லை.)');
-            return;
-          }
-          const obit = await res.json();
-          if (cancelled) return;
-          applyObituaryToForm(obit);
-          setEditingObituary({ id: obit.id, status: obit.status, hasPhoto: !!obit.imageMimeType });
-          if (obit.imageMimeType) {
-            // Encrypted photos require the owner's Bearer token — a plain
-            // <img> cannot send it, so fetch the bytes and preview via blob URL.
-            fetch(`${API_URL}/obituaries/${obit.id}/image`, { headers: authHeaders() })
-              .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('image fetch failed'))))
-              .then((blob) => { if (!cancelled) setImagePreview(URL.createObjectURL(blob)); })
-              .catch(() => { /* preview stays empty */ });
-          }
-        })
-        .catch(() => { if (!cancelled) setError('Could not load obituary. (இரங்கலை ஏற்ற முடியவில்லை.)'); })
-        .finally(() => { if (!cancelled) setEditLoading(false); });
-    }
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, authHeaders]);
 
   const applyObituaryToForm = (obit: Record<string, unknown>) => {
     setFormData((prev) => {
@@ -180,6 +146,55 @@ export default function SubmitObituaryPage() {
       return next as unknown as FormData;
     });
   };
+
+  // Handle ?edit=<obituaryId> — load the user's saved obituary/draft back into the form
+  useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const editParam = params.get('edit');
+    if (!editParam) return;
+
+    let cancelled = false;
+    // Deferred a tick so setEditLoading doesn't run synchronously inside the
+    // effect body (react-hooks/set-state-in-effect).
+    const timeoutId = setTimeout(() => {
+      if (cancelled) return;
+      setEditLoading(true);
+      fetch(`${API_URL}/obituaries/mine/${encodeURIComponent(editParam)}`, authRequest())
+        .then(async (res) => {
+          if (cancelled) return;
+          if (res.status === 401) {
+            logout();
+            return;
+          }
+          if (!res.ok) {
+            setError('You cannot edit or access this obituary. (இந்த இரங்கலைத் திருத்த அல்லது அணுக முடியவில்லை.)');
+            return;
+          }
+          const obit = await res.json();
+          if (cancelled) return;
+          applyObituaryToForm(obit);
+          setEditingObituary({ id: obit.id, status: obit.status, hasPhoto: !!obit.imageMimeType });
+          if (obit.imageMimeType) {
+            // Owner-only photos require the session cookie — a plain <img>
+            // cannot send credentials cross-origin reliably, so fetch the
+            // bytes and preview via blob URL.
+            fetch(`${API_URL}/obituaries/${obit.id}/image`, authRequest())
+              .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('image fetch failed'))))
+              .then((blob) => { if (!cancelled) setImagePreview(URL.createObjectURL(blob)); })
+              .catch(() => { /* preview stays empty */ });
+          }
+        })
+        .catch(() => { if (!cancelled) setError('Could not load obituary. (இரங்கலை ஏற்ற முடியவில்லை.)'); })
+        .finally(() => { if (!cancelled) setEditLoading(false); });
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, authRequest]);
 
   const handleFileChange = (file: File | null) => {
     if (!file) {
@@ -322,12 +337,11 @@ export default function SubmitObituaryPage() {
       const isEdit = !!editingObituary;
       const url = mode === 'draft'
         ? (isEdit ? `${API_URL}/obituaries/mine/${editingObituary!.id}?draft=1` : `${API_URL}/obituaries/drafts`)
-        : (isEdit ? `${API_URL}/obituaries/mine/${editingObituary!.id}` : '/api/obituaries/submit');
-      const res = await fetch(url, {
+        : (isEdit ? `${API_URL}/obituaries/mine/${editingObituary!.id}` : `${API_URL}/obituaries/submit`);
+      const res = await fetch(url, authRequest({
         method: isEdit ? 'PUT' : 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: fd,
-      });
+      }));
 
       if (res.status === 401) {
         logout();
@@ -397,7 +411,7 @@ export default function SubmitObituaryPage() {
     );
   }
 
-  if (!authLoading && !token) {
+  if (!authLoading && !user) {
     return (
       <main className="mx-auto max-w-4xl px-4 py-12">
         <Breadcrumb items={[
