@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getObituaryBySlug, getObituaryImageUrl, getObituaryPosterUrl, ApiRequestError } from "@/services/api";
 import Breadcrumb from "@/components/ui/Breadcrumb";
-import ObituaryPhoto from "@/components/ui/ObituaryPhoto";
+import ObituaryPlaceholder from "@/components/ui/ObituaryPlaceholder";
 import ShareButtons from "@/components/ui/ShareButtons";
 import TributesSection from "@/components/obituary/TributesSection";
 
@@ -58,20 +58,30 @@ export default async function ObituaryPage({ params }: { params: Promise<{ slug:
       ]} />
 
       <article className="rounded-2xl bg-card-bg shadow-sm overflow-hidden">
-        <div className="relative h-[70vh] min-h-72 w-full overflow-hidden bg-gray-100">
+        {/* Mobile: the image renders at natural height (h-auto) so there is
+            no letterboxed space above/below. Desktop (sm+): the fixed 70vh
+            frame with object-contain is preserved. */}
+        <div className={`relative w-full overflow-hidden bg-gray-100 sm:h-[70vh] sm:min-h-72 ${posterUrl || imgUrl ? '' : 'min-h-64'}`}>
           {posterUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={posterUrl}
               alt={`${obit.name} — tribute poster (அஞ்சலி சுவரொட்டி)`}
-              className="h-full w-full object-contain"
+              className="block h-auto w-full object-contain sm:absolute sm:inset-0 sm:h-full sm:w-full"
             />
+          ) : imgUrl ? (
+            <>
+              <ObituaryPlaceholder className="absolute inset-0" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imgUrl}
+                alt={obit.name}
+                loading="lazy"
+                className="relative block h-auto w-full sm:absolute sm:inset-0 sm:h-full sm:w-full sm:object-contain"
+              />
+            </>
           ) : (
-            <ObituaryPhoto
-              src={imgUrl}
-              alt={obit.name}
-              className="h-full w-full object-contain"
-            />
+            <ObituaryPlaceholder className="absolute inset-0" />
           )}
         </div>
         <div className="p-4 sm:p-6">
