@@ -42,7 +42,8 @@ package_next() { # $1=srcdir $2=appdir-name $3=htaccess-app-root $4=htaccess-nod
   rm -f "$OUT"/.env "$OUT"/.env.* 2>/dev/null || true
   mkdir -p "$OUT/.next/static"
   cp -a "$SRC/.next/static/." "$OUT/.next/static/"
-  [ -d "$SRC/public" ] && cp -a "$SRC/public" "$OUT/public"
+  # standalone already ships a public/ dir — merge contents, don't nest public/public
+  [ -d "$SRC/public" ] && { mkdir -p "$OUT/public" && cp -a "$SRC/public/." "$OUT/public/"; }
   strip_root_paths "$1"
   [ -d "$OUT/node_modules" ] && mv "$OUT/node_modules" "$OUT/_modules"
   rm -f "$OUT/app.js"
