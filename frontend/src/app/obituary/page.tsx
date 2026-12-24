@@ -4,7 +4,6 @@ import { getObituaries, getObituaryCardImageUrl } from "@/services/api";
 import type { Obituary } from "@/services/api";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import Pagination from "@/components/ui/Pagination";
-import ObituaryPhoto from "@/components/ui/ObituaryPhoto";
 import ObituaryPlaceholder from "@/components/ui/ObituaryPlaceholder";
 
 export const revalidate = 10;
@@ -25,29 +24,36 @@ function fmtDate(d: string | null): string {
 function ObituaryCard({ obit }: { obit: Obituary }) {
   const imageUrl = getObituaryCardImageUrl(obit);
 
-  // The card IS the image: a fixed 3:4 frame with the memorial details
-  // overlaid on a bottom scrim, so every card in the grid is the same
-  // compact height regardless of how long the name or excerpt is.
+  // The card IS the image: the photo renders at its natural aspect ratio
+  // (w-full h-auto, never cropped or letterboxed), so the card's height is
+  // exactly the image's height. Name/date overlay hugs the image bottom.
   return (
     <Link
       href={`/obituary/${obit.slug}`}
-      className="group relative block aspect-[3/4] w-full overflow-hidden rounded-xl bg-gray-100 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red"
+      className="group relative block w-full rounded-xl bg-gray-100 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-red"
     >
-      <ObituaryPhoto
-        src={imageUrl}
-        alt={obit.name}
-        className="absolute inset-0 h-full w-full object-contain object-top transition-transform duration-300 group-hover:scale-105"
-      />
-      <span
-        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-3 pb-2.5 pt-10"
-        aria-hidden="true"
-      />
-      <span className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 px-3 pb-2.5">
-        <span className="line-clamp-2 text-[13px] font-bold leading-snug text-white drop-shadow">
-          {obit.name}
-        </span>
-        <span className="text-[10px] font-medium text-white/75">
-          {obit.dateOfDeath ? `Passed away ${fmtDate(obit.dateOfDeath)}` : fmtDate(obit.publishedAt)}
+      <span className={`relative block w-full overflow-hidden rounded-xl ${imageUrl ? '' : 'aspect-[3/4]'}`}>
+        <ObituaryPlaceholder className="absolute inset-0" />
+        {imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imageUrl}
+            alt={obit.name}
+            loading="lazy"
+            className="relative block h-auto w-full transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+        )}
+        <span
+          className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-3 pb-2.5 pt-10"
+          aria-hidden="true"
+        />
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-0.5 px-3 pb-2.5">
+          <span className="line-clamp-2 text-[13px] font-bold leading-snug text-white drop-shadow">
+            {obit.name}
+          </span>
+          <span className="text-[10px] font-medium text-white/75">
+            {obit.dateOfDeath ? `Passed away ${fmtDate(obit.dateOfDeath)}` : fmtDate(obit.publishedAt)}
+          </span>
         </span>
       </span>
     </Link>
@@ -105,7 +111,7 @@ export default async function ObituaryListPage({
       {/* Grid */}
       {obituaries.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {obituaries.map((o) => (
               <ObituaryCard key={o.id} obit={o} />
             ))}
